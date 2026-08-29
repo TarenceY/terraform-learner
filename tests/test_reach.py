@@ -23,7 +23,12 @@ def test_web_is_reachable(model):
     verdict = to_internet(model, "aws_instance.web", port=443)
     assert verdict.reachable
     assert verdict.blocked_at is None
-    assert len(verdict.gates) == 5
+    # Gate *count* is deliberately not asserted here. broken-net has no NACL
+    # resources at all, so a correct gate 6 (no NACL associated -> default
+    # NACL allows everything -> gate passes) will append a 6th passing gate
+    # once it exists. Asserting behaviour (reachable, nothing blocked) lets
+    # that happen without turning this currently-green test red on a correct
+    # implementation.
     assert all(g.passed for g in verdict.gates)
 
 
@@ -43,12 +48,15 @@ def test_batch_is_blocked_at_gate_5_egress_too_narrow(model):
     assert not verdict.reachable
     blocked = verdict.blocked_at
     assert blocked is not None
-    assert verdict.gates.index(blocked) + 1 == 5
     assert blocked.name == "Security group"
-    # batch passes gates 1-4 (it's in the public subnet with a default
-    # route) and only fails at the security group -- all 5 gates ran.
-    assert len(verdict.gates) == 5
-    assert [g.passed for g in verdict.gates] == [True, True, True, True, False]
+    # batch passes every other gate it reaches (it's in the public subnet
+    # with a default route) and only fails at the security group. Position
+    # ("gate 5") and total count are deliberately not asserted: once gate 6
+    # (NACL) exists, a correct implementation may reasonably evaluate it
+    # before the security group -- broken-net has no NACL resources, so that
+    # gate would pass and simply shift where "Security group" lands without
+    # changing the actual verdict.
+    assert all(g.passed for g in verdict.gates if g is not blocked)
 
 
 def test_verdict_records_source_destination_port_protocol(model):

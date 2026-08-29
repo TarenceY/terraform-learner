@@ -57,3 +57,16 @@ def to_internet(
     gate = gates.gate_security_group(model, resolved, port, protocol)
     verdict.gates.append(gate)
     return verdict
+
+
+def between(
+    model: Model,
+    src: str,
+    dst: str,
+    port: int,
+    protocol: str = "tcp",
+) -> Verdict:
+    """Can `src` reach `dst` on this port -- server to server, not to the
+    internet. Week 2: implement this. See the project plan's "Week 2"
+    section for the semantics to encode."""
+    raise NotImplementedError("Week 2: implement server-to-server reachability")

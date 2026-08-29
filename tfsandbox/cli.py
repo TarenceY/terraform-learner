@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import report, runner
 from .model import from_plan_dict
-from .reach import to_internet
+from .reach import between, to_internet
 
 DEFAULT_PORT = 443
 
@@ -35,10 +35,22 @@ def _load_model_or_explain(config_dir: Path):
 
 
 def cmd_check(args: argparse.Namespace) -> int:
+    if (args.src or args.dst) and not (args.src and args.dst):
+        print("--from and --to must be given together.", file=sys.stderr)
+        return 2
+
     config_dir = Path(args.dir)
     model, code = _load_model_or_explain(config_dir)
     if model is None:
         return code
+
+    if args.src or args.dst:
+        label = f"{report.instance_label(model, args.src)} -> {report.instance_label(model, args.dst)}"
+        verdict = between(model, args.src, args.dst, port=args.port)
+        print()
+        print(report.render_check(model, [(label, verdict)], verbose=args.verbose))
+        print()
+        return 0
 
     instances = sorted(model.of_type("aws_instance"), key=lambda r: r.address)
     if not instances:
@@ -96,6 +108,21 @@ def build_parser() -> argparse.ArgumentParser:
     check_p.add_argument("dir", help="Directory containing the Terraform configuration.")
     check_p.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"Destination port (default {DEFAULT_PORT}).")
     check_p.add_argument("-v", "--verbose", action="store_true", help="Show the full gate-by-gate trace, not just the summary.")
+    check_p.add_argument(
+        "--from",
+        dest="src",
+        metavar="ADDRESS",
+        default=None,
+        help="Source instance address (e.g. aws_instance.web). Combine with --to to check "
+        "server-to-server reachability instead of internet egress.",
+    )
+    check_p.add_argument(
+        "--to",
+        dest="dst",
+        metavar="ADDRESS",
+        default=None,
+        help="Destination instance address (e.g. aws_instance.db). Requires --from.",
+    )
     check_p.set_defaults(func=cmd_check)
 
     watch_p = sub.add_parser("watch", help="Re-run the check on every save, live.")
