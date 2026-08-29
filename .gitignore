@@ -1,0 +1,16 @@
+# Terraform -- never commit provider binaries, state, or plan output.
+# Fixtures under tests/fixtures/*.plan.json are the one deliberate exception
+# (see .gitignore rule below they don't match "plan.json" exactly).
+.terraform/
+*.tfstate*
+tf.plan
+plan.json
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+build/
+dist/
