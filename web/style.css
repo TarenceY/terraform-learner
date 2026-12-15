@@ -1,0 +1,104 @@
+:root {
+  --bg: #f5f3ee;
+  --ink: #1f2937;
+  --muted: #6b7280;
+  --city: #e7e2d6;
+  --public: #d9ecd0;
+  --private: #dde3ec;
+  --road: #8b8b8b;
+  --block: #dc2626;
+  --ok: #15803d;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; display: flex; flex-direction: column; min-height: 100vh; }
+
+header { padding: 12px 20px 4px; }
+header h1 { margin: 0; font-size: 1.3rem; }
+header p { margin: 4px 0 0; color: var(--muted); }
+
+main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(280px, 26%) 1fr minmax(280px, 26%);
+  gap: 12px;
+  padding: 12px 20px;
+  min-height: 0;
+}
+
+.editor { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.editor textarea {
+  flex: 1;
+  min-height: 360px;
+  font: 12px/1.45 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  padding: 8px;
+  border: 1px solid #cfc8b8;
+  border-radius: 6px;
+  resize: vertical;
+  white-space: pre;
+  tab-size: 2;
+}
+.editor form { display: grid; gap: 6px; padding: 8px; background: #fff; border-radius: 6px; border: 1px solid #e2dccd; }
+.editor form h3 { margin: 0; font-size: .95rem; }
+.editor label { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: .85rem; }
+.editor select, .editor input { max-width: 70%; }
+
+.map { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.map-scroll { overflow: auto; background: #fbfaf7; border: 1px solid #e2dccd; border-radius: 8px; flex: 1; }
+.status { padding: 8px 10px; background: #fff7d6; border-radius: 6px; }
+.status.error, .banner { background: #fde2e1; color: #7f1d1d; padding: 8px 10px; border-radius: 6px; }
+.notes { background: #eef2ff; padding: 6px 10px; border-radius: 6px; font-size: .85rem; }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: .8rem; color: var(--muted); }
+.legend-item { display: inline-flex; align-items: center; gap: 4px; }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; }
+.swatch.stop { background: none; color: var(--block); width: auto; height: auto; font-weight: bold; }
+
+.panel { background: #fff; border: 1px solid #e2dccd; border-radius: 8px; padding: 12px 14px; overflow: auto; }
+.panel h2 { font-size: 1rem; margin: 0 0 6px; word-break: break-all; }
+.panel h3 { font-size: .85rem; margin: 14px 0 4px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.panel p { margin: 4px 0; line-height: 1.45; }
+.panel .muted, .panel .detail { color: var(--muted); font-size: .85rem; }
+.outcome.ok { color: var(--ok); font-weight: 600; }
+.outcome.blocked { color: var(--block); font-weight: 600; }
+.code { background: #1f2937; color: #e5e7eb; padding: 8px; border-radius: 6px; font-size: 11.5px; overflow: auto; }
+.code .line-no { color: #9ca3af; }
+.checks { list-style: none; padding: 0; margin: 0; font-size: .85rem; }
+.checks li { margin: 3px 0; }
+.checks .pass .mark { color: var(--ok); }
+.checks .fail .mark { color: var(--block); }
+
+footer { padding: 8px 20px 14px; font-size: .8rem; color: var(--muted); }
+
+/* --- the city --- */
+.internet ellipse { fill: #e0f2fe; stroke: #7dd3fc; stroke-width: 2; }
+.internet-label { text-anchor: middle; font-size: 13px; fill: #0369a1; }
+.city > rect { fill: var(--city); stroke: #c8bfa9; stroke-width: 2; }
+.city-label { font-size: 14px; font-weight: 600; fill: #57534e; }
+.road { stroke: var(--road); stroke-width: 10; stroke-linecap: round; }
+.street { stroke: #a8a29e; stroke-width: 5; stroke-dasharray: 2 4; }
+.city-gate rect { fill: #facc15; stroke: #a16207; stroke-width: 2; }
+.city-wall rect { fill: #57534e; }
+.small-label { font-size: 10px; fill: var(--muted); text-anchor: start; }
+.city-gate .small-label { text-anchor: middle; }
+.district.public > rect { fill: var(--public); stroke: #86b875; }
+.district.private > rect { fill: var(--private); stroke: #94a3b8; }
+.district-label { font-size: 12px; font-weight: 600; fill: #374151; }
+.guard circle { fill: #7c2d12; stroke: #fff; stroke-width: 2; }
+.guard.default circle { fill: #fff; stroke: #a8a29e; stroke-dasharray: 2 2; }
+.building > rect { fill: #fff; stroke: #57534e; stroke-width: 1.5; }
+.building-label { font-size: 12px; font-weight: 600; fill: #111827; }
+.door { fill: #92400e; }
+.car { cursor: pointer; }
+.car-trail { fill: none; stroke-width: 2; opacity: .25; }
+.car.selected .car-trail { opacity: .9; stroke-width: 3; }
+.car-body { stroke: #fff; stroke-width: 1.5; }
+.stop-mark circle { fill: #fff; stroke: var(--block); stroke-width: 2; }
+.stop-mark path { stroke: var(--block); stroke-width: 2.2; stroke-linecap: round; }
+.car:hover .car-trail { opacity: .7; }
+
+@media (max-width: 1000px) {
+  main { grid-template-columns: 1fr; }
+}

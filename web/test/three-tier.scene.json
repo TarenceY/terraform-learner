@@ -1,0 +1,594 @@
+{
+ "cities": [
+  {
+   "id": "aws_vpc.main",
+   "label": "three-tier-vpc",
+   "cidr": "10.0.0.0/16",
+   "gate": "aws_internet_gateway.igw"
+  }
+ ],
+ "districts": [
+  {
+   "id": "aws_subnet.public",
+   "city": "aws_vpc.main",
+   "label": "three-tier-public-subnet",
+   "cidr": "10.0.1.0/24",
+   "public": true,
+   "guard": null
+  },
+  {
+   "id": "aws_subnet.app",
+   "city": "aws_vpc.main",
+   "label": "three-tier-app-subnet",
+   "cidr": "10.0.2.0/24",
+   "public": false,
+   "guard": null
+  },
+  {
+   "id": "aws_subnet.db",
+   "city": "aws_vpc.main",
+   "label": "three-tier-db-subnet",
+   "cidr": "10.0.3.0/24",
+   "public": false,
+   "guard": null
+  }
+ ],
+ "buildings": [
+  {
+   "id": "aws_instance.web",
+   "district": "aws_subnet.public",
+   "label": "web",
+   "doors": [
+    "aws_security_group.web_sg"
+   ]
+  },
+  {
+   "id": "aws_instance.app",
+   "district": "aws_subnet.app",
+   "label": "app",
+   "doors": [
+    "aws_security_group.app_sg"
+   ]
+  },
+  {
+   "id": "aws_instance.db",
+   "district": "aws_subnet.db",
+   "label": "db",
+   "doors": [
+    "aws_security_group.db_sg"
+   ]
+  }
+ ],
+ "cars": [
+  {
+   "id": "aws_instance.app>aws_instance.db:5432",
+   "source": "aws_instance.app",
+   "destination": "aws_instance.db",
+   "port": 5432,
+   "protocol": "tcp",
+   "reachable": true,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.app (eu-west-2b)"
+    },
+    {
+     "gate": "Destination subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.db (eu-west-2c)"
+    },
+    {
+     "gate": "Same VPC",
+     "passed": true,
+     "detail": "both subnets are in aws_vpc.main; the VPC's local route connects them"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.app_sg allows egress on tcp port 5432 to aws_instance.db (CIDR 0.0.0.0/0 contains 10.0.3.0/24)"
+    },
+    {
+     "gate": "NACL",
+     "passed": true,
+     "detail": "aws_subnet.app uses the VPC default NACL, which allows all traffic"
+    },
+    {
+     "gate": "NACL (destination)",
+     "passed": true,
+     "detail": "aws_subnet.db uses the VPC default NACL, which allows all traffic"
+    },
+    {
+     "gate": "Security group (destination)",
+     "passed": true,
+     "detail": "aws_security_group.db_sg allows ingress on tcp port 5432 from aws_instance.app (by reference to aws_security_group.app_sg)"
+    }
+   ],
+   "blocked": null
+  },
+  {
+   "id": "aws_instance.app>internet:443",
+   "source": "aws_instance.app",
+   "destination": "internet",
+   "port": 443,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.app (eu-west-2b)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.private"
+    },
+    {
+     "gate": "Default route",
+     "passed": false,
+     "detail": "no 0.0.0.0/0 route"
+    }
+   ],
+   "blocked": {
+    "gate": "Default route",
+    "subject": "aws_route_table.private",
+    "explanation": "The district's road map has no road leading out of the city (no 0.0.0.0/0 route), so a car heading for the internet has nowhere to go.",
+    "detail": "no 0.0.0.0/0 route",
+    "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
+    "lines": [
+     69,
+     72
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.app>internet:80",
+   "source": "aws_instance.app",
+   "destination": "internet",
+   "port": 80,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.app (eu-west-2b)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.private"
+    },
+    {
+     "gate": "Default route",
+     "passed": false,
+     "detail": "no 0.0.0.0/0 route"
+    }
+   ],
+   "blocked": {
+    "gate": "Default route",
+    "subject": "aws_route_table.private",
+    "explanation": "The district's road map has no road leading out of the city (no 0.0.0.0/0 route), so a car heading for the internet has nowhere to go.",
+    "detail": "no 0.0.0.0/0 route",
+    "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
+    "lines": [
+     69,
+     72
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.app>internet:22",
+   "source": "aws_instance.app",
+   "destination": "internet",
+   "port": 22,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.app (eu-west-2b)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.private"
+    },
+    {
+     "gate": "Default route",
+     "passed": false,
+     "detail": "no 0.0.0.0/0 route"
+    }
+   ],
+   "blocked": {
+    "gate": "Default route",
+    "subject": "aws_route_table.private",
+    "explanation": "The district's road map has no road leading out of the city (no 0.0.0.0/0 route), so a car heading for the internet has nowhere to go.",
+    "detail": "no 0.0.0.0/0 route",
+    "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
+    "lines": [
+     69,
+     72
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.db>aws_instance.app:8080",
+   "source": "aws_instance.db",
+   "destination": "aws_instance.app",
+   "port": 8080,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.db (eu-west-2c)"
+    },
+    {
+     "gate": "Destination subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.app (eu-west-2b)"
+    },
+    {
+     "gate": "Same VPC",
+     "passed": true,
+     "detail": "both subnets are in aws_vpc.main; the VPC's local route connects them"
+    },
+    {
+     "gate": "Security group",
+     "passed": false,
+     "detail": "no egress rule on aws_security_group.db_sg allows tcp port 8080 to aws_instance.app"
+    }
+   ],
+   "blocked": {
+    "gate": "Security group",
+    "subject": "aws_security_group.db_sg",
+    "explanation": "The building's own door (its security group) won't let this car out: no outbound rule allows this port to this destination. Doors remember who left, so once a car is let out its reply is let back in without a rule.",
+    "detail": "no egress rule on aws_security_group.db_sg allows tcp port 8080 to aws_instance.app",
+    "fix": "Add an egress rule on aws_security_group.db_sg allowing tcp port 8080 to aws_instance.app's security group or its subnet CIDR 10.0.2.0/24.",
+    "lines": [
+     118,
+     127
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.db>internet:443",
+   "source": "aws_instance.db",
+   "destination": "internet",
+   "port": 443,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.db (eu-west-2c)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.private"
+    },
+    {
+     "gate": "Default route",
+     "passed": false,
+     "detail": "no 0.0.0.0/0 route"
+    }
+   ],
+   "blocked": {
+    "gate": "Default route",
+    "subject": "aws_route_table.private",
+    "explanation": "The district's road map has no road leading out of the city (no 0.0.0.0/0 route), so a car heading for the internet has nowhere to go.",
+    "detail": "no 0.0.0.0/0 route",
+    "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
+    "lines": [
+     69,
+     72
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.db>internet:80",
+   "source": "aws_instance.db",
+   "destination": "internet",
+   "port": 80,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.db (eu-west-2c)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.private"
+    },
+    {
+     "gate": "Default route",
+     "passed": false,
+     "detail": "no 0.0.0.0/0 route"
+    }
+   ],
+   "blocked": {
+    "gate": "Default route",
+    "subject": "aws_route_table.private",
+    "explanation": "The district's road map has no road leading out of the city (no 0.0.0.0/0 route), so a car heading for the internet has nowhere to go.",
+    "detail": "no 0.0.0.0/0 route",
+    "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
+    "lines": [
+     69,
+     72
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.db>internet:22",
+   "source": "aws_instance.db",
+   "destination": "internet",
+   "port": 22,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.db (eu-west-2c)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.private"
+    },
+    {
+     "gate": "Default route",
+     "passed": false,
+     "detail": "no 0.0.0.0/0 route"
+    }
+   ],
+   "blocked": {
+    "gate": "Default route",
+    "subject": "aws_route_table.private",
+    "explanation": "The district's road map has no road leading out of the city (no 0.0.0.0/0 route), so a car heading for the internet has nowhere to go.",
+    "detail": "no 0.0.0.0/0 route",
+    "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
+    "lines": [
+     69,
+     72
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.web>aws_instance.app:8080",
+   "source": "aws_instance.web",
+   "destination": "aws_instance.app",
+   "port": 8080,
+   "protocol": "tcp",
+   "reachable": true,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.public (eu-west-2a)"
+    },
+    {
+     "gate": "Destination subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.app (eu-west-2b)"
+    },
+    {
+     "gate": "Same VPC",
+     "passed": true,
+     "detail": "both subnets are in aws_vpc.main; the VPC's local route connects them"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.web_sg allows egress on tcp port 8080 to aws_instance.app (CIDR 0.0.0.0/0 contains 10.0.2.0/24)"
+    },
+    {
+     "gate": "NACL",
+     "passed": true,
+     "detail": "aws_subnet.public uses the VPC default NACL, which allows all traffic"
+    },
+    {
+     "gate": "NACL (destination)",
+     "passed": true,
+     "detail": "aws_subnet.app uses the VPC default NACL, which allows all traffic"
+    },
+    {
+     "gate": "Security group (destination)",
+     "passed": true,
+     "detail": "aws_security_group.app_sg allows ingress on tcp port 8080 from aws_instance.web (by reference to aws_security_group.web_sg)"
+    }
+   ],
+   "blocked": null
+  },
+  {
+   "id": "aws_instance.web>aws_instance.db:5432",
+   "source": "aws_instance.web",
+   "destination": "aws_instance.db",
+   "port": 5432,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.public (eu-west-2a)"
+    },
+    {
+     "gate": "Destination subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.db (eu-west-2c)"
+    },
+    {
+     "gate": "Same VPC",
+     "passed": true,
+     "detail": "both subnets are in aws_vpc.main; the VPC's local route connects them"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.web_sg allows egress on tcp port 5432 to aws_instance.db (CIDR 0.0.0.0/0 contains 10.0.3.0/24)"
+    },
+    {
+     "gate": "NACL",
+     "passed": true,
+     "detail": "aws_subnet.public uses the VPC default NACL, which allows all traffic"
+    },
+    {
+     "gate": "NACL (destination)",
+     "passed": true,
+     "detail": "aws_subnet.db uses the VPC default NACL, which allows all traffic"
+    },
+    {
+     "gate": "Security group (destination)",
+     "passed": false,
+     "detail": "no ingress rule on aws_security_group.db_sg allows tcp port 5432 from aws_instance.web"
+    }
+   ],
+   "blocked": {
+    "gate": "Security group (destination)",
+    "subject": "aws_security_group.db_sg",
+    "explanation": "The destination building's door (its security group) won't let this car in: no inbound rule allows this port from where the car came from. Doors remember who came in, so the reply would need no rule of its own.",
+    "detail": "no ingress rule on aws_security_group.db_sg allows tcp port 5432 from aws_instance.web",
+    "fix": "Add an ingress rule on aws_security_group.db_sg allowing tcp port 5432 from aws_instance.web's security group or its subnet CIDR 10.0.1.0/24.",
+    "lines": [
+     118,
+     127
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.web>internet:443",
+   "source": "aws_instance.web",
+   "destination": "internet",
+   "port": 443,
+   "protocol": "tcp",
+   "reachable": true,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.public (eu-west-2a)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.public"
+    },
+    {
+     "gate": "Default route",
+     "passed": true,
+     "detail": "aws_route_table.public routes 0.0.0.0/0"
+    },
+    {
+     "gate": "Gateway",
+     "passed": true,
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.web_sg allows egress on port 443 to 0.0.0.0/0"
+    },
+    {
+     "gate": "NACL",
+     "passed": true,
+     "detail": "aws_subnet.public uses the VPC default NACL, which allows all traffic"
+    }
+   ],
+   "blocked": null
+  },
+  {
+   "id": "aws_instance.web>internet:80",
+   "source": "aws_instance.web",
+   "destination": "internet",
+   "port": 80,
+   "protocol": "tcp",
+   "reachable": true,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.public (eu-west-2a)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.public"
+    },
+    {
+     "gate": "Default route",
+     "passed": true,
+     "detail": "aws_route_table.public routes 0.0.0.0/0"
+    },
+    {
+     "gate": "Gateway",
+     "passed": true,
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.web_sg allows egress on port 80 to 0.0.0.0/0"
+    },
+    {
+     "gate": "NACL",
+     "passed": true,
+     "detail": "aws_subnet.public uses the VPC default NACL, which allows all traffic"
+    }
+   ],
+   "blocked": null
+  },
+  {
+   "id": "aws_instance.web>internet:22",
+   "source": "aws_instance.web",
+   "destination": "internet",
+   "port": 22,
+   "protocol": "tcp",
+   "reachable": true,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.public (eu-west-2a)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.public"
+    },
+    {
+     "gate": "Default route",
+     "passed": true,
+     "detail": "aws_route_table.public routes 0.0.0.0/0"
+    },
+    {
+     "gate": "Gateway",
+     "passed": true,
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.web_sg allows egress on port 22 to 0.0.0.0/0"
+    },
+    {
+     "gate": "NACL",
+     "passed": true,
+     "detail": "aws_subnet.public uses the VPC default NACL, which allows all traffic"
+    }
+   ],
+   "blocked": null
+  }
+ ],
+ "ignored": [],
+ "truncated": null
+}

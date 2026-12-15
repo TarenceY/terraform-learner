@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>tfsandbox city: see where your traffic stops</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>tfsandbox city</h1>
+    <p>Paste Terraform. Each car is a connection attempt; it stops where your config blocks it. Click a car to see why.</p>
+  </header>
+
+  <main>
+    <section class="editor" aria-label="Terraform">
+      <label>Example
+        <select id="examples"></select>
+      </label>
+      <textarea id="source" spellcheck="false" disabled
+        placeholder="Paste your Terraform here"></textarea>
+      <form id="custom">
+        <h3>Try a connection</h3>
+        <label>From <select id="custom-source"></select></label>
+        <label>To <select id="custom-destination"></select></label>
+        <label>Port <input id="custom-port" type="number" min="1" max="65535" value="8080"></label>
+        <button type="submit">Send a car</button>
+      </form>
+    </section>
+
+    <section class="map" aria-label="City">
+      <div id="status" class="status">Starting...</div>
+      <div id="banner" class="banner" role="alert" hidden></div>
+      <div id="notes" class="notes" hidden></div>
+      <div id="legend" class="legend"></div>
+      <div class="map-scroll">
+        <svg id="city" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Your network drawn as a city"></svg>
+      </div>
+    </section>
+
+    <aside id="panel" class="panel" aria-label="Selected car"></aside>
+  </main>
+
+  <footer>Shows only what your Terraform can prove: whether traffic is allowed, and where it stops. It doesn't measure load, speed or cost.</footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
