@@ -3,6 +3,8 @@
 // banner saying what's wrong.
 
 import { renderCity, renderLegend } from "./city.js";
+import { portColours } from "./colours.js";
+import { connectionRows, renderConnections } from "./connections.js";
 import { loadEngine, type Engine } from "./engine.js";
 import { layout } from "./layout.js";
 import { renderPanel } from "./panel.js";
@@ -24,6 +26,7 @@ const panel = $<HTMLDivElement>("panel");
 const banner = $<HTMLDivElement>("banner");
 const notes = $<HTMLDivElement>("notes");
 const legend = $<HTMLDivElement>("legend");
+const connections = $<HTMLDivElement>("connections");
 const status = $<HTMLDivElement>("status");
 const form = $<HTMLFormElement>("custom");
 const customSource = $<HTMLSelectElement>("custom-source");
@@ -34,6 +37,7 @@ let engine: Engine | null = null;
 let scene: Scene | null = null; // the last good city
 let sceneText = ""; // the text that city was built from (for code lines)
 let selected: string | null = null;
+let focus: string[] | null = null; // the cars of a clicked stop badge
 let extraProbes: Probe[] = [];
 let timer: number | undefined;
 
@@ -68,11 +72,20 @@ function draw(): void {
     renderPanel(panel, null, sceneText);
     return;
   }
-  renderCity(svg, scene, layout(scene), (id) => {
+  const select = (id: string) => {
     selected = id;
     draw();
-  }, selected);
+  };
+  renderCity(svg, scene, layout(scene), select, selected, (ids) => {
+    focus = ids;
+    selected = ids[0];
+    draw();
+  });
   renderLegend(legend, scene);
+  renderConnections(connections, connectionRows(scene), portColours(scene), selected, focus, select, () => {
+    focus = null;
+    draw();
+  });
   renderPanel(panel, selectedCar(), sceneText);
 }
 
@@ -111,6 +124,9 @@ function runNow(): void {
     scene = result.scene;
     sceneText = text;
     if (selected && !scene.cars.some((c) => c.id === selected)) selected = null;
+    const ids = new Set(scene.cars.map((c) => c.id));
+    focus = focus?.filter((id) => ids.has(id)) ?? null;
+    if (focus?.length === 0) focus = null;
     setBanner(null);
     showNotes(scene);
     fillCustomForm(scene);
@@ -130,6 +146,7 @@ async function loadExample(name: string): Promise<void> {
   source.value = await response.text();
   extraProbes = [];
   selected = null;
+  focus = null;
   runNow();
 }
 

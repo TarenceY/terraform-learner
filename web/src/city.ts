@@ -1,17 +1,11 @@
 // Draws the scene as a top-down city in SVG. Only draws: positions come
 // from layout.ts and every verdict from the Python engine.
 
-import type { Layout, Point } from "./layout.js";
+import { portColours } from "./colours.js";
+import { stopClusters, type Layout, type Point, type StopCluster } from "./layout.js";
 import type { Car, Scene } from "./types.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-
-const PORT_COLOURS: Record<number, string> = { 443: "#2563eb", 80: "#16a34a", 22: "#ea580c" };
-const PALETTE = ["#7c3aed", "#db2777", "#0891b2", "#ca8a04", "#4f46e5", "#059669", "#9333ea", "#b45309"];
-
-export function portColour(port: number): string {
-  return PORT_COLOURS[port] ?? PALETTE[port % PALETTE.length];
-}
 
 function el<K extends keyof SVGElementTagNameMap>(
   name: K,
@@ -53,6 +47,7 @@ export function renderCity(
   lay: Layout,
   onCarClick: (carId: string) => void,
   selected: string | null = null,
+  onStopClick: (carIds: string[]) => void = (ids) => onCarClick(ids[0]),
 ): void {
   svg.replaceChildren();
   svg.setAttribute("viewBox", `0 0 ${lay.width} ${lay.height}`);
@@ -126,7 +121,45 @@ export function renderCity(
   // Cars on top.
   const traffic = el("g", { class: "traffic" }, svg);
   const perSource: Record<string, number> = {};
-  scene.cars.forEach((car, index) => drawCar(traffic, car, lay, index, perSource, onCarClick, selected));
+  const colours = portColours(scene);
+  scene.cars.forEach((car, index) =>
+    drawCar(traffic, car, lay, index, perSource, colours[car.port], onCarClick, selected),
+  );
+
+  // One badge per stopping point, on top of the cars, with a count when
+  // several cars stop at the same place.
+  const labels: Record<string, string> = { internet: "internet" };
+  for (const b of scene.buildings) labels[b.id] = b.label;
+  const carById = Object.fromEntries(scene.cars.map((c) => [c.id, c]));
+  const marks = el("g", { class: "stop-marks" }, svg);
+  for (const cluster of stopClusters(scene, lay)) {
+    drawStopBadge(marks, cluster, carById, labels, selected, onStopClick);
+  }
+}
+
+function drawStopBadge(
+  parent: Element,
+  cluster: StopCluster,
+  carById: Record<string, Car>,
+  labels: Record<string, string>,
+  selected: string | null,
+  onStopClick: (carIds: string[]) => void,
+): void {
+  const { x, y, carIds } = cluster;
+  const g = el("g", { class: `stop-mark${selected && carIds.includes(selected) ? " selected" : ""}` }, parent);
+  g.addEventListener("click", () => onStopClick(carIds));
+  const lines = carIds.map((id) => {
+    const car = carById[id];
+    return `${labels[car.source] ?? car.source} → ${labels[car.destination] ?? car.destination}:${car.port} (${car.blocked?.gate})`;
+  });
+  title(g, `${carIds.length === 1 ? "1 car stopped here" : `${carIds.length} cars stopped here`}:\n${lines.join("\n")}`);
+
+  el("circle", { cx: x, cy: y, r: 9 }, g);
+  el("path", { d: `M${x - 4},${y - 4} L${x + 4},${y + 4} M${x + 4},${y - 4} L${x - 4},${y + 4}` }, g);
+  if (carIds.length > 1) {
+    el("circle", { cx: x + 11, cy: y - 10, r: 8, class: "stop-count" }, g);
+    text(g, x + 11, y - 6.5, String(carIds.length), "stop-count-label");
+  }
 }
 
 function drawCar(
@@ -135,6 +168,7 @@ function drawCar(
   lay: Layout,
   index: number,
   perSource: Record<string, number>,
+  colour: string,
   onCarClick: (carId: string) => void,
   selected: string | null,
 ): void {
@@ -147,7 +181,6 @@ function drawCar(
   const off = ((k % 7) - 3) * 3;
   const shifted = path.points.map((p, i) => (i === 0 ? p : { x: p.x + off, y: p.y + off }));
   const route = path.stopAt === null ? shifted : shifted.slice(0, path.stopAt + 1);
-  const colour = portColour(car.port);
 
   const g = el("g", { class: `car${car.reachable ? "" : " blocked"}${car.id === selected ? " selected" : ""}` }, parent);
   g.addEventListener("click", () => onCarClick(car.id));
@@ -176,23 +209,18 @@ function drawCar(
     body.setAttribute("cx", String(end.x));
     body.setAttribute("cy", String(end.y));
   }
-
-  if (!car.reachable) {
-    const x = el("g", { class: "stop-mark" }, g);
-    el("circle", { cx: end.x, cy: end.y, r: 9 }, x);
-    el("path", { d: `M${end.x - 4},${end.y - 4} L${end.x + 4},${end.y + 4} M${end.x + 4},${end.y - 4} L${end.x - 4},${end.y + 4}` }, x);
-  }
 }
 
 export function renderLegend(el: HTMLElement, scene: Scene): void {
   el.replaceChildren();
-  const ports = [...new Set(scene.cars.map((c) => c.port))].sort((a, b) => a - b);
+  const colours = portColours(scene);
+  const ports = Object.keys(colours).map(Number).sort((a, b) => a - b);
   for (const port of ports) {
     const item = document.createElement("span");
     item.className = "legend-item";
     const swatch = document.createElement("span");
     swatch.className = "swatch";
-    swatch.style.background = portColour(port);
+    swatch.style.background = colours[port];
     item.append(swatch, document.createTextNode(`port ${port}`));
     el.appendChild(item);
   }

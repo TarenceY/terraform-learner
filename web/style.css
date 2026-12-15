@@ -47,7 +47,18 @@ main {
 .editor select, .editor input { max-width: 70%; }
 
 .map { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.map-scroll { overflow: auto; background: #fbfaf7; border: 1px solid #e2dccd; border-radius: 8px; flex: 1; }
+.map-scroll { overflow: auto; background: #fbfaf7; border: 1px solid #e2dccd; border-radius: 8px; flex: 0 1 auto; max-height: 62vh; }
+
+.connections { flex: 1; min-height: 160px; overflow: auto; background: #fff; border: 1px solid #e2dccd; border-radius: 8px; padding: 8px 10px; font-size: .85rem; }
+.connections-head { color: var(--muted); margin-bottom: 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.connections ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 12px; }
+.connection { width: 100%; display: flex; align-items: center; gap: 6px; text-align: left; background: none; border: 1px solid transparent; border-radius: 6px; padding: 3px 6px; cursor: pointer; font: inherit; color: inherit; }
+.connection:hover { background: #f5f3ee; }
+.connection.selected { border-color: #57534e; background: #f5f3ee; }
+.connection-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.connection.ok .connection-outcome { color: var(--ok); }
+.connection.blocked .connection-outcome { color: var(--block); }
+.connection-outcome { font-size: .8rem; white-space: nowrap; }
 .status { padding: 8px 10px; background: #fff7d6; border-radius: 6px; }
 .status.error, .banner { background: #fde2e1; color: #7f1d1d; padding: 8px 10px; border-radius: 6px; }
 .notes { background: #eef2ff; padding: 6px 10px; border-radius: 6px; font-size: .85rem; }
@@ -95,8 +106,12 @@ footer { padding: 8px 20px 14px; font-size: .8rem; color: var(--muted); }
 .car-trail { fill: none; stroke-width: 2; opacity: .25; }
 .car.selected .car-trail { opacity: .9; stroke-width: 3; }
 .car-body { stroke: #fff; stroke-width: 1.5; }
+.stop-mark { cursor: pointer; }
 .stop-mark circle { fill: #fff; stroke: var(--block); stroke-width: 2; }
 .stop-mark path { stroke: var(--block); stroke-width: 2.2; stroke-linecap: round; }
+.stop-mark.selected > circle:first-child { stroke-width: 3.5; }
+.stop-mark circle.stop-count { fill: var(--block); stroke: #fff; stroke-width: 1.5; }
+.stop-count-label { font-size: 10px; font-weight: 700; fill: #fff; text-anchor: middle; pointer-events: none; }
 .car:hover .car-trail { opacity: .7; }
 
 @media (max-width: 1000px) {

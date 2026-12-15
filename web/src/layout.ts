@@ -188,3 +188,21 @@ export function layout(scene: Scene): Layout {
 
   return { width, height, cities, districts, buildings, cityGates, guards, doors, internet, paths };
 }
+
+export type StopCluster = { x: number; y: number; carIds: string[] };
+
+// Stopped cars that halt at the same waypoint, grouped so the map can draw
+// one badge with a count instead of a pile of overlapping ✕ marks.
+export function stopClusters(scene: Scene, lay: Layout): StopCluster[] {
+  const byPoint = new Map<string, StopCluster>();
+  for (const car of scene.cars) {
+    const path = lay.paths[car.id];
+    if (!path || path.stopAt === null) continue;
+    const p = path.points[path.stopAt];
+    const key = `${p.x},${p.y}`;
+    const cluster = byPoint.get(key) ?? { x: p.x, y: p.y, carIds: [] };
+    cluster.carIds.push(car.id);
+    byPoint.set(key, cluster);
+  }
+  return [...byPoint.values()];
+}
