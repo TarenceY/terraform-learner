@@ -1,7 +1,7 @@
 """The gate chain: can this EC2 instance reach the internet?
 
 AWS answers that question by checking a chain of gates, and every gate must
-say yes. `reach.to_internet()` walks gates 1-5 in order and stops at the
+say yes. `reach.to_internet()` walks gates 1-6 in order and stops at the
 first failure -- a Verdict holds only the gates actually reached. Each gate
 function here returns a `Gate` (the pass/fail verdict for that one hop) plus
 whatever downstream data the next gate needs, so `reach.py` can thread the
@@ -28,9 +28,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .model import Model, Resource
-from .rules import normalize_protocol, sg_rules
+from .rules import find_nacl, nacl_rules, normalize_protocol, sg_rules
 
 INTERNET = "0.0.0.0/0"
+
+# The port range a reply comes back on. The real reply port is picked by the
+# client's operating system, so AWS recommends allowing all of 1024-65535.
+EPHEMERAL: tuple[int, int] = (1024, 65535)
 
 # /1 or larger (>= half of all IPv4 space) counts as "reaches the internet".
 # See the gate 5 simplification note in the module docstring.
@@ -43,6 +47,7 @@ class Gate:
     passed: bool
     detail: str
     fix: str | None = None
+    subject: str | None = None  # address of the resource that decided this gate
 
 
 @dataclass
@@ -265,3 +270,139 @@ def _reaches_internet(cidr: str) -> bool:
     except ValueError:
         return False
     return network.num_addresses >= _INTERNET_SCALE_THRESHOLD
+
+
+# ---------------------------------------------------------------------------
+# GATE 6 -- does the subnet's network ACL let the request out AND the reply
+# back in?
+#
+# NACLs are stateless: unlike a security group, they don't remember the
+# request, so the reply needs its own rule in the opposite direction, on the
+# ephemeral port range. Rules are checked lowest rule_no first; the first
+# rule that matches decides (allow or deny), and anything unmatched hits the
+# implicit final deny.
+# ---------------------------------------------------------------------------
+def gate_nacl(
+    model: Model,
+    subnet: Resource,
+    port: int,
+    protocol: str = "tcp",
+    peer: str | None = INTERNET,
+    *,
+    initiator: bool = True,
+    name: str = "NACL",
+) -> Gate:
+    """Check the NACL on `subnet` for one connection with `peer`.
+
+    `initiator=True`: this subnet sends the request -- egress must allow
+    `port` to `peer`, ingress must allow the reply on EPHEMERAL from `peer`.
+    `initiator=False`: this subnet receives it -- ingress must allow `port`
+    from `peer`, egress must allow the reply on EPHEMERAL to `peer`.
+
+    `peer` is INTERNET, a CIDR, or None when the other side's CIDR is
+    unknown (then only rules covering every address can match it).
+    """
+    nacl = find_nacl(model, subnet)
+    if nacl is None:
+        return Gate(name, True, f"{subnet.address} uses the VPC default NACL, which allows all traffic")
+
+    proto = normalize_protocol(protocol)
+    if initiator:
+        legs = [("egress", port, port, "request"), ("ingress", *EPHEMERAL, "reply")]
+    else:
+        legs = [("ingress", port, port, "request"), ("egress", *EPHEMERAL, "reply")]
+
+    peer_label = "the internet" if peer == INTERNET else (peer or "an unknown address")
+    for direction, lo, hi, leg in legs:
+        allowed, rule = _first_match_allows(nacl_rules(model, nacl, direction), proto, lo, hi, peer)
+        if allowed:
+            continue
+        ports = f"port {lo}" if lo == hi else f"ports {lo}-{hi}"
+        towards = "to" if direction == "egress" else "from"
+        if rule is not None:
+            why = f"{direction} rule {rule['rule_no']} denies {proto} {ports} {towards} {peer_label}"
+        else:
+            why = f"no {direction} rule allows {proto} {ports} {towards} {peer_label} (implicit deny)"
+        if leg == "reply":
+            fix = (
+                f"Add an {direction} rule to {nacl.address} allowing {proto} 1024-65535 "
+                f"{towards} {peer_label}, numbered below any deny that matches. NACLs are "
+                f"stateless, so the reply needs its own rule; AWS recommends the whole "
+                f"1024-65535 range because the reply port depends on the client's operating system."
+            )
+        else:
+            fix = (
+                f"Add an {direction} rule to {nacl.address} allowing {proto} {ports} "
+                f"{towards} {peer_label}, numbered below any deny that matches."
+            )
+        return Gate(name, False, f"{leg} blocked: {why}", fix=fix, subject=nacl.address)
+
+    return Gate(
+        name,
+        True,
+        f"{nacl.address} allows the request on port {port} and the reply on 1024-65535",
+        subject=nacl.address,
+    )
+
+
+def _first_match_allows(
+    rules: list[dict[str, Any]], protocol: str, lo: int, hi: int, peer: str | None
+) -> tuple[bool, dict[str, Any] | None]:
+    """First-match evaluation over a whole port range.
+
+    Every port in [lo, hi] must be allowed. Walk the rules in ascending
+    rule_no; a rule decides only the ports still undecided. Any deny that
+    touches an undecided port fails the range; once allows cover all of it,
+    the range passes.
+    """
+    undecided = [(lo, hi)]
+    for rule in rules:  # already ascending rule_no
+        if not (_protocol_matches(rule, protocol) and _peer_matches(rule, peer)):
+            continue
+        r_lo, r_hi = (0, 65535) if rule["protocol"] == "all" else (rule["from_port"], rule["to_port"])
+        if not any(a <= r_hi and r_lo <= b for a, b in undecided):
+            continue
+        if rule["action"] == "deny":
+            return False, rule
+        undecided = _subtract(undecided, (r_lo, r_hi))
+        if not undecided:
+            return True, rule
+    return False, None  # implicit final deny ("*")
+
+
+def _protocol_matches(rule: dict[str, Any], protocol: str) -> bool:
+    return rule["protocol"] == "all" or rule["protocol"] == protocol
+
+
+def _peer_matches(rule: dict[str, Any], peer: str | None) -> bool:
+    """Does the rule's cidr_block cover the peer?"""
+    try:
+        rule_net = ipaddress.ip_network(rule["cidr_block"], strict=False)
+    except ValueError:
+        return False
+    if peer is None:
+        # Unknown address: only a rule covering every address surely matches.
+        return rule_net.prefixlen == 0
+    if peer == INTERNET:
+        return _reaches_internet(rule["cidr_block"])
+    try:
+        peer_net = ipaddress.ip_network(peer, strict=False)
+    except ValueError:
+        return False
+    if peer_net.version != rule_net.version:
+        return False
+    return peer_net.subnet_of(rule_net)
+
+
+def _subtract(ranges: list[tuple[int, int]], cut: tuple[int, int]) -> list[tuple[int, int]]:
+    c_lo, c_hi = cut
+    out = []
+    for a, b in ranges:
+        if b < c_lo or a > c_hi:
+            out.append((a, b))
+            continue
+        if a < c_lo:
+            out.append((a, c_lo - 1))
+        if b > c_hi:
+            out.append((c_hi + 1, b))
+    return out

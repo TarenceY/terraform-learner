@@ -21,7 +21,7 @@ def to_internet(
     port: int = DEFAULT_PORT,
     protocol: str = "tcp",
 ) -> Verdict:
-    """Walk gates 1-5 for one instance's route to 0.0.0.0/0.
+    """Walk gates 1-6 for one instance's route to 0.0.0.0/0.
 
     `instance` may be a Resource or a resource address string, for
     convenience at the call site (`to_internet(model, "aws_instance.web")`).
@@ -55,6 +55,11 @@ def to_internet(
         return verdict
 
     gate = gates.gate_security_group(model, resolved, port, protocol)
+    verdict.gates.append(gate)
+    if not gate.passed:
+        return verdict
+
+    gate = gates.gate_nacl(model, subnet, port, protocol)
     verdict.gates.append(gate)
     return verdict
 
