@@ -14,3 +14,6 @@ __pycache__/
 .pytest_cache/
 build/
 dist/
+
+# Superpowers brainstorm server state (ports, tokens, pids)
+.superpowers/

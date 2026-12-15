@@ -76,7 +76,7 @@ A new module reads Terraform text with `python-hcl2` and builds the same `Model`
 
 - strip the quote marks from string literals;
 - turn `"${type.name.attr}"` strings into the model's reference links (by resource name, never by id);
-- fill in the AWS defaults that `terraform plan` normally supplies (the VPC main route table, the default NACL, a security group's default egress, and so on), and document each default in code;
+- fill in the AWS defaults that `terraform plan` normally supplies (the VPC main route table, the default NACL, and so on), and document each default in code. Note: a security group gets **no** default egress. AWS adds an allow-all egress rule to new groups, but the Terraform AWS provider deletes it, so a group with no `egress` block allows no outbound traffic (corrected 2026-12-15 while planning);
 - reject unsupported constructs (modules, `count`, `for_each`, `dynamic` blocks, data sources, variables whose values can't be resolved) with a clear named message and no guessing. Plain `variable` defaults and `locals` are a stretch goal.
 
 **Parity test:** for each of the three examples, the adapter's model must produce the same verdicts as the plan-JSON model from the committed fixtures. This is the main guard against the "reads Terraform wrongly" anti-goal.
