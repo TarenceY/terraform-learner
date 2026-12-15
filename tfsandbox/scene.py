@@ -1,11 +1,12 @@
-"""Turn a config into a "city" scene: JSON the front end only draws.
+"""Turn a config into a scene: JSON the front end only draws.
 
-The city metaphor: a VPC is a city, a subnet a district, an instance a
-building whose doors are its security groups, an internet gateway the city
-gate, a NACL the border guard at a district's edge, and route tables the
-roads. Each car is one connection attempt (a probe). Every verdict here
-comes from the engine (`reach.to_internet` / `reach.between`); this module
-only arranges the results.
+The page shows it as a metro: each subnet is a station, its route table the
+line map, a 0.0.0.0/0 route the line out of town, the internet gateway the
+mainline interchange, a security group a ticket gate and a NACL a zone
+barrier. Each trip is one connection attempt (a probe). The JSON keeps its
+original field names (cities, districts, buildings, doors, cars). Every
+verdict here comes from the engine (`reach.to_internet` / `reach.between`);
+this module only arranges the results.
 """
 
 from __future__ import annotations
@@ -74,59 +75,60 @@ def _open_ports(model: Model, instance: Resource) -> list[int]:
 # ---------------------------------------------------------------------------
 _EXPLANATIONS = {
     "Subnet": (
-        "This building isn't standing in any district: the instance has no subnet, "
-        "so it has no streets to drive on."
+        "This server has no home station: the instance isn't in any subnet, so no "
+        "trip can start from it."
     ),
     "Destination subnet": (
-        "The destination building isn't standing in any district: that instance has "
-        "no subnet, so nothing can drive to it."
+        "The destination server has no station: that instance isn't in any subnet, "
+        "so no trip can arrive there."
     ),
     "Route table": (
-        "This district has no road map of its own (no route table association), so "
-        "it uses the city's main map, which has no road out to the internet."
+        "This subnet has no line map of its own (no route table association), so it "
+        "uses the VPC's main route table, which has no line out of town (no route to "
+        "the internet)."
     ),
     "Default route": (
-        "The district's road map has no road leading out of the city (no 0.0.0.0/0 "
-        "route), so a car heading for the internet has nowhere to go."
+        "The subnet's line map (its route table) has no line out of town (no "
+        "0.0.0.0/0 route), so a trip heading for the internet has no line to ride."
     ),
     "Gateway": (
-        "The road out of the city doesn't end at a working city gate: the 0.0.0.0/0 "
-        "route doesn't point at an internet gateway or a public NAT gateway."
+        "The line out of town (the 0.0.0.0/0 route) doesn't reach a working mainline "
+        "interchange: it doesn't point at an internet gateway or a public NAT gateway."
     ),
     "Same VPC": (
-        "The two buildings are in different cities (VPCs). Cities aren't joined by any "
-        "road unless you build a bridge (VPC peering or a transit gateway), and "
-        "tfsandbox can't check bridges yet."
+        "The two servers are in different metros (VPCs). Two metros aren't linked "
+        "unless you connect them (VPC peering or a transit gateway), and tfsandbox "
+        "can't check those links yet."
     ),
     "Security group": (
-        "The building's own door (its security group) won't let this car out: no "
-        "outbound rule allows this port to this destination. Doors remember who left, "
-        "so once a car is let out its reply is let back in without a rule."
+        "The server's ticket gate (its security group) won't let this trip out: no "
+        "outbound rule allows this port to this destination. A ticket gate remembers "
+        "you, so once a trip is let out its reply comes back in without a rule."
     ),
     "Security group (destination)": (
-        "The destination building's door (its security group) won't let this car in: "
-        "no inbound rule allows this port from where the car came from. Doors remember "
-        "who came in, so the reply would need no rule of its own."
+        "The destination's ticket gate (its security group) won't let this trip in: "
+        "no inbound rule allows this port from where the trip started. A ticket gate "
+        "remembers you, so the reply would need no rule of its own."
     ),
     "NACL": (
-        "The district's border guard (its network ACL) stopped this car. The guard has "
-        "no memory: letting the request out does not mean it will let the reply back "
-        "in. The reply trip needs its own rule, on the reply ports 1024-65535. This is "
-        "where the city picture bends: in real AWS the reply is a separate stream of "
-        "packets, not the same car driving home."
+        "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier "
+        "has no memory: letting the request out does not mean it will let the reply "
+        "back in. The reply needs its own rule, on the reply ports 1024-65535. This is "
+        "where the metro picture bends: in real AWS the reply is a separate stream of "
+        "packets, not the same passenger riding home."
     ),
     "NACL (destination)": (
-        "The destination district's border guard (its network ACL) stopped this car. "
-        "The guard has no memory: letting the request in does not mean it will let the "
-        "reply back out. The reply trip needs its own rule, on the reply ports "
-        "1024-65535. This is where the city picture bends: in real AWS the reply is a "
-        "separate stream of packets, not the same car driving home."
+        "The destination subnet's zone barrier (its network ACL) stopped this trip. A "
+        "zone barrier has no memory: letting the request in does not mean it will let "
+        "the reply back out. The reply needs its own rule, on the reply ports "
+        "1024-65535. This is where the metro picture bends: in real AWS the reply is a "
+        "separate stream of packets, not the same passenger riding home."
     ),
 }
 
 
 def explain(gate: Gate) -> str:
-    """The plain-English, city-metaphor reason a gate stopped a car."""
+    """The plain-English reason a gate stopped a trip, in the metro picture."""
     return _EXPLANATIONS.get(gate.name, gate.detail)
 
 

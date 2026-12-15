@@ -1,6 +1,7 @@
 """The scene model (tfsandbox/scene.py): a config as districts, buildings
 and cars, in JSON the front end only draws."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -9,7 +10,7 @@ from _build import TWO_VPCS_TF, example_tf, many_instances_tf
 from tfsandbox.hcl import model_from_hcl
 from tfsandbox.model import load_plan
 from tfsandbox.reach import to_internet
-from tfsandbox.scene import build_scene, probes_for
+from tfsandbox.scene import _EXPLANATIONS, build_scene, probes_for
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -114,3 +115,29 @@ def test_internet_gate_subjects():
     assert [g.subject for g in v.gates[:5]] == [
         "aws_instance.web", "aws_route_table.public", "aws_route_table.public",
         "aws_route_table.public", "aws_security_group.open_egress"]
+
+
+GATES = {"Subnet", "Destination subnet", "Route table", "Default route", "Gateway",
+         "Same VPC", "Security group", "Security group (destination)", "NACL",
+         "NACL (destination)"}
+CITY_WORDS = re.compile(r"\b(doors?|guards?|roads?|cars?|districts?|city|cities|"
+                        r"buildings?|streets?|bridges?)\b", re.I)
+
+
+def test_every_gate_has_an_explanation():
+    assert set(_EXPLANATIONS) == GATES
+
+
+def test_explanations_use_metro_words_only():
+    for gate, text in _EXPLANATIONS.items():
+        found = CITY_WORDS.search(text)
+        assert not found, (gate, found and found.group())
+
+
+def test_explanations_name_the_aws_term():
+    assert "ticket gate" in _EXPLANATIONS["Security group"].lower()
+    assert "security group" in _EXPLANATIONS["Security group"].lower()
+    for gate in ("NACL", "NACL (destination)"):
+        text = _EXPLANATIONS[gate]
+        assert "zone barrier" in text.lower() and "network ACL" in text
+        assert "1024-65535" in text and "picture bends" in text
