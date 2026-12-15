@@ -16,9 +16,9 @@ Two accepted week-1 simplifications, recorded here rather than hidden:
   intentionally the conservative call for week 1 and can be tightened later.
 * Gate 5 decides "this CIDR reaches the internet" with a size heuristic
   (`/1` or larger, i.e. at least half of all IPv4 addresses). Crude, but
-  adequate for now -- week 2's `between()` should replace it with a real
-  containment check once destination matching against a specific host
-  matters, rather than just "does this reach outward at all".
+  adequate for "does this reach outward at all". `between()` uses real
+  CIDR containment against the other host's subnet instead, while
+  `to_internet()` keeps the size heuristic.
 """
 
 from __future__ import annotations
@@ -406,3 +406,141 @@ def _subtract(ranges: list[tuple[int, int]], cut: tuple[int, int]) -> list[tuple
         if b > c_hi:
             out.append((c_hi + 1, b))
     return out
+
+
+# ---------------------------------------------------------------------------
+# Server-to-server gates, used by `reach.between()`.
+#
+# Traffic inside one VPC always has a route (the implicit "local" route), so
+# there are no route-table gates here: only "same VPC?", both security
+# groups and both NACLs.
+# ---------------------------------------------------------------------------
+def gate_same_vpc(model: Model, src_subnet: Resource, dst_subnet: Resource) -> Gate:
+    src_vpc = model.ref(src_subnet.address, "vpc_id")
+    dst_vpc = model.ref(dst_subnet.address, "vpc_id")
+    if src_vpc and src_vpc == dst_vpc:
+        return Gate(
+            "Same VPC",
+            True,
+            f"both subnets are in {src_vpc}; the VPC's local route connects them",
+            subject=dst_subnet.address,
+        )
+    if not src_vpc or not dst_vpc:
+        missing = src_subnet.address if not src_vpc else dst_subnet.address
+        return Gate(
+            "Same VPC",
+            False,
+            f"can't tell which VPC {missing} is in (no vpc_id reference)",
+            fix=f"Set vpc_id on {missing} to reference its aws_vpc.",
+            subject=dst_subnet.address,
+        )
+    return Gate(
+        "Same VPC",
+        False,
+        f"{src_subnet.address} is in {src_vpc} but {dst_subnet.address} is in {dst_vpc}",
+        fix=(
+            "Traffic between VPCs needs VPC peering or a transit gateway, "
+            "which tfsandbox does not support yet."
+        ),
+        subject=dst_subnet.address,
+    )
+
+
+def gate_sg_egress_to(
+    model: Model, src: Resource, dst: Resource, dst_cidr: str | None, port: int, protocol: str
+) -> Gate:
+    """Does one of src's security groups let the request out towards dst?"""
+    return _sg_gate(model, src, dst, dst_cidr, port, protocol, "egress", "Security group")
+
+
+def gate_sg_ingress_from(
+    model: Model, dst: Resource, src: Resource, src_cidr: str | None, port: int, protocol: str
+) -> Gate:
+    """Does one of dst's security groups let the request in from src?
+    Security groups are stateful, so the reply needs no rule."""
+    return _sg_gate(model, dst, src, src_cidr, port, protocol, "ingress", "Security group (destination)")
+
+
+def _sg_gate(
+    model: Model,
+    owner: Resource,
+    peer: Resource,
+    peer_cidr: str | None,
+    port: int,
+    protocol: str,
+    direction: str,
+    name: str,
+) -> Gate:
+    owner_groups = owner.refs.get("vpc_security_group_ids", [])
+    peer_groups = set(peer.refs.get("vpc_security_group_ids", []))
+    towards = "to" if direction == "egress" else "from"
+    if not owner_groups:
+        return Gate(
+            name,
+            False,
+            "no security group attached",
+            fix=f"Attach a security group to {owner.address} via vpc_security_group_ids.",
+            subject=owner.address,
+        )
+
+    proto = normalize_protocol(protocol)
+    for sg_address in owner_groups:
+        sg = model.get(sg_address)
+        if sg is None:
+            continue
+        for rule in sg_rules(model, sg, direction):
+            if not _rule_covers_port(rule, port, proto):
+                continue
+            how = _rule_matches_peer(rule, sg_address, peer_groups, peer_cidr)
+            if how:
+                return Gate(
+                    name,
+                    True,
+                    f"{sg_address} allows {direction} on {proto} port {port} {towards} {peer.address} ({how})",
+                    subject=owner_groups[0],
+                )
+
+    cidr_note = "" if peer_cidr else f" ({peer.address}'s subnet CIDR is unknown, so only group references can match)"
+    return Gate(
+        name,
+        False,
+        f"no {direction} rule on {', '.join(owner_groups)} allows {proto} port {port} "
+        f"{towards} {peer.address}{cidr_note}",
+        fix=(
+            f"Add an {direction} rule on {owner_groups[0]} allowing {proto} port {port} "
+            f"{towards} {peer.address}'s security group"
+            + (f" or its subnet CIDR {peer_cidr}." if peer_cidr else ".")
+        ),
+        subject=owner_groups[0],
+    )
+
+
+def _rule_covers_port(rule: dict[str, Any], port: int, protocol: str) -> bool:
+    if rule["protocol"] == "all":
+        return True
+    return rule["protocol"] == protocol and rule["from_port"] <= port <= rule["to_port"]
+
+
+def _rule_matches_peer(
+    rule: dict[str, Any], sg_address: str, peer_groups: set[str], peer_cidr: str | None
+) -> str | None:
+    """How the rule reaches the peer, or None if it doesn't."""
+    if peer_cidr is not None:
+        for cidr in rule["cidr_blocks"]:
+            if _cidr_contains(cidr, peer_cidr):
+                return f"CIDR {cidr} contains {peer_cidr}"
+    shared = sorted(peer_groups.intersection(rule["security_groups"]))
+    if shared:
+        return f"by reference to {shared[0]}"
+    if rule["self"] and sg_address in peer_groups:
+        return "self: both use this group"
+    return None
+
+
+def _cidr_contains(outer: str, inner: str) -> bool:
+    try:
+        outer_net = ipaddress.ip_network(outer, strict=False)
+        inner_net = ipaddress.ip_network(inner, strict=False)
+    except ValueError:
+        return False
+    return outer_net.version == inner_net.version and inner_net.subnet_of(outer_net)

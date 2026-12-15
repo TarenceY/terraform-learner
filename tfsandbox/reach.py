@@ -1,12 +1,12 @@
-"""Orchestrates the gate chain from gates.py into a single question:
+"""Orchestrates the gate chain from gates.py into two questions:
 
-    can this EC2 instance reach the internet, on this port?
-
-Week 2 adds `between(model, src, dst, port)` for server-to-server
-reachability here; week 1 only answers the internet-egress question.
+    to_internet: can this EC2 instance reach the internet, on this port?
+    between:     can this instance reach that one, on this port?
 """
 
 from __future__ import annotations
+
+from dataclasses import replace
 
 from . import gates
 from .gates import Gate, Verdict
@@ -66,12 +66,82 @@ def to_internet(
 
 def between(
     model: Model,
-    src: str,
-    dst: str,
+    src: Resource | str,
+    dst: Resource | str,
     port: int,
     protocol: str = "tcp",
 ) -> Verdict:
-    """Can `src` reach `dst` on this port -- server to server, not to the
-    internet. Week 2: implement this. See the project plan's "Week 2"
-    section for the semantics to encode."""
-    raise NotImplementedError("Week 2: implement server-to-server reachability")
+    """Can `src` reach `dst` on this port -- server to server, inside AWS.
+
+    Gates, in order, stopping at the first failure:
+
+    1. Subnet                       -- src sits in a subnet
+    2. Destination subnet           -- dst sits in a subnet
+    3. Same VPC                     -- both subnets share a VPC (the local
+                                       route then connects them; no
+                                       route-table gates)
+    4. Security group               -- a src egress rule allows the port to dst
+    5. NACL                         -- src subnet's NACL: request out, reply in
+    6. NACL (destination)           -- dst subnet's NACL: request in, reply out
+    7. Security group (destination) -- a dst ingress rule allows it from src
+
+    NACLs only filter traffic crossing a subnet boundary, so when both
+    instances share a subnet gates 5 and 6 pass without checking rules.
+    """
+    resolved_src = model.get(src) if isinstance(src, str) else src
+    resolved_dst = model.get(dst) if isinstance(dst, str) else dst
+    if resolved_src is None:
+        raise ValueError(f"no such resource in this plan: {src!r}")
+    if resolved_dst is None:
+        raise ValueError(f"no such resource in this plan: {dst!r}")
+
+    verdict = Verdict(
+        source=resolved_src.address, destination=resolved_dst.address, port=port, protocol=protocol
+    )
+
+    def add(gate: Gate) -> bool:
+        verdict.gates.append(gate)
+        return gate.passed
+
+    gate, src_subnet = gates.gate_subnet(model, resolved_src)
+    if not add(replace(gate, subject=resolved_src.address)):
+        return verdict
+
+    gate, dst_subnet = gates.gate_subnet(model, resolved_dst)
+    if not add(replace(gate, name="Destination subnet", subject=resolved_dst.address)):
+        return verdict
+
+    if not add(gates.gate_same_vpc(model, src_subnet, dst_subnet)):
+        return verdict
+
+    src_cidr = src_subnet.values.get("cidr_block") or None
+    dst_cidr = dst_subnet.values.get("cidr_block") or None
+
+    if not add(gates.gate_sg_egress_to(model, resolved_src, resolved_dst, dst_cidr, port, protocol)):
+        return verdict
+
+    if src_subnet.address == dst_subnet.address:
+        note = (
+            f"both instances are in {src_subnet.address}; NACLs only check traffic "
+            f"crossing a subnet boundary"
+        )
+        add(gates.Gate("NACL", True, note))
+        add(gates.Gate("NACL (destination)", True, note))
+    else:
+        if not add(gates.gate_nacl(model, src_subnet, port, protocol, peer=dst_cidr, initiator=True)):
+            return verdict
+        if not add(
+            gates.gate_nacl(
+                model,
+                dst_subnet,
+                port,
+                protocol,
+                peer=src_cidr,
+                initiator=False,
+                name="NACL (destination)",
+            )
+        ):
+            return verdict
+
+    add(gates.gate_sg_ingress_from(model, resolved_dst, resolved_src, src_cidr, port, protocol))
+    return verdict

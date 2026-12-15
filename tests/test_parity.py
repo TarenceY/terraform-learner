@@ -9,7 +9,7 @@ import pytest
 from _build import example_tf
 from tfsandbox.hcl import model_from_hcl
 from tfsandbox.model import load_plan
-from tfsandbox.reach import to_internet
+from tfsandbox.reach import between, to_internet
 
 FIXTURES = Path(__file__).parent / "fixtures"
 EXAMPLES = ["broken-net", "nacl-trap", "three-tier"]
@@ -39,3 +39,19 @@ def models():
 def test_to_internet_parity(models, ex, inst, port):
     hcl_model, plan_model = models[ex]
     assert _summary(to_internet(hcl_model, inst, port)) == _summary(to_internet(plan_model, inst, port))
+
+
+def _pairs():
+    plan = load_plan(FIXTURES / "three-tier.plan.json")
+    instances = sorted(r.address for r in plan.of_type("aws_instance"))
+    for src in instances:
+        for dst in instances:
+            if src != dst:
+                for port in (8080, 5432, 22):
+                    yield src, dst, port
+
+
+@pytest.mark.parametrize("src, dst, port", list(_pairs()))
+def test_between_parity(models, src, dst, port):
+    hcl_model, plan_model = models["three-tier"]
+    assert _summary(between(hcl_model, src, dst, port)) == _summary(between(plan_model, src, dst, port))
