@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .model import Model, Resource
+from .rules import normalize_protocol, sg_rules
 
 INTERNET = "0.0.0.0/0"
 
@@ -225,7 +226,7 @@ def gate_security_group(model: Model, instance: Resource, port: int, protocol: s
         sg = model.get(sg_address)
         if sg is None:
             continue
-        for rule in sg.values.get("egress") or []:
+        for rule in sg_rules(model, sg, "egress"):
             if _rule_allows(rule, port, protocol):
                 return Gate(
                     "Security group",
@@ -245,22 +246,17 @@ def gate_security_group(model: Model, instance: Resource, port: int, protocol: s
 
 
 def _rule_allows(rule: dict[str, Any], port: int, protocol: str) -> bool:
-    """Does one egress rule permit `port`/`protocol` to somewhere that
-    counts as "the public internet" under the gate-5 size heuristic?"""
-    rule_protocol = rule.get("protocol")
-
-    # "-1" means all protocols, all ports.
-    if rule_protocol != "-1":
-        if rule_protocol != protocol:
+    """Does one normalised egress rule (see rules.sg_rules) permit
+    `port`/`protocol` to somewhere that counts as "the public internet"
+    under the gate-5 size heuristic?"""
+    # "all" means all protocols, all ports.
+    if rule["protocol"] != "all":
+        if rule["protocol"] != normalize_protocol(protocol):
             return False
-        lo, hi = rule.get("from_port", 0), rule.get("to_port", 0)
-        if not (lo <= port <= hi):
+        if not (rule["from_port"] <= port <= rule["to_port"]):
             return False
 
-    for cidr in rule.get("cidr_blocks") or []:
-        if _reaches_internet(cidr):
-            return True
-    return False
+    return any(_reaches_internet(cidr) for cidr in rule["cidr_blocks"])
 
 
 def _reaches_internet(cidr: str) -> bool:
