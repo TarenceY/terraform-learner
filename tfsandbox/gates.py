@@ -82,6 +82,7 @@ def gate_subnet(model: Model, instance: Resource) -> tuple[Gate, Resource | None
                 False,
                 "instance has no subnet_id reference",
                 fix=f"Set subnet_id on {instance.address} to attach it to a subnet.",
+                subject=instance.address,
             ),
             None,
         )
@@ -94,12 +95,13 @@ def gate_subnet(model: Model, instance: Resource) -> tuple[Gate, Resource | None
                 False,
                 f"subnet_id references {subnet_address}, which is not in this plan",
                 fix=f"Fix the subnet_id reference on {instance.address}, or add the missing subnet.",
+                subject=instance.address,
             ),
             None,
         )
 
     az = subnet.values.get("availability_zone", "?")
-    return Gate("Subnet", True, f"sits in {subnet.address} ({az})"), subnet
+    return Gate("Subnet", True, f"sits in {subnet.address} ({az})", subject=instance.address), subnet
 
 
 # ---------------------------------------------------------------------------
@@ -123,6 +125,7 @@ def gate_route_table(model: Model, subnet: Resource) -> tuple[Gate, Resource | N
                     f"Add an aws_route_table_association linking {subnet.address} "
                     f"to a route table that has a 0.0.0.0/0 route."
                 ),
+                subject=subnet.address,
             ),
             None,
         )
@@ -136,11 +139,15 @@ def gate_route_table(model: Model, subnet: Resource) -> tuple[Gate, Resource | N
                 False,
                 f"{associations[0].address} does not reference a route_table_id",
                 fix=f"Set route_table_id on {associations[0].address}.",
+                subject=associations[0].address,
             ),
             None,
         )
 
-    return Gate("Route table", True, f"governed by {route_table.address}"), route_table
+    return (
+        Gate("Route table", True, f"governed by {route_table.address}", subject=route_table.address),
+        route_table,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -163,11 +170,15 @@ def gate_default_route(model: Model, route_table: Resource) -> tuple[Gate, dict[
                     f'Add a route in {route_table.address} with cidr_block = "0.0.0.0/0" '
                     f"pointing at an internet gateway or NAT gateway."
                 ),
+                subject=route_table.address,
             ),
             None,
         )
 
-    return Gate("Default route", True, f"{route_table.address} routes {INTERNET}"), default_route
+    return (
+        Gate("Default route", True, f"{route_table.address} routes {INTERNET}", subject=route_table.address),
+        default_route,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -180,7 +191,10 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
     target = model.ref(route_table.address, "route")
 
     if target and target.startswith("aws_internet_gateway."):
-        return Gate("Gateway", True, f"{target} -- internet gateway (two-way)"), "two-way"
+        return (
+            Gate("Gateway", True, f"{target} -- internet gateway (two-way)", subject=route_table.address),
+            "two-way",
+        )
 
     if target and target.startswith("aws_nat_gateway."):
         nat = model.get(target)
@@ -195,10 +209,14 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
                         f'Use connectivity_type = "public" on {target}, or route '
                         f"through an internet gateway instead."
                     ),
+                    subject=route_table.address,
                 ),
                 None,
             )
-        return Gate("Gateway", True, f"{target} -- NAT gateway (outbound only)"), "outbound-only"
+        return (
+            Gate("Gateway", True, f"{target} -- NAT gateway (outbound only)", subject=route_table.address),
+            "outbound-only",
+        )
 
     return (
         Gate(
@@ -206,6 +224,7 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
             False,
             f"default route does not point at a usable gateway ({target or 'nothing'})",
             fix=f"Point the 0.0.0.0/0 route on {route_table.address} at an aws_internet_gateway or aws_nat_gateway.",
+            subject=route_table.address,
         ),
         None,
     )
@@ -225,6 +244,7 @@ def gate_security_group(model: Model, instance: Resource, port: int, protocol: s
             False,
             "no security group attached",
             fix=f"Attach a security group to {instance.address} via vpc_security_group_ids.",
+            subject=instance.address,
         )
 
     for sg_address in sg_addresses:
@@ -237,6 +257,7 @@ def gate_security_group(model: Model, instance: Resource, port: int, protocol: s
                     "Security group",
                     True,
                     f"{sg_address} allows egress on port {port} to {INTERNET}",
+                    subject=sg_addresses[0],
                 )
 
     return Gate(
@@ -247,6 +268,7 @@ def gate_security_group(model: Model, instance: Resource, port: int, protocol: s
             f"Add an egress rule on {', '.join(sg_addresses)} allowing "
             f"{protocol} port {port} to 0.0.0.0/0."
         ),
+        subject=sg_addresses[0],
     )
 
 

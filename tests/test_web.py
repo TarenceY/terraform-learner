@@ -1,0 +1,36 @@
+"""The browser entry point (tfsandbox/web.py): text in, JSON out, never raises."""
+
+import json
+
+from _build import COUNT_TF, example_tf
+from tfsandbox.web import run
+
+three_tier_text = example_tf("three-tier")
+
+
+def test_run_ok():
+    assert json.loads(run(three_tier_text))["ok"] is True
+
+
+def test_run_parse_error():
+    e = json.loads(run(three_tier_text[:-3]))["error"]
+    assert e["kind"] == "parse" and isinstance(e["line"], int)
+
+
+def test_run_unsupported():
+    e = json.loads(run(COUNT_TF))["error"]
+    assert e["kind"] == "unsupported" and e["address"] == "aws_instance.y"
+
+
+def test_run_empty():
+    assert json.loads(run('resource "aws_vpc" "v" { cidr_block = "10.0.0.0/16" }'))["error"]["kind"] == "empty"
+
+
+def test_run_never_raises():
+    assert json.loads(run(three_tier_text, "not json"))["error"]["kind"] == "internal"
+
+
+def test_run_extra_probes():
+    probes = json.dumps([{"source": "aws_instance.web", "destination": "aws_instance.app", "port": 8080}])
+    scene = json.loads(run(three_tier_text, probes))["scene"]
+    assert scene["cars"][0]["id"] == "aws_instance.web>aws_instance.app:8080"
