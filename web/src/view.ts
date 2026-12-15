@@ -36,6 +36,12 @@ export function reconcile(view: View, scene: Scene): View {
   return { selected, filter };
 }
 
+// Clicking the selected trip again deselects it, which brings the map's stop
+// badges back.
+export function selectTrip(view: View, carId: string): View {
+  return { ...view, selected: view.selected === carId ? null : carId };
+}
+
 export function clickBuilding(view: View, buildingId: string): View {
   const same = view.filter?.kind === "building" && view.filter.buildingId === buildingId;
   return { selected: view.selected, filter: same ? null : { kind: "building", buildingId } };

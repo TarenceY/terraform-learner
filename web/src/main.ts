@@ -10,12 +10,15 @@ import { layout } from "./layout.js";
 import { renderMap } from "./map.js";
 import { renderPanel } from "./panel.js";
 import type { Car, EngineError, Probe, Scene } from "./types.js";
-import { clickBuilding, clickStop, filterTrips, reconcile, type View } from "./view.js";
+import { clickBuilding, clickStop, filterTrips, reconcile, selectTrip, type View } from "./view.js";
 
 const EXAMPLES = ["three-tier", "nacl-trap", "broken-net"];
 const EXAMPLES_PAGE = document.body.dataset.mode === "examples";
 const STARTER = "three-tier";
 const DEBOUNCE_MS = 300;
+// The live page keeps your Terraform for this browser tab only, so a look at
+// the Examples page doesn't throw it away. It never leaves the browser.
+const DRAFT_KEY = "tfsandbox-draft";
 
 function $<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -88,7 +91,7 @@ function draw(): void {
     view.selected,
     view.filter ? filterTrips(view.filter, current) : null,
     (id) => {
-      view = { ...view, selected: id };
+      view = selectTrip(view, id);
       draw();
     },
     () => {
@@ -167,6 +170,23 @@ function runNow(): void {
   draw();
 }
 
+function saveDraft(): void {
+  if (EXAMPLES_PAGE) return;
+  try {
+    sessionStorage.setItem(DRAFT_KEY, source.value);
+  } catch {
+    // storage blocked: the draft just isn't kept
+  }
+}
+
+function loadDraft(): string | null {
+  try {
+    return sessionStorage.getItem(DRAFT_KEY);
+  } catch {
+    return null;
+  }
+}
+
 function schedule(): void {
   window.clearTimeout(timer);
   timer = window.setTimeout(runNow, DEBOUNCE_MS);
@@ -186,7 +206,18 @@ function init(): void {
     for (const name of EXAMPLES) examples.add(new Option(name, name));
     examples.addEventListener("change", () => void loadExample(examples.value));
   }
-  source.addEventListener("input", schedule);
+  source.addEventListener("input", () => {
+    saveDraft();
+    schedule();
+  });
+  // Escape lets go of the selected trip, so the map shows every stop again.
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && view.selected) {
+      view = { ...view, selected: null };
+      hovered = null;
+      draw();
+    }
+  });
   const setCode = (visible: boolean) => {
     mainEl.classList.toggle("code-hidden", !visible);
     showCode.hidden = visible;
@@ -218,7 +249,13 @@ function init(): void {
       status.hidden = true;
       source.disabled = false;
       source.readOnly = EXAMPLES_PAGE;
-      await loadExample(EXAMPLES_PAGE ? examples?.value || EXAMPLES[0] : STARTER);
+      const draft = EXAMPLES_PAGE ? null : loadDraft();
+      if (draft !== null) {
+        source.value = draft;
+        runNow();
+      } else {
+        await loadExample(EXAMPLES_PAGE ? examples?.value || EXAMPLES[0] : STARTER);
+      }
     })
     .catch((err: unknown) => {
       status.textContent = `Couldn't load the engine: ${err instanceof Error ? err.message : String(err)}`;

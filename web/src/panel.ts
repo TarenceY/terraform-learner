@@ -45,12 +45,13 @@ export function renderPanel(el: HTMLElement, car: Car | null, sourceText: string
   }
 
   el.append(node("h2", `${short(car.source)} → ${short(car.destination)} : ${car.port}`));
+  const kind = car.destination === "internet" ? "internet" : "pair";
 
   const b = car.blocked;
   if (!b) {
     el.append(node("p", "✓ Arrives", "verdict ok"), node("p", "Every check on the way allows it.", "lead"));
   } else {
-    const station = stationFor(b.gate);
+    const station = stationFor(b.gate, kind);
     const verdict = node("p", undefined, "verdict blocked");
     verdict.append(`✕ Stopped at ${station.name}`, node("small", station.aws));
     el.append(verdict, node("p", SHORT_WHY[b.gate] ?? b.detail, "lead"));
@@ -86,7 +87,7 @@ export function renderPanel(el: HTMLElement, car: Car | null, sourceText: string
   const list = node("ul", undefined, "checks");
   for (const check of car.checks) {
     const item = node("li", undefined, check.passed ? "pass" : "fail");
-    const station = stationFor(check.gate);
+    const station = stationFor(check.gate, kind);
     item.append(
       node("span", check.passed ? "✓ " : "✕ ", "mark"),
       node("strong", station.name),

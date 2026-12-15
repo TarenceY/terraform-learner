@@ -19,12 +19,23 @@ record of the request.
 
 ## The web visualiser
 
-A static web page where you paste Terraform and see your network drawn as a
-city from above. A VPC is a city, a subnet is a district, an instance is a
-building, a security group is the building's door, a network ACL is a border
-guard, and the internet gateway is the city gate. Cars are connection
-attempts. Each car drives until something stops it. Click a car to see why it
-stopped, how to fix it, and the Terraform lines responsible.
+A static web page where you paste Terraform and see where your traffic
+stops, drawn as a metro. Every trip is one connection attempt.
+
+- **The map** shows your network: VPCs, subnets and servers. A red ✕ marks
+  each place where trips stop, with a count when several stop there.
+- **The line board** under it gives each trip its own lane. The stations are
+  the checks the engine runs, in order: home station (subnet), line map
+  (route table), line out of town (0.0.0.0/0 route), mainline interchange
+  (internet gateway), ticket gate (security group) and zone barrier (network
+  ACL). The line stops at a red ✕ on the first "no".
+- **Click a trip** to draw its route on the map and see, in the panel, where
+  it stopped and why in one sentence. The fix, the Terraform lines
+  responsible and a longer explanation are in dropdowns.
+
+"Your Terraform" (`index.html`) redraws a moment after you stop typing, and
+keeps your text for the browser tab while you look at the read-only
+"Examples" page (`examples.html`).
 
 The Python engine runs in your browser through
 [Pyodide](https://pyodide.org). Your Terraform never leaves the page. The

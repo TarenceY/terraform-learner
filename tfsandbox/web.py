@@ -33,7 +33,7 @@ def run(text: str, extra_probes_json: str = "[]") -> str:
             raise ValueError("extra probes must be a JSON list")
         result = model_from_hcl(text)
         if not result.model.of_type("aws_instance"):
-            return _error("empty", "No buildings yet: add an aws_instance to see buildings and cars.")
+            return _error("empty", "No servers yet: add an aws_instance to see its trips.")
         scene = build_scene(result, extra_probes)
         return json.dumps({"ok": True, "scene": scene})
     except HclError as e:

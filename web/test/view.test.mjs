@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { clickBuilding, clickStop, filterTrips, reconcile } from "../dist/js/view.js";
+import { clickBuilding, clickStop, filterTrips, reconcile, selectTrip } from "../dist/js/view.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const scene = JSON.parse(readFileSync(join(here, "three-tier.scene.json"), "utf8"));
@@ -45,4 +45,11 @@ test("clicking a server twice clears the filter; clicking a stop selects its fir
   assert.deepEqual(clickBuilding(once, web), { selected: first, filter: null });
   const stop = clickStop({ selected: null, filter: null }, ["a", "b"]);
   assert.deepEqual(stop, { selected: "a", filter: { kind: "stop", carIds: ["a", "b"] } });
+});
+
+test("clicking the selected trip again deselects it, so the stop badges come back", () => {
+  const picked = selectTrip({ selected: null, filter: null }, first);
+  assert.equal(picked.selected, first);
+  assert.equal(selectTrip(picked, first).selected, null);
+  assert.equal(selectTrip(picked, "other").selected, "other");
 });

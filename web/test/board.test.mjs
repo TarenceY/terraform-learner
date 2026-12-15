@@ -44,3 +44,10 @@ test("labels use server names", () => {
   assert.equal(lane.sourceLabel, "web");
   assert.equal(lane.destinationLabel, "db");
 });
+
+test("a shared check is named for the kind of trip", () => {
+  assert.equal(stationFor("Security group", "pair").name, "Ticket gate out");
+  assert.equal(stationFor("NACL", "pair").name, "Zone barrier out");
+  assert.equal(stationFor("Security group", "internet").name, "Ticket gate");
+  assert.equal(stationFor("Security group (destination)", "pair").name, "Ticket gate in");
+});

@@ -49,10 +49,12 @@ export const PAIR_STATIONS: StationSpec[] = [
   ["Security group (destination)", "Ticket gate in", "security group"],
 ];
 
-// The metro name and AWS term for an engine check. The internet table wins
-// for the checks both tables share ("Ticket gate", not "Ticket gate out").
-export function stationFor(gate: string): { name: string; aws: string } {
-  const spec = [...INTERNET_STATIONS, ...PAIR_STATIONS].find(([g]) => g === gate);
+// The metro name and AWS term for an engine check. Checks both kinds of trip
+// share are named for the trip: "Ticket gate" on the way to the internet,
+// "Ticket gate out" between servers.
+export function stationFor(gate: string, kind: Lane["kind"] = "internet"): { name: string; aws: string } {
+  const [own, other] = kind === "pair" ? [PAIR_STATIONS, INTERNET_STATIONS] : [INTERNET_STATIONS, PAIR_STATIONS];
+  const spec = [...own, ...other].find(([g]) => g === gate);
   return spec ? { name: spec[1], aws: spec[2] } : { name: gate, aws: "" };
 }
 
@@ -141,7 +143,9 @@ export function renderBoard(
       cell.append(node("span", undefined, name), node("small", undefined, aws));
       track.append(cell);
     }
-    track.append(node("span", "station-name terminus-name", "Arrives"));
+    const end = node("span", "station-name terminus-name", "End");
+    end.title = "Arrives at the destination";
+    track.append(end);
     header.append(track, node("span", "lane-outcome", "Result"));
     section.append(header);
 

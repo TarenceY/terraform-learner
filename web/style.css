@@ -131,7 +131,7 @@ svg.metro .route { pointer-events: none; } /* drawn on top, but never in the way
 
 .lane {
   display: grid;
-  grid-template-columns: 180px minmax(380px, 1fr) 140px;
+  grid-template-columns: minmax(120px, 180px) minmax(300px, 1fr) minmax(100px, 140px);
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -159,7 +159,7 @@ svg.metro .route { pointer-events: none; } /* drawn on top, but never in the way
 .lane.blocked .lane-outcome small { font-weight: 400; }
 
 .track { display: grid; grid-template-columns: repeat(calc(var(--stations) + 1), 1fr); align-items: center; }
-.station-name { display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.15; padding: 0 3px; font-size: .68rem; }
+.station-name { hyphens: auto; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.15; padding: 0 3px; font-size: .68rem; }
 .station-name small { color: #c4c0b8; font-size: .62rem; }
 .stop { position: relative; height: 24px; display: flex; justify-content: center; align-items: center; }
 .stop::before { content: ""; position: absolute; left: -50%; right: 50%; top: 50%; height: 4px; transform: translateY(-50%); background: var(--line); border-radius: 2px; }
@@ -200,9 +200,16 @@ svg.metro .building.clickable:focus-visible { outline: 2px solid #facc15; outlin
 
 footer { padding: 4px 22px 10px; font-size: .75rem; color: var(--muted); }
 
+/* laptop widths: narrower side columns so the map and board fit */
+@media (max-width: 1500px) {
+  main { grid-template-columns: 240px minmax(0, 1fr) 280px; }
+  main.code-hidden { grid-template-columns: minmax(0, 1fr) 280px; }
+  .lane { grid-template-columns: 116px minmax(0, 1fr) 104px; }
+}
+
 @media (max-width: 1100px) {
   body { height: auto; }
-  main { grid-template-columns: 1fr; }
+  main, main.code-hidden { grid-template-columns: 1fr; }
   .editor textarea { min-height: 40vh; }
   .map-scroll { max-height: none; }
 }

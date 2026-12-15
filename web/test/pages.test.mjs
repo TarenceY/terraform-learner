@@ -38,3 +38,7 @@ test("both pages share the same body apart from the marked spots", () => {
 test("pages use no city words", () => {
   for (const page of [live, examples]) assert.doesNotMatch(page.replace(/<[^>]+>/g, " "), CITY_WORDS);
 });
+
+test("the map is a group, so screen readers reach its buttons", () => {
+  assert.match(live, /<svg id="map"[^>]*role="group"/);
+});

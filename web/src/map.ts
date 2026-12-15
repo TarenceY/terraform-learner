@@ -107,7 +107,7 @@ function drawGround(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOpti
   svg.removeAttribute("height");
   svg.style.width = "100%";
   svg.style.height = "auto";
-  svg.style.minWidth = `${Math.min(lay.width, 720)}px`;
+  svg.style.minWidth = `${Math.min(lay.width, 600)}px`;
 
   const ground = el("g", { class: "ground" }, svg);
 
@@ -185,7 +185,7 @@ function drawStopBadge(
   actionable(g, count, () => onStopClick(carIds));
   const lines = carIds.map((id) => {
     const car = carById[id];
-    const stop = car.blocked ? stationFor(car.blocked.gate) : null;
+    const stop = car.blocked ? stationFor(car.blocked.gate, car.destination === "internet" ? "internet" : "pair") : null;
     return `${labels[car.source] ?? car.source} → ${labels[car.destination] ?? car.destination}:${car.port}` +
       (stop ? ` (${stop.name}, ${stop.aws})` : "");
   });
