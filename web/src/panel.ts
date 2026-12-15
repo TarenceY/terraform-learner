@@ -1,71 +1,99 @@
-// The right-hand panel: what happened to the selected car, why, how to fix
-// it, and the Terraform lines behind the piece that stopped it.
+// The right-hand panel, short by default. The headline says where the trip
+// stopped and what stopped it; everything else (the fix, the Terraform, the
+// longer explanation, every check) sits in dropdowns.
 
+import { stationFor } from "./board.js";
 import type { Car } from "./types.js";
 
-function node<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  textContent?: string,
-  className?: string,
-): HTMLElementTagNameMap[K] {
+// One plain sentence per stop, in the metro picture.
+export const SHORT_WHY: Record<string, string> = {
+  Subnet: "This server isn't in any subnet, so it has no station to leave from.",
+  "Destination subnet": "The destination server isn't in any subnet, so there's no station to arrive at.",
+  "Route table": "This subnet has no route table of its own, so there's no line out to the internet.",
+  "Default route": "The route table has no 0.0.0.0/0 route: no line leaves town.",
+  Gateway: "The 0.0.0.0/0 route doesn't lead to a working internet gateway.",
+  "Same VPC": "The servers are in different VPCs: two separate metros with no link between them.",
+  "Security group": "The security group lets nothing out on this port to this destination.",
+  "Security group (destination)": "The destination's security group lets nothing in on this port from here.",
+  NACL: "The network ACL blocked it. It has no memory, so the reply needs its own rule too.",
+  "NACL (destination)": "The destination's network ACL blocked it. It has no memory, so the reply needs its own rule too.",
+};
+
+function node<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
-  if (textContent !== undefined) n.textContent = textContent;
-  if (className) n.className = className;
+  if (text !== undefined) n.textContent = text;
+  if (cls) n.className = cls;
   return n;
 }
 
 function short(address: string): string {
-  return address === "internet" ? "the internet" : address;
+  return address === "internet" ? "internet" : address.split(".").slice(1).join(".") || address;
+}
+
+function dropdown(title: string, open = false): HTMLDetailsElement {
+  const d = node("details", undefined, "more");
+  d.open = open;
+  d.append(node("summary", title));
+  return d;
 }
 
 export function renderPanel(el: HTMLElement, car: Car | null, sourceText: string): void {
   el.replaceChildren();
   if (!car) {
-    el.append(
-      node("h2", "Pick a car"),
-      node("p", "Each car is one connection attempt. Click a car (or its red ✕) to see whether it gets through and, if not, exactly what stops it.", "muted"),
-    );
+    el.append(node("h2", "Pick a trip"), node("p", "Click a lane, or a red ✕ on the map.", "muted"));
     return;
   }
 
-  el.append(node("h2", `${short(car.source)} → ${short(car.destination)}:${car.port}`));
-  el.append(
-    node(
-      "p",
-      car.reachable ? "Gets through: every check allows it." : `Stopped at: ${car.blocked?.gate}`,
-      car.reachable ? "outcome ok" : "outcome blocked",
-    ),
-  );
+  el.append(node("h2", `${short(car.source)} → ${short(car.destination)} : ${car.port}`));
 
   const b = car.blocked;
-  if (b) {
-    el.append(node("h3", "Why"), node("p", b.explanation), node("p", b.detail, "detail"));
-    if (b.fix) el.append(node("h3", "Fix"), node("p", b.fix));
-
+  if (!b) {
+    el.append(node("p", "✓ Arrives", "verdict ok"), node("p", "Every check on the way allows it.", "lead"));
+  } else {
+    const station = stationFor(b.gate);
+    const verdict = node("p", undefined, "verdict blocked");
+    verdict.append(`✕ Stopped at ${station.name}`, node("small", station.aws));
+    el.append(verdict, node("p", SHORT_WHY[b.gate] ?? b.detail, "lead"));
     if (b.subject) {
-      el.append(node("h3", `The code: ${b.subject}`));
-      if (b.lines) {
-        const [first, last] = b.lines;
-        const lines = sourceText.split("\n").slice(first - 1, last);
-        const pre = node("pre", undefined, "code");
-        lines.forEach((line, i) => {
-          const row = node("div");
-          row.append(node("span", String(first + i).padStart(4, " ") + "  ", "line-no"), document.createTextNode(line));
-          pre.appendChild(row);
-        });
-        el.append(pre);
-      } else {
-        el.append(node("p", "This resource's lines couldn't be found in the text.", "muted"));
-      }
+      el.append(node("p", `${b.subject}${b.lines ? `  ·  lines ${b.lines[0]}-${b.lines[1]}` : ""}`, "culprit"));
     }
+
+    if (b.fix) {
+      const fix = dropdown("How to fix it", true);
+      fix.append(node("p", b.fix));
+      el.append(fix);
+    }
+
+    if (b.subject && b.lines) {
+      const code = dropdown("Show the Terraform");
+      const [first, last] = b.lines;
+      const pre = node("pre", undefined, "code");
+      sourceText.split("\n").slice(first - 1, last).forEach((line, i) => {
+        const row = node("div");
+        row.append(node("span", String(first + i).padStart(4, " ") + "  ", "line-no"), document.createTextNode(line));
+        pre.appendChild(row);
+      });
+      code.append(pre);
+      el.append(code);
+    }
+
+    const why = dropdown("Explain it in more detail");
+    why.append(node("p", b.explanation), node("p", b.detail, "muted"));
+    el.append(why);
   }
 
-  el.append(node("h3", "Checks, in order"));
+  const checks = dropdown(`Every check (${car.checks.length})`);
   const list = node("ul", undefined, "checks");
   for (const check of car.checks) {
     const item = node("li", undefined, check.passed ? "pass" : "fail");
-    item.append(node("span", check.passed ? "✓ " : "✗ ", "mark"), node("strong", check.gate), document.createTextNode(` — ${check.detail}`));
+    const station = stationFor(check.gate);
+    item.append(
+      node("span", check.passed ? "✓ " : "✕ ", "mark"),
+      node("strong", station.name),
+      document.createTextNode(` (${station.aws}): ${check.detail}`),
+    );
     list.appendChild(item);
   }
-  el.append(list);
+  checks.append(list);
+  el.append(checks);
 }
