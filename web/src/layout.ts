@@ -1,19 +1,22 @@
-// Pure geometry: where every city, district, building, gate and guard sits,
-// and the waypoints each car drives through. No drawing, no DOM, no
-// verdicts: a blocked car's stop point comes from the gate the engine named.
+// Pure geometry: where every VPC, subnet, server, ticket gate and zone
+// barrier sits on the map, and the waypoints each trip passes. No drawing,
+// no DOM, no verdicts: a stopped trip's stop point comes from the check the
+// engine named. (Identifiers keep the scene JSON's names: a "city" is a VPC,
+// a "district" a subnet, a "building" a server, a "door" its security group
+// and a "guard" its subnet's network ACL.)
 //
-// The city, top-down:
+// The map, top-down:
 //
-//   internet (cloud, top)
+//   internet (top)
 //      |
-//   [gate]==================== main road ====================
-//   | district (public) | district | district |   <- guard where each
-//   |  building -> door |  ...                     district meets the road
+//   [gateway]=============== main line ===============
+//   | subnet (public) | subnet | subnet |   <- zone barrier where each
+//   |  server -> gate |  ...                  subnet meets the main line
 //
-// Cities sit side by side. In a city, public districts come first (nearest
-// the gate on the left edge), then the rest, in scene order. Buildings
-// stack inside their district; each district has a street down its right
-// side that leads to its guard and on to the main road.
+// VPCs sit side by side. In a VPC, public subnets come first (nearest the
+// gateway on the left edge), then the rest, in scene order. Servers stack
+// inside their subnet; each subnet has a branch line down its right side
+// that leads to its zone barrier and on to the main line.
 
 import type { Scene } from "./types.js";
 
@@ -62,7 +65,7 @@ export const GATE_STOP: Record<string, Role> = {
 };
 
 const MARGIN = 40;
-const TOP = 120; // room for the internet above the cities
+const TOP = 96; // room for the internet above the cities
 const CITY_PAD = 36; // inside a city, around its districts
 const CITY_LABEL = 28;
 const CITY_GAP = 90;
@@ -205,4 +208,19 @@ export function stopClusters(scene: Scene, lay: Layout): StopCluster[] {
     byPoint.set(key, cluster);
   }
   return [...byPoint.values()];
+}
+
+export type Route = { reached: Point[]; rest: Point[]; stopped: boolean };
+
+// One trip's route for the map: the part it rode (up to and including the
+// stop) and the part it never reached (starting at the stop point).
+export function routeFor(lay: Layout, carId: string): Route | null {
+  const path = lay.paths[carId];
+  if (!path) return null;
+  if (path.stopAt === null) return { reached: [...path.points], rest: [], stopped: false };
+  return {
+    reached: path.points.slice(0, path.stopAt + 1),
+    rest: path.points.slice(path.stopAt),
+    stopped: true,
+  };
 }

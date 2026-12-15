@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { layout, GATE_STOP } from "../dist/js/layout.js";
+import { layout, GATE_STOP, routeFor } from "../dist/js/layout.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const scene = JSON.parse(readFileSync(join(here, "three-tier.scene.json"), "utf8"));
@@ -75,3 +75,25 @@ test("internet car ends at the internet", () => {
   const p = lay.paths["aws_instance.web>internet:443"];
   assert.deepEqual(p.points[p.points.length - 1], lay.internet);
 });
+
+test("route of a stopped trip ends at its stop", () => {
+  const lay = layout(scene);
+  const id = "aws_instance.web>aws_instance.db:5432";
+  const p = lay.paths[id];
+  const route = routeFor(lay, id);
+  assert.equal(route.stopped, true);
+  assert.equal(route.reached.length, p.stopAt + 1);
+  assert.deepEqual(route.rest[0], route.reached.at(-1));
+  assert.equal(p.roles[p.stopAt], "destDoor");
+});
+
+test("route of an arriving trip has no rest", () => {
+  const lay = layout(scene);
+  const car = scene.cars.find((c) => c.reachable);
+  const route = routeFor(lay, car.id);
+  assert.equal(route.stopped, false);
+  assert.deepEqual(route.rest, []);
+  assert.deepEqual(route.reached, lay.paths[car.id].points);
+});
+
+test("unknown trip has no route", () => assert.equal(routeFor(layout(scene), "nope"), null));
