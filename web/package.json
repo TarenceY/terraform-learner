@@ -1,0 +1,15 @@
+{
+  "name": "tfsandbox-city",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser city visualiser for tfsandbox: the Python engine running in Pyodide",
+  "type": "module",
+  "scripts": {
+    "build": "tsc && node build.mjs",
+    "test": "npm run build && node --test \"test/*.mjs\""
+  },
+  "devDependencies": {
+    "pyodide": "314.0.8",
+    "typescript": "~5.9.3"
+  }
+}
