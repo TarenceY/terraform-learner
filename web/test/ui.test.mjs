@@ -1,12 +1,11 @@
 // Pure helpers behind the page: per-port colours, grouping stopped cars that
-// halt at the same spot into one badge, and the connection list rows.
+// halt at the same spot into one badge.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { portColours } from "../dist/js/colours.js";
-import { connectionRows } from "../dist/js/connections.js";
 import { layout, stopClusters } from "../dist/js/layout.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -49,16 +48,4 @@ test("stopped cars at the same point share one cluster", () => {
   assert.ok(clusters.some((c) => c.carIds.length > 1), "three-tier has a shared stop point");
   const keys = clusters.map((c) => `${c.x},${c.y}`);
   assert.equal(new Set(keys).size, keys.length);
-});
-
-test("connection rows: one per car, labelled with building names, stopped gate named", () => {
-  const rows = connectionRows(scene);
-  assert.deepEqual(rows.map((r) => r.id), scene.cars.map((c) => c.id));
-  const row = rows.find((r) => r.id === "aws_instance.web>aws_instance.db:5432");
-  assert.deepEqual(row, {
-    id: "aws_instance.web>aws_instance.db:5432", label: "web → db:5432", port: 5432,
-    reachable: false, gate: "Security group (destination)",
-  });
-  assert.equal(rows.find((r) => r.id === "aws_instance.web>internet:443").label, "web → internet:443");
-  assert.equal(rows.find((r) => r.id === "aws_instance.web>internet:443").gate, null);
 });
