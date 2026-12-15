@@ -102,6 +102,7 @@ svg.metro .building.clickable:hover > rect { fill: #fff; filter: drop-shadow(0 0
 svg.metro .building.highlight > rect { fill: #fff; stroke: #facc15; stroke-width: 3; }
 
 /* the selected (or hovered) trip, drawn as a metro line */
+svg.metro .route { pointer-events: none; } /* drawn on top, but never in the way of a click */
 .route-glow { fill: none; stroke-width: 16; stroke-opacity: .22; stroke-linecap: round; stroke-linejoin: round; }
 .route-line { fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
 .route-rest { fill: none; stroke: #64748b; stroke-width: 3; stroke-dasharray: 4 6; }
@@ -130,7 +131,7 @@ svg.metro .building.highlight > rect { fill: #fff; stroke: #facc15; stroke-width
 
 .lane {
   display: grid;
-  grid-template-columns: 150px minmax(380px, 1fr) 140px;
+  grid-template-columns: 180px minmax(380px, 1fr) 140px;
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -149,7 +150,7 @@ svg.metro .building.highlight > rect { fill: #fff; stroke: #facc15; stroke-width
 .lane.selected { background: #fff; border-color: #94a3b8; box-shadow: 0 2px 8px rgba(15, 23, 42, .08); }
 .lane-header { cursor: default; min-height: 0; color: #9ca3af; }
 .lane-header:hover { background: none; border-color: transparent; }
-.lane-label { display: flex; align-items: center; gap: 7px; font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lane-label { display: flex; align-items: center; gap: 7px; font-size: .85rem; line-height: 1.25; overflow-wrap: anywhere; } /* wraps rather than hiding the port */
 .lane-swatch { width: 10px; height: 10px; border-radius: 50%; background: var(--line); flex: none; }
 .lane-outcome { font-size: .8rem; display: flex; flex-direction: column; line-height: 1.2; }
 .lane-outcome small { color: var(--muted); font-size: .7rem; }
@@ -202,4 +203,6 @@ footer { padding: 4px 22px 10px; font-size: .75rem; color: var(--muted); }
 @media (max-width: 1100px) {
   body { height: auto; }
   main { grid-template-columns: 1fr; }
+  .editor textarea { min-height: 40vh; }
+  .map-scroll { max-height: none; }
 }
