@@ -5,7 +5,7 @@
   "description": "Browser city visualiser for tfsandbox: the Python engine running in Pyodide",
   "type": "module",
   "scripts": {
-    "build": "tsc && node build.mjs",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc && node build.mjs",
     "test": "npm run build && node --test \"test/*.mjs\""
   },
   "devDependencies": {
