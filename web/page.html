@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{TITLE_PREFIX}}tfsandbox metro: see where your traffic stops</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v={{VERSION}}">
 </head>
 <body data-mode="{{MODE}}">
   <header>
@@ -52,6 +52,6 @@
 
   <footer>Shows only what your Terraform can prove: whether traffic is allowed, and where it stops. It doesn't measure load, speed or cost.</footer>
 
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v={{VERSION}}"></script>
 </body>
 </html>

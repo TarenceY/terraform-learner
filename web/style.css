@@ -77,6 +77,9 @@ main.code-hidden .editor { display: none; }
 }
 
 /* --- the map (dark) --- */
+/* The whole map always fits its box: scale down to the box's height as well
+   as its width, so nothing hides under a scrollbar. */
+svg.metro { display: block; max-height: 48vh; }
 svg.metro text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 svg.metro .internet ellipse { fill: #0c4a6e; stroke: #38bdf8; stroke-width: 2; }
 svg.metro .internet-label { fill: #e0f2fe; font-size: 13px; text-anchor: middle; font-weight: 600; }
@@ -211,5 +214,5 @@ footer { padding: 4px 22px 10px; font-size: .75rem; color: var(--muted); }
   body { height: auto; }
   main, main.code-hidden { grid-template-columns: 1fr; }
   .editor textarea { min-height: 40vh; }
-  .map-scroll { max-height: none; }
+  .map-scroll, svg.metro { max-height: none; }
 }

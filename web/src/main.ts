@@ -10,6 +10,7 @@ import { layout } from "./layout.js";
 import { renderMap } from "./map.js";
 import { renderPanel } from "./panel.js";
 import type { Car, EngineError, Probe, Scene } from "./types.js";
+import { versioned } from "./version.js";
 import { clickBuilding, clickStop, filterTrips, reconcile, selectTrip, type View } from "./view.js";
 
 const EXAMPLES = ["three-tier", "nacl-trap", "broken-net"];
@@ -193,7 +194,7 @@ function schedule(): void {
 }
 
 async function loadExample(name: string): Promise<void> {
-  const response = await fetch(`examples/${name}.tf`);
+  const response = await fetch(versioned(`examples/${name}.tf`));
   source.value = await response.text();
   extraProbes = [];
   view = { selected: null, filter: null };

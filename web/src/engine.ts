@@ -4,6 +4,7 @@
 // stays in the page; the only network fetches are Pyodide's CDN and PyPI.
 
 import type { EngineResult, Probe } from "./types.js";
+import { versioned } from "./version.js";
 
 export const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
 export const PY_PACKAGES = ["python-hcl2==8.2.0", "lark==1.3.1"];
@@ -36,9 +37,9 @@ export async function loadEngine(onStatus: (msg: string) => void): Promise<Engin
   await micropip.install(PY_PACKAGES);
 
   onStatus("Loading the reachability engine...");
-  const manifest: string[] = await (await fetch("py/manifest.json")).json();
+  const manifest: string[] = await (await fetch(versioned("py/manifest.json"))).json();
   for (const rel of manifest) {
-    const source = await (await fetch("py/" + rel)).text();
+    const source = await (await fetch(versioned("py/" + rel))).text();
     const target = "/app/" + rel;
     pyodide.FS.mkdirTree(target.slice(0, target.lastIndexOf("/")));
     pyodide.FS.writeFile(target, source);

@@ -62,7 +62,7 @@ function actionable(g: SVGGElement, label: string, action: () => void): void {
 
 function cross(parent: Element, x: number, y: number, r: number, arm: number): void {
   el("circle", { cx: x, cy: y, r }, parent);
-  el("path", { d: `M${x - arm},${y - arm} L${x + arm},${y + arm} M${x + arm},${y - arm} L${x - arm},${y + arm}` }, parent);
+  el("path", { d: `M${x - arm},${y - arm} L${x + arm},${y + arm} M${x + arm},${y - arm} L${x - arm},${y + arm}`, fill: "none" }, parent);
 }
 
 export function renderMap(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOptions): void {
@@ -84,9 +84,11 @@ export function renderMap(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: M
 
 function drawRoute(svg: SVGSVGElement, reached: Point[], rest: Point[], stopped: boolean, colour: string): void {
   const g = el("g", { class: "route" }, svg);
-  if (rest.length > 1) el("path", { d: pathD(rest), class: "route-rest" }, g);
-  el("path", { d: pathD(reached), class: "route-glow", stroke: colour }, g);
-  el("path", { d: pathD(reached), class: "route-line", stroke: colour }, g);
+  if (rest.length > 1) el("path", { d: pathD(rest), class: "route-rest", fill: "none" }, g);
+  // fill="none" here as well as in the CSS, so a missing stylesheet can never
+  // paint the route as a solid shape.
+  el("path", { d: pathD(reached), class: "route-glow", stroke: colour, fill: "none" }, g);
+  el("path", { d: pathD(reached), class: "route-line", stroke: colour, fill: "none" }, g);
   reached.slice(0, -1).forEach((p) => {
     el("circle", { cx: p.x, cy: p.y, r: 5.5, class: "route-station", stroke: colour }, g);
   });

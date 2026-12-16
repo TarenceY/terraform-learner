@@ -20,8 +20,9 @@ const FILL = {
   },
 };
 
-export function renderPage(template, mode) {
-  const values = FILL[mode];
+// `version` stamps the stylesheet and script links (see stamp.mjs).
+export function renderPage(template, mode, version = "dev") {
+  const values = FILL[mode] && { ...FILL[mode], VERSION: version };
   if (!values) throw new Error(`unknown page mode: ${mode}`);
   return template.replace(/\{\{([A-Z_]+)\}\}/g, (match, key) => {
     if (!(key in values)) throw new Error(`page.html has an unknown placeholder ${match}`);

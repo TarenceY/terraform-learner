@@ -42,3 +42,9 @@ test("pages use no city words", () => {
 test("the map is a group, so screen readers reach its buttons", () => {
   assert.match(live, /<svg id="map"[^>]*role="group"/);
 });
+
+test("the page loads its styles and script with the build version", () => {
+  const page = renderPage(template, "live", "abc1234567");
+  assert.ok(page.includes('href="style.css?v=abc1234567"'));
+  assert.ok(page.includes('src="js/main.js?v=abc1234567"'));
+});
