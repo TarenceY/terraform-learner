@@ -50,3 +50,7 @@ export function clickBuilding(view: View, buildingId: string): View {
 export function clickStop(view: View, carIds: string[]): View {
   return { selected: carIds[0] ?? view.selected, filter: { kind: "stop", carIds } };
 }
+
+// A turnstile (a server's security groups) or a fence (a subnet's network
+// ACL) the person asked to look inside.
+export type Inspect = { kind: "turnstile"; buildingId: string } | { kind: "fence"; districtId: string };

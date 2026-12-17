@@ -77,29 +77,70 @@ main.code-hidden .editor { display: none; }
 }
 
 /* --- the map (dark) --- */
-/* The whole map always fits its box: scale down to the box's height as well
-   as its width, so nothing hides under a scrollbar. */
-svg.metro { display: block; max-height: 48vh; }
+/* The map is drawn at its own size (text never under 11px) and the box
+   scrolls both ways when it is bigger. */
+svg.metro { display: block; }
 svg.metro text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 svg.metro .internet ellipse { fill: #0c4a6e; stroke: #38bdf8; stroke-width: 2; }
 svg.metro .internet-label { fill: #e0f2fe; font-size: 13px; text-anchor: middle; font-weight: 600; }
 svg.metro .city > rect { fill: #1e293b; stroke: #334155; stroke-width: 2; }
 svg.metro .city-label { fill: #cbd5e1; font-size: 13px; font-weight: 600; }
-svg.metro .road { stroke: #475569; stroke-width: 8; stroke-linecap: round; }
 svg.metro .street { stroke: #334155; stroke-width: 4; }
 svg.metro .city-gate rect { fill: #facc15; stroke: none; }
 svg.metro .city-wall rect { fill: #64748b; }
-svg.metro .small-label { fill: #94a3b8; font-size: 10px; }
-svg.metro .city-gate .small-label { text-anchor: middle; }
+svg.metro .small-label { fill: #94a3b8; font-size: 11px; }
 svg.metro .district.public > rect { fill: #14321f; stroke: #22c55e; stroke-opacity: .5; }
 svg.metro .district.private > rect { fill: #172142; stroke: #60a5fa; stroke-opacity: .45; }
 svg.metro .district-label { fill: #e2e8f0; font-size: 12px; font-weight: 600; }
-svg.metro .guard circle { fill: #f97316; stroke: var(--night); stroke-width: 2; }
-svg.metro .guard.default circle { fill: var(--night); stroke: #64748b; stroke-dasharray: 2 2; }
+svg.metro .district-sub { fill: #cbd5e1; font-size: 12px; }
+/* AWS words first, metro words second and smaller (never under 11px) */
+svg.metro .aws-metro { font-size: 12px; }
+svg.metro .aws-metro .aws { fill: #cbd5e1; }
+svg.metro .aws-metro .metro { fill: #94a3b8; font-size: 11px; font-style: italic; }
+svg.metro .city-label .aws { fill: #cbd5e1; font-weight: 400; font-size: 12px; }
+svg.metro .city-label .metro { fill: #94a3b8; font-weight: 400; font-size: 11px; font-style: italic; }
+/* labels drawn over roads keep a dark halo */
+svg.metro .road-label, svg.metro .fence-label, svg.metro .booth-label, svg.metro .metro-label {
+  paint-order: stroke; stroke: var(--night); stroke-width: 3px; stroke-linejoin: round;
+}
+
+/* roads: grey local, cyan to an internet gateway, orange one-way to a NAT */
+svg.metro .road-bed { stroke-linecap: round; stroke-linejoin: round; }
+svg.metro .road.local .road-bed { stroke: #475569; }
+svg.metro .road.igw .road-bed { stroke: #0e7490; }
+svg.metro .road.nat .road-bed { stroke: #c2410c; }
+svg.metro .chevron { stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+svg.metro .road.local .chevron { stroke: #cbd5e1; }
+svg.metro .road.igw .chevron { stroke: #a5f3fc; }
+svg.metro .road.nat .chevron { stroke: #fed7aa; }
+svg.metro .road-label { font-size: 11px; }
+svg.metro .road-label.local { fill: #cbd5e1; }
+svg.metro .road-label.igw { fill: #67e8f9; }
+svg.metro .road-label.nat { fill: #fb923c; }
+
+/* fences: a low picket lets everything through; metal has a guard post */
+svg.metro .fence-line { stroke-linejoin: round; }
+svg.metro .fence.picket .fence-line { stroke: #d6d3d1; stroke-width: 2.5; stroke-dasharray: 2 7; stroke-opacity: .7; }
+svg.metro .fence.metal .fence-line { stroke: #cbd5e1; stroke-width: 4; }
+svg.metro .guard-post { fill: #94a3b8; stroke: #e2e8f0; stroke-width: 1.5; }
+svg.metro .fence { cursor: pointer; }
+svg.metro .fence:hover .fence-line { stroke-opacity: 1; filter: drop-shadow(0 0 4px rgba(255, 255, 255, .5)); }
+
+/* the NAT gateway's booth */
+svg.metro .nat-booth rect { fill: #fb923c; stroke: #7c2d12; stroke-width: 1.5; }
+svg.metro .booth-label { fill: #fb923c; font-size: 12px; font-weight: 600; text-anchor: end; }
+svg.metro .metro-label { fill: #94a3b8; font-size: 11px; font-style: italic; text-anchor: end; }
+
+/* a server's turnstile: in light on the left, out light on the right */
+svg.metro .turnstile { cursor: pointer; }
+svg.metro .turnstile-box { fill: #334155; stroke: #0f172a; stroke-width: 1.5; }
+svg.metro .turnstile .light { stroke: #0f172a; stroke-width: 1; }
+svg.metro .light-symbol { fill: #0f172a; font-size: 11px; font-weight: 700; pointer-events: none; }
+svg.metro .turnstile:hover .turnstile-box { stroke: #facc15; }
 svg.metro .building > rect { fill: #f8fafc; stroke: none; }
 svg.metro .building-label { fill: var(--night); font-size: 12px; font-weight: 700; }
-svg.metro .building .small-label { fill: #64748b; }
-svg.metro .door { fill: #f59e0b; }
+svg.metro .building .aws-metro .aws { fill: #475569; }
+svg.metro .building .aws-metro .metro { fill: #64748b; }
 svg.metro .building.clickable { cursor: pointer; }
 svg.metro .building.clickable:hover > rect { fill: #fff; filter: drop-shadow(0 0 6px rgba(255, 255, 255, .5)); }
 svg.metro .building.highlight > rect { fill: #fff; stroke: #facc15; stroke-width: 3; }
@@ -201,7 +242,9 @@ details.more[open] summary { margin-bottom: 4px; }
 /* keyboard focus */
 .lane:focus-visible,
 svg.metro .stop-mark:focus-visible,
-svg.metro .building.clickable:focus-visible { outline: 2px solid #facc15; outline-offset: 2px; }
+svg.metro .building.clickable:focus-visible,
+svg.metro .turnstile:focus-visible,
+svg.metro .fence:focus-visible { outline: 2px solid #facc15; outline-offset: 2px; }
 
 footer { padding: 4px 22px 10px; font-size: .75rem; color: var(--muted); }
 
@@ -216,5 +259,5 @@ footer { padding: 4px 22px 10px; font-size: .75rem; color: var(--muted); }
   body { height: auto; }
   main, main.code-hidden { grid-template-columns: 1fr; }
   .editor textarea { min-height: 40vh; }
-  .map-scroll, svg.metro { max-height: none; }
+  .map-scroll { max-height: none; }
 }

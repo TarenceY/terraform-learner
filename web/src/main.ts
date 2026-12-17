@@ -7,7 +7,7 @@ import { renderBoard } from "./board.js";
 import { portColours } from "./colours.js";
 import { loadEngine, type Engine } from "./engine.js";
 import { layout } from "./layout.js";
-import { renderMap } from "./map.js";
+import { renderPlain } from "./plain.js";
 import { renderPanel } from "./panel.js";
 import type { Car, EngineError, Probe, Scene } from "./types.js";
 import { versioned } from "./version.js";
@@ -112,7 +112,7 @@ function drawMap(): void {
   const current = scene;
   const routeId = hovered ?? view.selected;
   const routeCar = current.cars.find((c) => c.id === routeId);
-  renderMap(svg, current, layout(current), {
+  renderPlain(svg, current, layout(current), {
     highlight: view.filter?.kind === "building" ? view.filter.buildingId : null,
     route: routeCar ? { carId: routeCar.id, colour: portColours(current)[routeCar.port] ?? "#2563eb" } : null,
     onBuildingClick: (id) => {
@@ -123,6 +123,7 @@ function drawMap(): void {
       view = clickStop(view, ids);
       draw();
     },
+    onInspect: () => {}, // the side panel learns to show it in a later task
   });
 }
 
