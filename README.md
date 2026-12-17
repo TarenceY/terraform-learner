@@ -31,6 +31,18 @@ stops, drawn as a metro. Every trip is one connection attempt.
   network ACL), with the metro word second and smaller. A fold-out legend
   explains the roads, fences and lights. Click a turnstile (security group)
   or a fence (network ACL) to see its rules in the side panel.
+  The map opens fitted, so you see the whole network with no scrolling. Use
+  the **+**, **−** and **Fit** buttons in its corner to zoom in, zoom out and
+  fit it again, or hold Ctrl and scroll (or pinch) over the map. Drag to move
+  around. Small labels fade out when you zoom out and come back as you zoom in.
+  When a trip is stopped by a server's security group, the map zooms into
+  that server and lifts its roof. The server room shows the group's rules as
+  plaques on the walls, **In** on one side and **Out** on the other, and you
+  watch the train get turned away at the door. A dashed slot shows the rule
+  that is missing. When a trip gets through, the rule that let it in lights
+  up. Where a trip arrives, a pulsing "Look inside" label on the server's
+  turnstile means you can click it to open the room. "Back to the city" (or
+  Escape) takes you out.
 - **The line board** under it gives each trip its own lane. The stations are
   the checks the engine runs, in order: home station (subnet), line map
   (route table), line out of town (0.0.0.0/0 route), mainline interchange
