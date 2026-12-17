@@ -24,6 +24,13 @@ stops, drawn as a metro. Every trip is one connection attempt.
 
 - **The map** shows your network: VPCs, subnets and servers. A red ✕ marks
   each place where trips stop, with a count when several stop there.
+  Two views, switched by the City and Plain buttons above the map (your
+  choice is remembered): **City** (the default) draws an isometric town of
+  platforms, buildings, fences and roads, and **Plain** draws the same
+  network flat. Each label leads with the AWS name (subnet, security group,
+  network ACL), with the metro word second and smaller. A fold-out legend
+  explains the roads, fences and lights. Click a turnstile (security group)
+  or a fence (network ACL) to see its rules in the side panel.
 - **The line board** under it gives each trip its own lane. The stations are
   the checks the engine runs, in order: home station (subnet), line map
   (route table), line out of town (0.0.0.0/0 route), mainline interchange
