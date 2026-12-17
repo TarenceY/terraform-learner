@@ -97,3 +97,131 @@ test("route of an arriving trip has no rest", () => {
 });
 
 test("unknown trip has no route", () => assert.equal(routeFor(layout(scene), "nope"), null));
+
+// Roads, the NAT booth, and trip paths that follow the roads.
+const guarded = JSON.parse(readFileSync(join(here, "guarded-db.scene.json"), "utf8"));
+const same = (a, b) => a.x === b.x && a.y === b.y;
+const indexOfPoint = (pts, p, from = 0) => pts.findIndex((q, i) => i >= from && same(q, p));
+
+test("three-tier: one local road, one igw road for the public subnet, no nat road", () => {
+  const lay = layout(scene);
+  const ids = lay.roads.map((r) => r.id);
+  assert.deepEqual(ids.filter((id) => id.startsWith("local:")), ["local:aws_vpc.main"]);
+  assert.deepEqual(ids.filter((id) => id.startsWith("igw:")), ["igw:aws_subnet.public"]);
+  assert.deepEqual(ids.filter((id) => id.startsWith("nat:")), []);
+  const local = lay.roads.find((r) => r.kind === "local");
+  assert.equal(local.direction, "two-way");
+  for (const r of lay.roads) assert.equal(r.kind, r.id.split(":")[0], r.id);
+  assert.equal(lay.roads.find((r) => r.kind === "igw").direction, "two-way");
+});
+
+test("three-tier: only the local road starts at the app or db junction", () => {
+  const lay = layout(scene);
+  // A junction is where a district's street meets the main road: directly
+  // below its fence gap.
+  const junctionOf = (d) => {
+    const g = lay.guards[d];
+    const local = lay.roads.find((r) => r.kind === "local");
+    return { x: g.x, y: local.points[0].y };
+  };
+  for (const d of ["aws_subnet.app", "aws_subnet.db"]) {
+    const j = junctionOf(d);
+    const starting = lay.roads.filter((r) => same(r.points[0], j)).map((r) => r.kind);
+    assert.ok(starting.every((k) => k === "local"), `${d}: ${starting}`);
+  }
+});
+
+test("guarded-db: one-way nat road for the app subnet through the booth to the city gate", () => {
+  const lay = layout(guarded);
+  const nat = lay.roads.find((r) => r.id === "nat:aws_subnet.app");
+  assert.ok(nat, "nat road missing");
+  assert.equal(nat.kind, "nat");
+  assert.equal(nat.direction, "one-way");
+  const booth = lay.natBooths["aws_nat_gateway.nat"];
+  assert.ok(booth, "booth missing");
+  assert.ok(indexOfPoint(nat.points, booth) > 0, "road misses the booth");
+  assert.ok(indexOfPoint(nat.points, lay.guards["aws_subnet.public"]) > 0, "road misses the public fence gap");
+  assert.deepEqual(nat.points.at(-1), lay.cityGates["aws_vpc.main"]);
+});
+
+test("guarded-db: the booth sits in the public district, clear of every building", () => {
+  const lay = layout(guarded);
+  const booth = lay.natBooths["aws_nat_gateway.nat"];
+  const pub = lay.districts.find((r) => r.id === "aws_subnet.public");
+  const box = { x: booth.x - 10, y: booth.y - 10, w: 20, h: 20 };
+  assert.ok(inside(box, pub), "booth outside the public district");
+  for (const b of lay.buildings) assert.ok(!overlap(box, b), `booth overlaps ${b.id}`);
+});
+
+test("roads are axis-aligned", () => {
+  for (const s of [scene, guarded]) {
+    const lay = layout(s);
+    for (const r of lay.roads)
+      for (let i = 1; i < r.points.length; i++) {
+        const a = r.points[i - 1], b = r.points[i];
+        assert.ok(a.x === b.x || a.y === b.y, `${r.id} segment ${i}`);
+      }
+  }
+});
+
+for (const [name, s] of [["three-tier", scene], ["guarded-db", guarded]]) {
+  test(`${name}: every trip path follows the roads`, () => {
+    const lay = layout(s);
+    for (const car of s.cars) {
+      const p = lay.paths[car.id];
+      assert.equal(p.roles.length, p.points.length, car.id);
+      for (let i = 1; i < p.points.length; i++) {
+        const a = p.points[i - 1], b = p.points[i];
+        assert.ok(a.x === b.x || a.y === b.y, `${car.id} segment ${i}: ${JSON.stringify([a, b])}`);
+      }
+      if (p.stopAt !== null) assert.notEqual(p.roles[p.stopAt], "bend", car.id);
+    }
+  });
+}
+
+test("guarded-db: the app subnet's internet trip passes the booth, then the city gate", () => {
+  const lay = layout(guarded);
+  const p = lay.paths["aws_instance.app>internet:443"];
+  const b = indexOfPoint(p.points, lay.natBooths["aws_nat_gateway.nat"]);
+  assert.ok(b > 0, "misses the booth");
+  assert.equal(p.roles[b], "natBooth");
+  const g = indexOfPoint(p.points, lay.cityGates["aws_vpc.main"], b);
+  assert.ok(g > b, "misses the city gate after the booth");
+  assert.equal(p.roles[g], "cityGate");
+  assert.deepEqual(p.points.at(-1), lay.internet);
+});
+
+test("guarded-db: the public subnet's internet trip reaches the gate without a booth", () => {
+  const lay = layout(guarded);
+  const p = lay.paths["aws_instance.web>internet:443"];
+  assert.ok(indexOfPoint(p.points, lay.cityGates["aws_vpc.main"]) > 0);
+  for (const booth of Object.values(lay.natBooths)) assert.equal(indexOfPoint(p.points, booth), -1);
+  assert.ok(!p.roles.includes("natBooth"));
+});
+
+test("guarded-db: blocked cars stop where their gate says", () => {
+  const lay = layout(guarded);
+  for (const car of guarded.cars.filter((c) => c.blocked)) {
+    const p = lay.paths[car.id];
+    assert.equal(p.roles[p.stopAt], GATE_STOP[car.blocked.gate], car.id);
+  }
+});
+
+test("the NAT gates stop at the booth", () => {
+  assert.equal(GATE_STOP["NAT subnet route"], "natBooth");
+  assert.equal(GATE_STOP["NAT subnet NACL"], "natBooth");
+});
+
+test("a NAT exit whose gateway has no subnet falls back without crashing", () => {
+  const s = structuredClone(guarded);
+  s.gateways[0].district = null;
+  const car = s.cars.find((c) => c.id === "aws_instance.app>internet:443");
+  car.reachable = false;
+  car.blocked = { gate: "NAT subnet route", subject: null, explanation: "", detail: "", fix: null, lines: null };
+  const lay = layout(s);
+  assert.deepEqual(lay.natBooths, {});
+  assert.ok(!lay.roads.some((r) => r.kind === "nat"));
+  const p = lay.paths[car.id];
+  assert.notEqual(p.roles[p.stopAt], "bend");
+  assert.deepEqual(p.points.at(-1), lay.internet);
+});

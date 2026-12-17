@@ -82,6 +82,6 @@ test("the NAT stations are named", () => {
   assert.equal(stationFor("NAT subnet route").aws, "NAT subnet route");
   assert.deepEqual(INTERNET_STATIONS.map(([gate]) => gate).slice(3, 7),
     ["Gateway", "NAT subnet route", "NAT subnet NACL", "Security group"]);
-  assert.equal(GATE_STOP["NAT subnet route"], "cityGate");
-  assert.equal(GATE_STOP["NAT subnet NACL"], "cityGate");
+  assert.equal(GATE_STOP["NAT subnet route"], "natBooth");
+  assert.equal(GATE_STOP["NAT subnet NACL"], "natBooth");
 });
