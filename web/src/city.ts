@@ -498,7 +498,7 @@ function drawRoads(L: Layers, lay: Layout): void {
 // labels stand in its column, at the height of their lanes: NAT lanes above
 // the main road, the internet gateway's below. A NAT road that ends at its
 // booth (its NAT's subnet has no road on) is labelled above its own lane
-// instead (its words end above the lane's middle). The main road's label goes under its right
+// instead (its words end just left of the lane's middle, clear of the booth's). The main road's label goes under its right
 // end.
 export function cityRoadLabelSpots(lay: Layout): { kind: Road["kind"]; at: Point; anchor: "start" | "end" }[] {
   const out: { kind: Road["kind"]; at: Point; anchor: "start" | "end" }[] = [];
@@ -512,7 +512,7 @@ export function cityRoadLabelSpots(lay: Layout): { kind: Road["kind"]; at: Point
     out.push({ kind: "nat", at: shift(cityPoint(gateFor(lay, nat)), GATE_LABEL_DX, -6), anchor: "end" });
   } else if (nats.length > 0) {
     const [, a, b] = nats[0].points; // the lane: from above the junction, along
-    out.push({ kind: "nat", at: shift(cityPoint({ x: (a.x + b.x) / 2, y: a.y }), 0, -6), anchor: "end" });
+    out.push({ kind: "nat", at: shift(cityPoint({ x: (a.x + b.x) / 2, y: a.y }), -32, -6), anchor: "end" });
   }
   const local = lay.roads.find((r) => r.kind === "local" && r.points[0].x !== r.points[r.points.length - 1].x);
   if (local) {
