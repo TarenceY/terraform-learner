@@ -37,6 +37,13 @@ export function filterTrips(filter: Filter, scene: Scene): { title: string; ids:
   return ids.length ? { title: "Trips stopped here", ids } : null;
 }
 
+// What a map is "of": the example's name plus its VPCs. A build runs when
+// this differs from the last drawn map, so typing or adding trips (which keep
+// the VPCs) never rebuilds the city.
+export function networkKey(scene: Scene, exampleName: string | null): string {
+  return `${exampleName ?? ""}|${scene.cities.map((c) => c.id).sort().join(",")}`;
+}
+
 export function reconcile(view: View, scene: Scene): View {
   const selected = view.selected && scene.cars.some((c) => c.id === view.selected) ? view.selected : null;
   let filter = view.filter;

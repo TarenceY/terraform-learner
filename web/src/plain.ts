@@ -46,6 +46,7 @@ export type MapOptions = {
   onInspect: (target: Inspect) => void; // a turnstile or fence was picked
   highlight: string | null; // server whose trips the board lists
   route: { carId: string; colour: string } | null; // trip to draw
+  build?: boolean; // City only: the map builds itself (Plain ignores it)
 };
 
 const CHEVRON_SPACING = 34;

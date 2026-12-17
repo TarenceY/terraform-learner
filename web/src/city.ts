@@ -337,6 +337,12 @@ function box(parent: Element, r: { x: number; y: number; w: number; h: number },
   return g;
 }
 
+// Tags a group for the build-up animation (style.css); --i staggers it.
+function tag(g: Element, kind: string, i: number): void {
+  g.classList.add(`build-${kind}`);
+  (g as SVGElement).style.setProperty("--i", String(i));
+}
+
 const FLOOR: Faces = { top: "#1e293b", left: "#0f172a", right: "#172033" };
 const PUBLIC: Faces = { top: "#166534", left: "#0f3d22", right: "#14532d" };
 const PRIVATE: Faces = { top: "#1e40af", left: "#172554", right: "#1e3a8a" };
@@ -391,7 +397,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
   // Above the middle, where a trip's end dot lands.
   text(L.labels, shift(sky, 0, -10), "internet", "internet-label", "middle");
 
-  drawRoads(L, lay);
+  drawRoads(L, lay, opts.build === true);
   drawRoadLabels(L.labels, lay);
 
   // Platforms, back to front, with their streets on top.
@@ -400,6 +406,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
     const d = subnetById[rect.id];
     const g = box(L.platforms, rect, 0, HEIGHT.platform, d.public ? PUBLIC : PRIVATE);
     g.setAttribute("class", `district ${d.public ? "public" : "private"}`);
+    if (opts.build) tag(g, "platform", ordered.indexOf(rect));
     title(g, `${d.public ? "Public" : "Private"} subnet (station zone) ${d.id}`);
     const gap = lay.guards[rect.id];
     const street = lift(lay, [{ x: gap.x, y: rect.y + 8 }, gap, lay.cityGates[d.city] ? { x: gap.x, y: lay.cityGates[d.city].y } : gap]);
@@ -419,7 +426,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
     }
   }
 
-  for (const rect of ordered) drawFence(L, subnetById[rect.id], rect, lay.guards[rect.id], scene, opts);
+  ordered.forEach((rect, i) => drawFence(L, subnetById[rect.id], rect, lay.guards[rect.id], scene, opts, i));
 
   // Buildings, NAT booths and gateway towers, back to front.
   const items: { depth: number; draw: () => void }[] = [];
@@ -434,7 +441,11 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
     const gate = lay.cityGates[rect.id];
     items.push({ depth: gate.x + gate.y + TOWER.halfW + TOWER.halfD, draw: () => drawGateway(L, vpcById[rect.id].gate, gate) });
   }
-  items.sort((a, b) => a.depth - b.depth).forEach((item) => item.draw());
+  items.sort((a, b) => a.depth - b.depth).forEach((item, i) => {
+    const before = L.buildings.children.length;
+    item.draw();
+    if (opts.build) for (const g of Array.from(L.buildings.children).slice(before)) tag(g, "building", i);
+  });
   for (const rect of lay.buildings) drawTurnstile(L, serverById[rect.id], lay.doors[rect.id], opts);
 
   const route = opts.route ? routeFor(lay, opts.route.carId) : null;
@@ -457,13 +468,17 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
 
 // Each road as a stroke along its lifted points: legs on the ground go
 // under the platforms, legs on a platform or its ramp go on top.
-function drawRoads(L: Layers, lay: Layout): void {
-  for (const road of lay.roads) {
+function drawRoads(L: Layers, lay: Layout, build: boolean): void {
+  lay.roads.forEach((road, ri) => {
     const lifted = lift(lay, road.points);
     const low = el("g", { class: `road ${road.kind}` }, L.ground);
     const high = el("g", { class: `road ${road.kind}` }, L.onPlatforms);
     title(low, ROAD_LABEL[road.kind]);
     title(high, ROAD_LABEL[road.kind]);
+    if (build) {
+      tag(low, "road", ri);
+      tag(high, "road", ri);
+    }
     let run: Lifted[] = [];
     let runHigh = false;
     const flush = () => {
@@ -473,6 +488,7 @@ function drawRoads(L: Layers, lay: Layout): void {
           class: "road-bed",
           fill: "none",
           "stroke-width": ROAD_WIDTH[road.kind],
+          ...(build ? { pathLength: "1" } : {}),
         }, runHigh ? high : low);
       }
     };
@@ -503,7 +519,7 @@ function drawRoads(L: Layers, lay: Layout): void {
       const r = { x: mid.x - dir.x * s + dir.y * s, y: mid.y - dir.y * s - dir.x * s };
       el("path", { d: pathD([l, tip, r]), class: "chevron", fill: "none" }, z > 0 ? high : low);
     }
-  }
+  });
 }
 
 // Where each kind of road's label goes (one per kind, in the first VPC that
@@ -630,6 +646,7 @@ function drawFence(
   gap: Point,
   scene: Scene,
   opts: MapOptions,
+  index = 0,
 ): void {
   const style = fenceStyle(d, scene.guard_rules);
   const metal = style === "metal";
@@ -654,6 +671,7 @@ function drawFence(
   const draw = (parent: Element, edges: [Point, Point][]) => {
     const g = el("g", { class: `guard fence ${style}`, "data-district": d.id }, parent);
     title(g, words);
+    if (opts.build) tag(g, "fence", index);
     for (const [a, b] of edges) fenceEdge(g, a, b, h, metal);
     return g;
   };

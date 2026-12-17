@@ -187,3 +187,13 @@ test("clickStop follows selectTrip's room rules: a different trip forgets leavin
   assert.equal(clickStop(left, [stopped]).leftRoomFor, stopped);
   assert.equal(clickStop({ ...blank, selected: stopped, room: db }, [arrives]).room, null);
 });
+
+test("networkKey: same network, new trips, same key; different network or example, different key", async () => {
+  const { networkKey } = await import("../dist/js/view.js");
+  const read = (n) => JSON.parse(readFileSync(join(here, `${n}.scene.json`), "utf8"));
+  const guarded = read("guarded-db");
+  const more = { ...guarded, cars: [...guarded.cars, { ...guarded.cars[0], id: "extra" }] };
+  assert.equal(networkKey(guarded, "guarded-db"), networkKey(more, "guarded-db"));
+  assert.notEqual(networkKey(read("three-tier"), "three-tier"), networkKey(guarded, "guarded-db"));
+  assert.notEqual(networkKey(guarded, "a"), networkKey(guarded, "b"));
+});

@@ -484,3 +484,19 @@ svg .turnstile.spin .turnstile-box { transform-box: fill-box; transform-origin: 
 svg .gate-bar { stroke: #ef4444; stroke-width: 5; stroke-linecap: round; pointer-events: none; }
 svg .drop > .gate-bar { animation: gate-drop 250ms ease-in 1; }
 @keyframes gate-drop { from { transform: translateY(-16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+/* --- the city builds itself (city.ts tags groups with build-*; main.ts adds
+   `built` when it's done or the person clicks). Groups and shapes only: text
+   keeps the opacity camera.ts fades it with. About 1.5 s in all. --- */
+@keyframes build-rise { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+@keyframes build-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes build-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+svg.iso:not(.built) .build-platform { animation: build-rise 350ms ease-out both; animation-delay: calc(var(--i, 0) * 60ms); }
+svg.iso:not(.built) .build-building { animation: build-rise 300ms ease-out both; animation-delay: calc(400ms + var(--i, 0) * 60ms); }
+svg.iso:not(.built) .build-fence { animation: build-fade 300ms ease-out both; animation-delay: 900ms; }
+svg.iso:not(.built) .build-road { animation: build-fade 100ms linear both; animation-delay: 1100ms; }
+svg.iso:not(.built) .build-road .road-bed { stroke-dasharray: 1; animation: build-draw 400ms ease-out both; animation-delay: 1100ms; }
+svg.iso:not(.built) .build-road .chevron { animation: build-fade 200ms linear both; animation-delay: 1300ms; }
+@media (prefers-reduced-motion: reduce) {
+  svg.iso [class*="build-"], svg.iso [class*="build-"] * { animation: none !important; }
+}

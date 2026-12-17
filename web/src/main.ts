@@ -24,6 +24,7 @@ import {
   inspectGate,
   leaveRoom,
   loadMapMode,
+  networkKey,
   lookInsideTarget,
   openRoom,
   pressEscape,
@@ -77,6 +78,9 @@ let view: View = { selected: null, filter: null, inspect: null, room: null, left
 let hovered: string | null = null; // lane under the mouse or focus, previewed on the map
 let extraProbes: Probe[] = [];
 let timer: number | undefined;
+let exampleName: string | null = null; // the picked example (null once the person types their own)
+let drawnKey: string | null = null; // networkKey of the last drawn map
+let buildTimer: number | undefined;
 let mapMode: MapMode = "city";
 // The train: the selected trip it last ran for, whether Replay was pressed
 // since the last draw, and how to stop a run that's under way.
@@ -101,6 +105,7 @@ let stopZoom: (() => void) | null = null;
 let leaving: string | null = null;
 let replayRoom: { carId: string | null; room: string } | null = null;
 const ZOOM_MS = 600;
+const BUILD_MS = 1600; // the city's build-up (style.css) plus a margin
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -176,6 +181,26 @@ function draw(): void {
   renderPanel(panel, selectedCar(), sceneText, view.inspect ? gateDetails(current, view.inspect) : null);
 }
 
+// Whether this draw builds the city: only when the network is new, in City,
+// with motion allowed. The key is recorded whatever the mode, so switching
+// to City later doesn't build a map already seen. The build is finished by
+// a timer, a click or a key (class `built`); a redraw during it carries no
+// build classes, so it lands finished.
+function trackBuild(current: Scene): boolean {
+  const key = networkKey(current, exampleName);
+  const build = key !== drawnKey && mapMode === "city" && !reducedMotion();
+  drawnKey = key;
+  window.clearTimeout(buildTimer);
+  svg.classList.toggle("built", !build);
+  if (build) buildTimer = window.setTimeout(finishBuild, BUILD_MS);
+  return build;
+}
+
+function finishBuild(): void {
+  window.clearTimeout(buildTimer);
+  svg.classList.add("built");
+}
+
 function drawMap(): void {
   if (!scene) return;
   stopTrain?.();
@@ -198,11 +223,13 @@ function drawMap(): void {
   roomShown = null;
   const current = scene;
   const lay = layout(current);
+  const build = trackBuild(current);
   const routeId = hovered ?? view.selected;
   const routeCar = current.cars.find((c) => c.id === routeId);
   drawnRoute = routeCar?.id ?? null;
   const render = mapMode === "city" ? renderCity : renderPlain;
   const drawn = render(svg, current, lay, {
+    build,
     highlight: view.filter?.kind === "building" ? view.filter.buildingId : null,
     route: routeCar ? { carId: routeCar.id, colour: portColours(current)[routeCar.port] ?? "#2563eb" } : null,
     onBuildingClick: (id) => {
@@ -530,6 +557,7 @@ function schedule(): void {
 
 async function loadExample(name: string): Promise<void> {
   const response = await fetch(versioned(`examples/${name}.tf`));
+  exampleName = name;
   source.value = await response.text();
   extraProbes = [];
   view = { selected: null, filter: null, inspect: null, room: null, leftRoomFor: null };
@@ -554,6 +582,8 @@ function init(): void {
       drawMap();
     });
   }
+  svg.addEventListener("pointerdown", finishBuild, true);
+  window.addEventListener("keydown", finishBuild);
   zoomIn.addEventListener("click", () => camera?.zoomBy(BUTTON_STEP));
   zoomOut.addEventListener("click", () => camera?.zoomBy(1 / BUTTON_STEP));
   zoomFit.addEventListener("click", () => camera?.fit());
