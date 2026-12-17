@@ -119,7 +119,7 @@ def test_internet_gate_subjects():
 
 GATES = {"Subnet", "Destination subnet", "Route table", "Default route", "Gateway",
          "Same VPC", "Security group", "Security group (destination)", "NACL",
-         "NACL (destination)"}
+         "NACL (destination)", "NAT subnet route", "NAT subnet NACL"}
 CITY_WORDS = re.compile(r"\b(doors?|guards?|roads?|cars?|districts?|city|cities|"
                         r"buildings?|streets?|bridges?)\b", re.I)
 
