@@ -1,0 +1,156 @@
+# Inside a server: the room where the story happens
+
+Date: 2026-12-17
+Status: draft for the owner's review
+Builds on: `2026-12-17-city-view-design.md` (the city view, now on `master-niwohi`)
+
+## Intent
+
+The owner wants the map to have a "wow factor": students should remember it and understand it quickly. We talked about full 3D and agreed against it. A camera you can turn makes the picture harder to read, and it breaks the promise that every stop and label is visible. The wow comes from the city feeling alive instead.
+
+The main idea is a **room inside each server**. When a trip is stopped by a server's security group, the map zooms into that building, the roof comes off, and you watch the train walk to the turnstile and get turned away. The room's walls hold the server's security group rules as plaques, so you see *why*. An arriving trip walks through the turnstile, and the plaque that let it in lights up.
+
+The owner also liked two smaller ideas, which are part of this design:
+
+- **The city builds itself** when a map first appears.
+- **Gates act** on the map: a turnstile spins as the train passes, and a barrier drops at the ✕.
+
+The owner chose the room over a cutaway in the side panel (mockup option A over B). Mockup: `docs/superpowers/specs/mockups/2026-12-17-server-room-mockup.html` and `.png`.
+
+## Who it's for
+
+Students learning Terraform and AWS networking, some studying for AWS certifications. They are the same audience as the city view. The room teaches the single fact students most often get wrong about security groups: **it's an allow-list**. Nothing gets out unless a rule says so, and the fix is to add the missing rule, not to remove a blocking one.
+
+## Goals
+
+1. **The room.** A server's room shows its security groups' rules: **In** rules on one wall, **Out** rules on the other, one plaque per rule, grouped by security group. Each wall has a turnstile door.
+2. **The story.**
+   - **Stopped at a security group:** when the selected trip is stopped at a security group, the map train reaches the building, the view zooms into the room, and the train walks to the right door. The barrier drops, and a dashed empty slot on that wall glows with the missing rule.
+   - **Let through:** when a trip passes a server's security group, the room shows the train walking through the door, and the plaque the engine names lights green.
+3. **Getting in and out.**
+   - **Automatic:** picking a trip stopped at a security group zooms in by itself, after the map train arrives.
+   - **By clicking:** clicking a server's turnstile opens its room (Task 8's side panel still opens too). If the selected trip passes through that server, the room plays that trip's part of the story. Otherwise it just shows the rules.
+   - **Leaving:** "Back to the city" or Escape zooms back out.
+4. **The city builds itself.** When a map first appears (page load, or switching to another example), platforms rise, buildings pop up, fences go up and roads draw in. The whole build takes about 1.5 seconds.
+5. **Gates act on the map.** When the train passes a turnstile it spins. Where the trip stops, the barrier drops before the ✕ appears. These play during the train run only.
+6. **The engine names the matching rule.** When a security group lets a trip through, the scene says which group and which rule. The room lights only what the engine named.
+
+## Non-goals
+
+- A 3D camera, rotating, or free zooming.
+- Rooms for subnets (network ACLs), NAT gateways or internet gateways. The room is for servers. A NACL stop still shows on the fence, as it does now.
+- Moving cars, shadows, glow or lighting polish. Those come later, if at all.
+- Showing what runs on a server (apps, ports in use). Terraform doesn't describe that.
+- Editing rules from the room.
+
+## Anti-goals (a failure even if it works)
+
+- **The room points at a rule the engine didn't name.** If the engine doesn't say which rule matched, nothing lights. TypeScript never decides which rule matched or whether a trip passes.
+- **The story delays the answer.** The side panel shows the verdict, the stopping gate and the fix as soon as a trip is picked, as it does now, while the animation plays.
+- **Typing replays the zoom or the train.** The page re-runs the engine on every keystroke. While the same trip stays selected, a redraw keeps the room open, in its finished state, without replaying anything. This is the same rule as `shouldAnimate` today.
+- **Text smaller than 11px, or text you can't read.** Plaque labels are upright text at 11px or more, like every map label. They are not slanted along the wall as in the mockup.
+- **Reduced motion is ignored.** With `prefers-reduced-motion`:
+  - the zoom is a cut;
+  - the room shows its finished state;
+  - the city appears already built;
+  - turnstiles and barriers don't move.
+- **The two map views disagree.** The room is its own scene, reached the same way from City and Plain. The map views keep their current guarantees.
+
+## Constraints
+
+- A static site. Every verdict comes from the Python engine, and the TypeScript only draws. Plain SVG, no 3D or drawing library, as in the city view.
+- The scene JSON may only grow, and `web/src/types.ts` mirrors it exactly.
+- AWS name first, metro word second and smaller: "security group (ticket gate)", "In rules", "Out rules".
+- Lights stay colour plus symbol (✓ ~ ✕).
+- Keyboard and screen reader:
+  - the room is reachable from the turnstile's existing keyboard action;
+  - focus moves to "Back to the city" when the room opens, and returns to the turnstile when it closes;
+  - the side panel stays the text version of everything the room shows.
+- Existing tests keep passing (pytest 214 and `npm test` 126, at `2dd0700`).
+
+## Approaches
+
+The owner was shown two:
+
+- **A · Zoom into the building (chosen).** The map zooms into the building and the room fills the map area. It's the most memorable, and it's a real "moment". It costs a zoom transition and a new scene.
+- **B · Cutaway beside the map.** A flat, side-on "dollhouse" of the server in the side panel, with the same story. It's simpler and the map stays visible, but it's smaller and less memorable.
+
+Rejected before that: **full 3D** (a camera students turn). It loses readability and the "every ✕ visible" guarantee, it reverses the city view's "no 3D library" decision, and it adds wow without adding understanding.
+
+How A is drawn (my call): the zoom animates the map SVG's `viewBox` from the whole city to the building's bounds, about 600 ms. It then crossfades to the room, which is its own SVG scene in the same tilted style. The camera never turns, and the room never mixes with the city drawing.
+
+## The engine change
+
+Today a passing security-group check names only the first group, not the matching rule, and the scene's checks list carries no subject at all. The change:
+
+- **What it reports.** For the three security-group checks (`gate_security_group`, `gate_sg_egress_to`, `gate_sg_ingress_from`), a passing check reports:
+  - the group whose rule matched, as the gate's `subject`;
+  - the matching rule, as a new `rule` field.
+
+  `rule` is the rule line exactly as `describe.sg_rule_lines` prints it for that group and direction, for example `"tcp 5432 from app_sg"`. The room's plaque and the lit plaque are then the same string from the same function, so they can't drift. If several rules match, the first in `sg_rules` order wins.
+- **Where it shows up.** Each entry in a car's `checks` gains `subject` and, on security-group checks, `rule` (null when the check failed or no single rule applies). The scene JSON only grows.
+- **What stays the same.** A failing check reports what it does today. Its subject is the server's first group, and `fix` carries the full fix sentence.
+- **What the room shows for a stop.** The missing slot's short text, such as "missing: tcp 8080 → app", is built from the car's own facts: direction from the gate name, protocol, port, and the peer's label. That is drawing, not deciding.
+
+## The room, in more detail
+
+**Layout:**
+- Floor and two back walls, in the city's colours: In on the left wall, Out on the right.
+- Each wall lists its plaques in groups. Each group has a header strip with its name ("db_sg"), then one plaque per rule.
+- A wall with no rules for a direction shows "no inbound rules" or "no outbound rules".
+- The wall grows longer with more rules. The room scrolls, like the map, rather than shrinking text.
+- The server sits in the middle, with its name and "instance · server".
+
+**Doors:**
+- The In door is at the front of the In wall and the Out door at the front of the Out wall.
+- Each door carries the server's existing light (✓ ~ ✕) for that direction.
+
+**Story beats (stopped trip):**
+1. The map train reaches the building.
+2. The view zooms in and the roof lifts (or a cut, with reduced motion).
+3. The train enters (for an inbound stop) or starts at the server (for an outbound stop), and walks to the door.
+4. The barrier drops. The dashed slot appears on that door's wall with the missing rule, and the ✕ appears by the door.
+
+**Story beats (trip let through):** the train walks through the door, the turnstile spins, and the named plaque lights green with ✓.
+
+**Which servers a trip involves:**
+- A trip to the internet involves its source server's Out door.
+- A trip between servers involves the source's Out door and the destination's In door.
+
+The automatic zoom always goes to the server where the trip stopped. Opening the other server's room by its turnstile shows that server's part of the same trip.
+
+## State
+
+- **New view state:** `View` gains `room: string | null`, the building id whose room is open.
+  - Picking a trip stopped at a security group sets it once that trip's map run finishes. With reduced motion, or on a redraw, it is set at once.
+  - Clicking a turnstile sets it.
+  - "Back to the city", Escape, picking a different trip, and clearing the selection all close it.
+- **After an edit:** `reconcile` closes the room if its building is gone. If the selected trip no longer involves that server, the room stays open and shows just the rules.
+
+## The city building itself
+
+**When it runs:**
+- It runs on the first draw of a scene: page load, picking another example, and the first good scene after a parse error.
+- It never runs on a keystroke redraw of the same network, so edits don't keep rebuilding the city.
+- How to tell "first draw" from a redraw is left to the builder. A change of example, or of the set of VPC ids, is a reasonable test.
+
+**The order:**
+1. Platforms rise.
+2. Buildings pop up, staggered.
+3. Fences rise.
+4. Roads draw in.
+
+It is CSS transitions or SVG animation on the existing groups. City only; Plain appears at once. It's skipped with reduced motion. Clicking or picking a trip during the build finishes it at once.
+
+## Left to the builder
+
+- Exact timings, easing and the roof-lift look, within the durations above.
+- How the zoom finds a building's screen bounds (`cityPoint` over the building box gives them).
+- Plaque sizes, and wall length per rule.
+- The short "missing" text for unusual peers, such as a CIDR instead of a server.
+
+## Size
+
+A project: an engine change, a new room scene, a zoom transition, two map animations and new view state. It's roughly the size of the city view's Tasks 6 to 8.
+
+The small fix for the City NAT label, parked from the city view work, goes first as its own task.
