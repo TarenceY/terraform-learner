@@ -14,7 +14,7 @@
 
 import { stationFor } from "./board.js";
 import { routeFor, stopClusters, type Layout, type Point, type Road, type Role, type StopCluster } from "./layout.js";
-import { LIGHT, LIGHT_R, ROAD_LABEL, STOP_MARK_R, TURNSTILE, chevrons, fenceStyle, markAt } from "./look.js";
+import { LIGHT, LIGHT_R, ROAD_LABEL, STOP_MARK_R, TURNSTILE, actionable, fenceStyle, markAt, roadChevrons } from "./look.js";
 import type { Building, Car, District, Scene } from "./types.js";
 import type { Inspect } from "./view.js";
 
@@ -66,31 +66,14 @@ function pathD(points: Point[]): string {
   return points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 }
 
-// Click, Enter and Space all do the same thing, so the map works by keyboard.
-function actionable(g: SVGGElement, label: string, action: () => void): void {
-  g.setAttribute("tabindex", "0");
-  g.setAttribute("role", "button");
-  g.setAttribute("aria-label", label);
-  g.addEventListener("click", (event) => {
-    event.stopPropagation(); // a turnstile sits inside its building
-    action();
-  });
-  g.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      event.stopPropagation();
-      action();
-    }
-  });
-}
-
-function cross(parent: Element, x: number, y: number, r: number, arm: number): void {
+export function cross(parent: Element, x: number, y: number, r: number, arm: number): void {
   el("circle", { cx: x, cy: y, r }, parent);
   el("path", { d: `M${x - arm},${y - arm} L${x + arm},${y + arm} M${x + arm},${y - arm} L${x - arm},${y + arm}`, fill: "none" }, parent);
 }
 
 export function renderPlain(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOptions): void {
   drawGround(svg, scene, lay, opts);
+  svg.classList.remove("iso");
   svg.classList.add("metro");
   const route = opts.route ? routeFor(lay, opts.route.carId) : null;
   if (route && opts.route) {
@@ -245,11 +228,7 @@ function drawRoads(parent: Element, roads: Road[]): void {
   for (const road of roads) {
     const rg = el("g", { class: `road ${road.kind}` }, g);
     el("path", { d: pathD(road.points), class: "road-bed", fill: "none", "stroke-width": ROAD_WIDTH[road.kind] }, rg);
-    const back = retraced(road.points);
-    for (const c of chevrons(road, CHEVRON_SPACING)) {
-      // A NAT road runs into its booth and back out the same way; marks
-      // there would point both ways at once, so that stretch has none.
-      if (back.some(([a, b]) => onLeg(c.at, a, b))) continue;
+    for (const c of roadChevrons(road, CHEVRON_SPACING)) {
       // A two-way pair sits back to back, like ↔.
       const at = c.lane === 0 ? c.at : { x: c.at.x + c.dir.x * 6, y: c.at.y + c.dir.y * 6 };
       const s = 3;
@@ -264,22 +243,6 @@ function drawRoads(parent: Element, roads: Road[]): void {
     const t = text(g, label.x, label.y, ROAD_LABEL[label.kind], `road-label ${label.kind}`);
     t.setAttribute("text-anchor", label.anchor);
   }
-}
-
-// Legs a road runs along in both directions.
-function retraced(points: Point[]): [Point, Point][] {
-  const key = (a: Point, b: Point) => `${a.x},${a.y}>${b.x},${b.y}`;
-  const legs = new Set(points.slice(1).map((p, i) => key(points[i], p)));
-  return points
-    .slice(1)
-    .map((p, i): [Point, Point] => [points[i], p])
-    .filter(([a, b]) => legs.has(key(b, a)));
-}
-
-function onLeg(p: Point, a: Point, b: Point): boolean {
-  const within = (v: number, u: number, w: number) => v >= Math.min(u, w) - 0.01 && v <= Math.max(u, w) + 0.01;
-  const cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
-  return Math.abs(cross) < 0.01 && within(p.x, a.x, b.x) && within(p.y, a.y, b.y);
 }
 
 type RoadLabel = { kind: Road["kind"]; x: number; y: number; anchor: "start" | "end" };
@@ -389,7 +352,8 @@ function drawTurnstile(parent: Element, b: Building, door: Point, opts: MapOptio
   );
 }
 
-function drawStopBadge(
+// Shared with the city view, which passes its own lifted point.
+export function drawStopBadge(
   parent: Element,
   cluster: StopCluster,
   carById: Record<string, Car>,

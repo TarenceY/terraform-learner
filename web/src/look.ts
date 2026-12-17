@@ -1,5 +1,6 @@
-// How the map's pieces look, shared by both views (plain and city). Pure:
-// no DOM, no geometry beyond the ground plan, no verdicts. A fence looks as
+// How the map's pieces look, shared by both views (plain and city). Pure
+// apart from actionable(), which wires a drawn piece up for clicks and keys:
+// no geometry beyond the ground plan, no verdicts. A fence looks as
 // strong as its network ACL's rules, a light says what a server's security
 // groups let through, and chevrons show which way a road runs.
 
@@ -68,6 +69,30 @@ export function chevrons(road: Road, spacing: number): Chevron[] {
   return out;
 }
 
+// The chevrons a road shows. A NAT road runs into its booth and back out
+// the same way; marks there would point both ways at once, so that stretch
+// has none.
+export function roadChevrons(road: Road, spacing: number): Chevron[] {
+  const back = retraced(road.points);
+  return chevrons(road, spacing).filter((c) => !back.some(([a, b]) => onLeg(c.at, a, b)));
+}
+
+// Legs a road runs along in both directions.
+function retraced(points: Point[]): [Point, Point][] {
+  const key = (a: Point, b: Point) => `${a.x},${a.y}>${b.x},${b.y}`;
+  const legs = new Set(points.slice(1).map((p, i) => key(points[i], p)));
+  return points
+    .slice(1)
+    .map((p, i): [Point, Point] => [points[i], p])
+    .filter(([a, b]) => legs.has(key(b, a)));
+}
+
+function onLeg(p: Point, a: Point, b: Point): boolean {
+  const within = (v: number, u: number, w: number) => v >= Math.min(u, w) - 0.01 && v <= Math.max(u, w) + 0.01;
+  const cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+  return Math.abs(cross) < 0.01 && within(p.x, a.x, b.x) && within(p.y, a.y, b.y);
+}
+
 // A server's turnstile, centred on its door: two lights side by side.
 export const LIGHT_R = 7.5; // big enough for an 11px symbol
 export const TURNSTILE = { halfW: 2 * LIGHT_R + 4, halfH: LIGHT_R + 3 };
@@ -81,4 +106,22 @@ export const STOP_MARK_R = 13;
 export function markAt(role: Role, at: Point): Point {
   if (role === "door" || role === "destDoor") return { x: at.x, y: at.y - TURNSTILE.halfH - STOP_MARK_R - 2 };
   return at;
+}
+
+// Click, Enter and Space all do the same thing, so the map works by keyboard.
+export function actionable(g: SVGGElement, label: string, action: () => void): void {
+  g.setAttribute("tabindex", "0");
+  g.setAttribute("role", "button");
+  g.setAttribute("aria-label", label);
+  g.addEventListener("click", (event) => {
+    event.stopPropagation(); // a turnstile sits inside its building
+    action();
+  });
+  g.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      action();
+    }
+  });
 }
