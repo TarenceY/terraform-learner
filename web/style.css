@@ -253,7 +253,10 @@ svg:not(.train-running) .fence.trip-stop .fence-line,
 svg:not(.train-running) .fence.trip-stop .fence-post,
 svg:not(.train-running) .fence.trip-stop .fence-rail { stroke: #ef4444; stroke-opacity: 1; }
 svg:not(.train-running) .fence.trip-stop .fence-wire { stroke: #f87171; }
-svg:not(.train-running) .fence.trip-stop .guard-post { fill: #ef4444; stroke: #fecaca; }
+svg:not(.train-running) .fence.trip-stop rect.guard-post { fill: #ef4444; stroke: #fecaca; }
+svg:not(.train-running) .fence.trip-stop .guard-post polygon.top { fill: #fecaca; }
+svg:not(.train-running) .fence.trip-stop .guard-post polygon.left { fill: #991b1b; }
+svg:not(.train-running) .fence.trip-stop .guard-post polygon.right { fill: #ef4444; }
 svg:not(.train-running) .fence.trip-stop polygon:not(.fence-panel) { filter: drop-shadow(0 0 6px rgba(239, 68, 68, .9)); }
 svg:not(.train-running) .fence.trip-stop .fence-panel { fill: rgba(239, 68, 68, .18); }
 

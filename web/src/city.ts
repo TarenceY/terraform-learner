@@ -222,8 +222,10 @@ const ROOF_FACES: Faces = { top: "#94a3b8", left: "#64748b", right: "#78869b" };
 const NAT_BOOTH: Faces = { top: "#fdba74", left: "#c2410c", right: "#ea580c" };
 const IGW_TOWER: Faces = { top: "#fde047", left: "#ca8a04", right: "#eab308" };
 const WALL: Faces = { top: "#94a3b8", left: "#475569", right: "#64748b" };
-const GUARD_POST: Faces = { top: "#fecaca", left: "#991b1b", right: "#b91c1c" };
-const GUARD_CAP: Faces = { top: "#ef4444", left: "#7f1d1d", right: "#991b1b" };
+// Neutral slate at rest, like the plain view's grey post; it turns red
+// (CSS, .fence.trip-stop) only when the picked trip stops at this NACL.
+const GUARD_POST: Faces = { top: "#cbd5e1", left: "#64748b", right: "#94a3b8" };
+const GUARD_CAP: Faces = { top: "#94a3b8", left: "#475569", right: "#64748b" };
 
 // ---- the view ----
 
@@ -514,8 +516,9 @@ function drawFence(
 
   if (metal) {
     const post = { x: gap.x + GAP_HALF, y: y1 - 14, w: 14, h: 14 };
-    box(frontG, post, HEIGHT.platform, 34, GUARD_POST);
-    box(frontG, { x: post.x - 2, y: post.y - 2, w: 18, h: 18 }, HEIGHT.platform + 34, 5, GUARD_CAP);
+    const postG = el("g", { class: "guard-post" }, frontG);
+    box(postG, post, HEIGHT.platform, 34, GUARD_POST);
+    box(postG, { x: post.x - 2, y: post.y - 2, w: 18, h: 18 }, HEIGHT.platform + 34, 5, GUARD_CAP);
   }
   if (d.guard) {
     // On the platform's front face, left of the gap (and of any stop mark
