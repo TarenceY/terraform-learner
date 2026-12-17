@@ -50,3 +50,46 @@ test("a stopped train halts short of its gate: the path trimmed from the end", a
   assert.deepEqual(trimEnd(L, 500), [{ x: 0, y: 0 }], "never past the start");
   assert.deepEqual(trimEnd(L, 0), L);
 });
+
+// Gates act on the map: when, in run time, the train reaches each turnstile
+// it passes (spin) and the gate it stops at (drop).
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+const here = dirname(fileURLToPath(import.meta.url));
+const guarded = JSON.parse(readFileSync(join(here, "guarded-db.scene.json"), "utf8"));
+const moments = async (id, halt) => {
+  const { gateMoments } = await import("../dist/js/train.js");
+  const { layout } = await import("../dist/js/layout.js");
+  const { tripEnd } = await import("../dist/js/look.js");
+  const car = guarded.cars.find((c) => c.id === id);
+  return gateMoments(layout(guarded).paths[id], tripEnd(car, guarded), halt);
+};
+
+test("an arriving trip spins its source turnstile, then its destination's, and drops nothing", async () => {
+  const m = await moments("aws_instance.app>aws_instance.db:5432");
+  assert.deepEqual(m.map((g) => [g.kind, g.role, g.index]), [["spin", "door", 1], ["spin", "destDoor", 8]]);
+  assert.ok(0 < m[0].t && m[0].t < m[1].t && m[1].t < 1, JSON.stringify(m));
+});
+
+test("a trip stopped at its own turnstile drops the barrier at the end of the run", async () => {
+  const m = await moments("aws_instance.db>aws_instance.app:8080");
+  assert.deepEqual(m, [{ t: 1, kind: "drop", role: "door", index: 1 }]);
+});
+
+test("a NACL stop spins the source turnstile, then drops at the guard", async () => {
+  const m = await moments("aws_instance.web>aws_instance.db:5432", 44);
+  assert.deepEqual(m.map((g) => [g.kind, g.role, g.index]), [["spin", "door", 1], ["drop", "destGuard", 6]]);
+  assert.equal(m[1].t, 1);
+  assert.ok(m[0].t > 0 && m[0].t < 1);
+});
+
+test("a spin's time inverts the easing: the eased distance at t is the distance to the door", async () => {
+  const { pointAlong } = await import("../dist/js/train.js");
+  const { layout } = await import("../dist/js/layout.js");
+  const id = "aws_instance.app>aws_instance.db:5432";
+  const path = layout(guarded).paths[id];
+  const [first] = await moments(id);
+  const at = pointAlong(path.points, first.t).at;
+  assert.ok(close(at.x, path.points[1].x) && close(at.y, path.points[1].y), JSON.stringify(at));
+});

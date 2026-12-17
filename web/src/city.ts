@@ -734,7 +734,7 @@ function drawRoute(
 }
 
 const TRAIN = { long: 38, wide: 18 };
-const TRAIN_HALT = 44; // a stopped train halts this far short of its gate, leaving the gate in view
+export const TRAIN_HALT = 44; // a stopped train halts this far short of its gate, leaving the gate in view
 const TRAIN_FACES: Faces = { top: "#93c5fd", left: "#1d4ed8", right: "#2563eb" };
 
 // Moves the train along a trip drawn by renderCity: returns a function that

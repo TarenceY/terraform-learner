@@ -7,14 +7,15 @@ import { renderBoard } from "./board.js";
 import { BUTTON_STEP, attachCamera, overlaps, type Box, type Camera } from "./camera.js";
 import { portColours } from "./colours.js";
 import { loadEngine, type Engine } from "./engine.js";
-import { cityBuildingBox, cityTrain, renderCity } from "./city.js";
+import { TRAIN_HALT as CITY_HALT, cityBuildingBox, cityPoint, cityTrain, renderCity } from "./city.js";
 import { layout, routeFor } from "./layout.js";
-import { plainBuildingBox, plainTrain, renderPlain } from "./plain.js";
+import { TRAIN_HALT as PLAIN_HALT, plainBuildingBox, plainTrain, renderPlain } from "./plain.js";
 import { roomModel } from "./room.js";
 import { clearRoom, renderRoom, zoomInto } from "./roomScene.js";
 import { gateDetails, renderPanel } from "./panel.js";
+import { tripEnd, type TripEnd } from "./look.js";
 import type { Car, EngineError, Probe, Scene } from "./types.js";
-import { runTrain, shouldAnimate, trainDuration } from "./train.js";
+import { gateMoments, runTrain, shouldAnimate, trainDuration } from "./train.js";
 import { versioned } from "./version.js";
 import {
   clickBuilding,
@@ -82,6 +83,7 @@ let mapMode: MapMode = "city";
 let lastAnimated: string | null = null;
 let replayPressed = false;
 let stopTrain: (() => void) | null = null;
+let gateTimers: number[] = []; // the turnstile spins and barrier drops of a run
 let drawnRoute: string | null = null; // the trip the map shows now
 // The map's zoom and pan. It fits the whole drawing on page load, on
 // picking an example and on the City | Plain switch (and on Fit); every
@@ -178,6 +180,8 @@ function drawMap(): void {
   if (!scene) return;
   stopTrain?.();
   stopTrain = null;
+  gateTimers.forEach(clearTimeout);
+  gateTimers = [];
   const wasZooming = stopZoom !== null;
   stopZoom?.();
   stopZoom = null;
@@ -245,10 +249,13 @@ function drawMap(): void {
   // a redraw that parked the train hasn't.
   if (!animate || duration === 0) {
     place(1);
+    // The finished state: the barrier already down, nothing spinning.
+    if (routeCar && route.stopped) dropBarrier(lay, tripEnd(routeCar, current), false);
     afterRun(lay, animate);
     return;
   }
   svg.classList.add("train-running");
+  if (routeCar) scheduleGates(lay, routeCar, duration);
   stopTrain = runTrain(duration, (t) => {
     place(t);
     if (t >= 1) {
@@ -257,6 +264,69 @@ function drawMap(): void {
       afterRun(lay, true);
     }
   });
+}
+
+// Turnstiles spin as the train reaches them, and the stopping gate's barrier
+// drops just before the ✕ shows, on timers from the run's start. drawMap
+// cancels them with the run (the redraw it begins is its own clean slate).
+const SPIN_MS = 400;
+const DROP_MS = 250;
+function scheduleGates(lay: ReturnType<typeof layout>, car: Car, duration: number): void {
+  if (!scene) return;
+  const end = tripEnd(car, scene);
+  const halt = mapMode === "city" ? CITY_HALT : PLAIN_HALT;
+  const spinning = new Map<string, string>([
+    ["door", car.source],
+    ["destDoor", car.destination],
+  ]);
+  for (const m of gateMoments(lay.paths[car.id], end, halt)) {
+    const at = Math.max(0, m.t * duration - (m.kind === "drop" ? DROP_MS : 0));
+    const apply = (): void => {
+      if (m.kind === "spin") {
+        const id = spinning.get(m.role);
+        if (id) svg.querySelector(`.turnstile[data-building="${CSS.escape(id)}"]`)?.classList.add("spin");
+      } else {
+        dropBarrier(lay, end);
+      }
+    };
+    gateTimers.push(window.setTimeout(apply, at));
+  }
+}
+
+// The barrier at the gate the trip stopped at: a red bar that falls across
+// the turnstile's box, or across the fence's gap. Both views, one class.
+// `animated` false draws it already down (a finished or reduced-motion map).
+function dropBarrier(lay: ReturnType<typeof layout>, end: TripEnd, animated = true): void {
+  const bar = (parent: Element, x1: number, y1: number, x2: number, y2: number): void => {
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1", x1.toFixed(1));
+    line.setAttribute("y1", y1.toFixed(1));
+    line.setAttribute("x2", x2.toFixed(1));
+    line.setAttribute("y2", y2.toFixed(1));
+    line.setAttribute("class", "gate-bar");
+    parent.appendChild(line);
+    if (animated) parent.classList.add("drop");
+  };
+  if (end.kind === "turnstile") {
+    const g = svg.querySelector(`.turnstile[data-building="${CSS.escape(end.buildingId)}"]`);
+    const box = g?.querySelector<SVGGraphicsElement>(".turnstile-box");
+    if (!g || !box) return;
+    const r = box.getBBox();
+    bar(g, r.x - 4, r.y + r.height / 2, r.x + r.width + 4, r.y + r.height / 2);
+  } else if (end.kind === "fence") {
+    const gap = lay.guards[end.districtId];
+    const groups = svg.querySelectorAll(`.fence[data-district="${CSS.escape(end.districtId)}"]`);
+    const g = groups[groups.length - 1]; // the front half in the city view
+    if (!gap || !g) return;
+    const half = 12;
+    if (mapMode === "city") {
+      const a = cityPoint({ x: gap.x - half, y: gap.y }, 26);
+      const b = cityPoint({ x: gap.x + half, y: gap.y }, 26);
+      bar(g, a.x, a.y, b.x, b.y);
+    } else {
+      bar(g, gap.x - half, gap.y, gap.x + half, gap.y);
+    }
+  }
 }
 
 // The map run is over, or a redraw parked the train. Only a run the

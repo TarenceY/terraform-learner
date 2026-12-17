@@ -3,7 +3,8 @@
 // all. Each view draws the train itself (city.ts, plain.ts); this file only
 // does the timing. Pure apart from runTrain, which drives the frames.
 
-import type { Point } from "./layout.js";
+import type { CarPath, Point, Role } from "./layout.js";
+import type { TripEnd } from "./look.js";
 
 // Where the train is: the point, the leg it's on (index into the points,
 // and how far along it), and which way that leg runs, so the train can lie
@@ -88,4 +89,38 @@ export function runTrain(duration: number, frame: (t: number) => void): () => vo
   frame(0);
   id = requestAnimationFrame(step);
   return () => cancelAnimationFrame(id);
+}
+
+export type GateMoment = { t: number; kind: "spin" | "drop"; role: Role; index: number };
+
+// When, as a fraction of the run, the train reaches each turnstile it passes
+// (a "spin" at every door or destDoor point before its stop) and the gate it
+// stops at (a "drop", at t = 1, only for a turnstile or fence). pointAlong
+// eases distance by d = t(2 − t), so a point d of the way along is reached
+// at t = 1 − √(1 − d). d is measured along the path the train really rides:
+// the points up to the stop, less `halt` at the end when it stops short
+// (what trimEnd cuts, as cityTrain and plainTrain do). Sorted by t.
+export function gateMoments(path: CarPath, end: TripEnd, halt = 0): GateMoment[] {
+  const last = path.stopAt === null ? path.points.length - 1 : path.stopAt;
+  const reached = path.points.slice(0, last + 1);
+  const ride = path.stopAt === null ? reached : trimEnd(reached, halt);
+  const total = length(ride);
+  const out: GateMoment[] = [];
+  let walked = 0;
+  // The stop point itself is the drop's, never a spin.
+  const passed = path.stopAt === null ? last : last - 1;
+  for (let i = 1; i <= passed; i++) {
+    walked += Math.hypot(reached[i].x - reached[i - 1].x, reached[i].y - reached[i - 1].y);
+    const role = path.roles[i];
+    if (role === "door" || role === "destDoor") out.push({ t: pointTime(walked, total), kind: "spin", role, index: i });
+  }
+  if (path.stopAt !== null && (end.kind === "turnstile" || end.kind === "fence")) {
+    out.push({ t: 1, kind: "drop", role: path.roles[path.stopAt], index: path.stopAt });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
+function pointTime(distance: number, total: number): number {
+  if (total <= 0) return 1;
+  return 1 - Math.sqrt(1 - Math.min(1, distance / total));
 }

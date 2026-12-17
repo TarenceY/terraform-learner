@@ -176,7 +176,7 @@ function drawRoute(
 }
 
 const TRAIN = { long: 30, wide: 14 };
-const TRAIN_HALT = TRAIN.long / 2 + TURNSTILE.halfW + 4; // a stopped train halts this far short of its gate
+export const TRAIN_HALT = TRAIN.long / 2 + TURNSTILE.halfW + 4; // a stopped train halts this far short of its gate
 
 // Moves the train along a trip drawn by renderPlain: returns a function that
 // puts it at time t (0..1), above the route, with the route's line drawn up
