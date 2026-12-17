@@ -5,7 +5,7 @@
 // groups let through, and chevrons show which way a road runs.
 
 import type { Point, Road, Role } from "./layout.js";
-import type { District, GuardRules, Light } from "./types.js";
+import type { Building, District, GuardRules, Light } from "./types.js";
 
 // Text is never drawn smaller than this many screen pixels.
 export const MIN_FONT_PX = 11;
@@ -106,6 +106,42 @@ export const STOP_MARK_R = 13;
 export function markAt(role: Role, at: Point): Point {
   if (role === "door" || role === "destDoor") return { x: at.x, y: at.y - TURNSTILE.halfH - STOP_MARK_R - 2 };
   return at;
+}
+
+// The words both views show for a server's turnstile (its security
+// groups) and a subnet's fence (its network ACL): one source, so the two
+// views can never describe the same gate differently.
+export function turnstileTitle(b: Building): string {
+  const inn = LIGHT[b.gate.inbound];
+  const out = LIGHT[b.gate.outbound];
+  const groups = b.gate.groups.flatMap((grp) => [
+    `${grp.label} (${grp.id})`,
+    `  in: ${grp.rules_in.join("; ") || "nothing"}`,
+    `  out: ${grp.rules_out.join("; ") || "nothing"}`,
+  ]);
+  return [
+    `Security groups (ticket gate) of ${b.label}`,
+    `In: ${inn.symbol} ${inn.words} · Out: ${out.symbol} ${out.words}`,
+    ...(groups.length ? groups : ["No security group: nothing in or out"]),
+  ].join("\n");
+}
+
+export function turnstileAria(b: Building): string {
+  return `Security groups of ${b.label}: in ${LIGHT[b.gate.inbound].words}, out ${LIGHT[b.gate.outbound].words}`;
+}
+
+export function fenceTitle(d: District, guards: GuardRules[]): string {
+  const metal = fenceStyle(d, guards) === "metal";
+  const rules = d.guard ? guards.find((r) => r.id === d.guard) : undefined;
+  const what = d.guard
+    ? `Network ACL (zone barrier) ${d.guard}: ${metal ? "a guard post that checks its rules" : "lets everything through both ways"}`
+    : "Default network ACL (zone barrier): lets everything through both ways";
+  const lines = rules ? [`In:`, ...rules.rules_in.map((r) => `  ${r}`), `Out:`, ...rules.rules_out.map((r) => `  ${r}`)] : [];
+  return [what, ...lines].join("\n");
+}
+
+export function fenceAria(d: District): string {
+  return `Network ACL of ${d.label}`;
 }
 
 // Click, Enter and Space all do the same thing, so the map works by keyboard.

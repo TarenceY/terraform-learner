@@ -14,7 +14,21 @@
 
 import { stationFor } from "./board.js";
 import { routeFor, stopClusters, type Layout, type Point, type Road, type Role, type StopCluster } from "./layout.js";
-import { LIGHT, LIGHT_R, ROAD_LABEL, STOP_MARK_R, TURNSTILE, actionable, fenceStyle, markAt, roadChevrons } from "./look.js";
+import {
+  LIGHT,
+  LIGHT_R,
+  ROAD_LABEL,
+  STOP_MARK_R,
+  TURNSTILE,
+  actionable,
+  fenceAria,
+  fenceStyle,
+  fenceTitle,
+  markAt,
+  roadChevrons,
+  turnstileAria,
+  turnstileTitle,
+} from "./look.js";
 import type { Building, Car, District, Scene } from "./types.js";
 import type { Inspect } from "./view.js";
 
@@ -302,7 +316,6 @@ function drawFence(
     { x: gap.x - GAP_HALF, y: bottom },
   ];
   el("path", { d: pathD(line), class: "fence-line", fill: "none" }, g);
-  const rules = d.guard ? scene.guard_rules.find((r) => r.id === d.guard) : undefined;
   if (style === "metal") {
     el("rect", { x: gap.x + GAP_HALF, y: bottom - 7, width: 14, height: 14, rx: 2, class: "guard-post" }, g);
     // Inside the subnet, just above its fence; above the NAT booth's row
@@ -311,12 +324,8 @@ function drawFence(
     const t = awsThenMetro(g, gap.x - GAP_HALF - 4, y, "network ACL", "guard post", "fence-label");
     t.setAttribute("text-anchor", "end");
   }
-  const what = d.guard
-    ? `Network ACL (zone barrier) ${d.guard}: ${style === "metal" ? "a guard post that checks its rules" : "lets everything through both ways"}`
-    : "Default network ACL (zone barrier): lets everything through both ways";
-  const lines = rules ? [`In:`, ...rules.rules_in.map((r) => `  ${r}`), `Out:`, ...rules.rules_out.map((r) => `  ${r}`)] : [];
-  title(g, [what, ...lines].join("\n"));
-  actionable(g, `Network ACL of ${d.label}`, () => opts.onInspect({ kind: "fence", districtId: d.id }));
+  title(g, fenceTitle(d, scene.guard_rules));
+  actionable(g, fenceAria(d), () => opts.onInspect({ kind: "fence", districtId: d.id }));
 }
 
 // Two lights at a server's door: trips in on the left, out on the right.
@@ -337,19 +346,8 @@ function drawTurnstile(parent: Element, b: Building, door: Point, opts: MapOptio
     const t = text(g, door.x + dx, door.y + 4, light.symbol, "light-symbol");
     t.setAttribute("text-anchor", "middle");
   }
-  const groups = b.gate.groups.flatMap((grp) => [
-    `${grp.label} (${grp.id})`,
-    `  in: ${grp.rules_in.join("; ") || "nothing"}`,
-    `  out: ${grp.rules_out.join("; ") || "nothing"}`,
-  ]);
-  title(g, [
-    `Security groups (ticket gate) of ${b.label}`,
-    `In: ${inn.symbol} ${inn.words} · Out: ${out.symbol} ${out.words}`,
-    ...(groups.length ? groups : ["No security group: nothing in or out"]),
-  ].join("\n"));
-  actionable(g, `Security groups of ${b.label}: in ${inn.words}, out ${out.words}`, () =>
-    opts.onInspect({ kind: "turnstile", buildingId: b.id }),
-  );
+  title(g, turnstileTitle(b));
+  actionable(g, turnstileAria(b), () => opts.onInspect({ kind: "turnstile", buildingId: b.id }));
 }
 
 // Shared with the city view, which passes its own lifted point.

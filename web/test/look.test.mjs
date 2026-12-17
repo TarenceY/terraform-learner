@@ -5,7 +5,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LIGHT, MIN_FONT_PX, ROAD_LABEL, STOP_MARK_R, TURNSTILE, chevrons, fenceStyle, markAt } from "../dist/js/look.js";
+import {
+  LIGHT, MIN_FONT_PX, ROAD_LABEL, STOP_MARK_R, TURNSTILE, chevrons, fenceAria, fenceStyle, fenceTitle, markAt, turnstileAria, turnstileTitle,
+} from "../dist/js/look.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const load = (name) => JSON.parse(readFileSync(join(here, name), "utf8"));
@@ -102,3 +104,39 @@ test("a stop mark anywhere else sits on its point", () => {
   const p = { x: 10, y: 20 };
   for (const role of ["guard", "junction", "natBooth", "destGuard", "cityGate"]) assert.deepEqual(markAt(role, p), p);
 });
+
+// Both views show these words, so they come from one place.
+const building = (scene, id) => scene.buildings.find((b) => b.id === id);
+
+test("db's turnstile title lists db_sg and its rules", () => {
+  const db = building(guarded, "aws_instance.db");
+  const lines = turnstileTitle(db).split("\n");
+  assert.equal(lines[0], "Security groups (ticket gate) of db");
+  assert.equal(lines[1], "In: ~ some · Out: ✕ nothing");
+  assert.ok(lines.some((l) => l.startsWith("db_sg (aws_security_group.db_sg)")), lines.join(" | "));
+  assert.ok(lines.includes("  in: tcp 5432 from app_sg"), lines.join(" | "));
+  assert.ok(lines.includes("  out: nothing"), lines.join(" | "));
+  assert.equal(turnstileAria(db), "Security groups of db: in some, out nothing");
+});
+
+test("a server with no security group gets the fallback", () => {
+  const bare = { ...building(guarded, "aws_instance.db"), gate: { inbound: "nothing", outbound: "nothing", groups: [] } };
+  assert.equal(turnstileTitle(bare), "Security groups (ticket gate) of db\nIn: ✕ nothing · Out: ✕ nothing\nNo security group: nothing in or out");
+});
+
+test("db's fence title names its NACL and its rules", () => {
+  const lines = fenceTitle(district(guarded, "aws_subnet.db"), guarded.guard_rules).split("\n");
+  assert.equal(lines[0], "Network ACL (zone barrier) aws_network_acl.db: a guard post that checks its rules");
+  assert.ok(lines.includes("In:") && lines.includes("Out:"));
+  assert.ok(lines.includes("  105 deny tcp 5432 from 10.0.0.0/16"), lines.join(" | "));
+  assert.ok(lines.includes("  100 allow tcp 1024-65535 to 10.0.0.0/16"), lines.join(" | "));
+  assert.equal(fenceAria(district(guarded, "aws_subnet.db")), `Network ACL of ${district(guarded, "aws_subnet.db").label}`);
+});
+
+test("the default NACL's fence title says it lets everything through", () => {
+  assert.equal(
+    fenceTitle(district(guarded, "aws_subnet.app"), guarded.guard_rules),
+    "Default network ACL (zone barrier): lets everything through both ways",
+  );
+});
+

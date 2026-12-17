@@ -7,7 +7,20 @@
 // from the Python engine.
 
 import { routeFor, stopClusters, type Layout, type Point, type Rect, type Road, type Role, type StopCluster } from "./layout.js";
-import { LIGHT, LIGHT_R, ROAD_LABEL, STOP_MARK_R, TURNSTILE, actionable, fenceStyle, roadChevrons } from "./look.js";
+import {
+  LIGHT,
+  LIGHT_R,
+  ROAD_LABEL,
+  STOP_MARK_R,
+  TURNSTILE,
+  actionable,
+  fenceAria,
+  fenceStyle,
+  fenceTitle,
+  roadChevrons,
+  turnstileAria,
+  turnstileTitle,
+} from "./look.js";
 import { cross, drawStopBadge, type MapOptions } from "./plain.js";
 import type { Building, District, Scene } from "./types.js";
 
@@ -414,19 +427,8 @@ function drawTurnstile(L: Layers, b: Building, door: Point, opts: MapOptions): v
     el("circle", { cx: (c.x + dx).toFixed(1), cy: c.y.toFixed(1), r: LIGHT_R, fill: light.colour, class: "light" }, g);
     text(g, shift(c, dx, 4), light.symbol, "light-symbol", "middle");
   }
-  const groups = b.gate.groups.flatMap((grp) => [
-    `${grp.label} (${grp.id})`,
-    `  in: ${grp.rules_in.join("; ") || "nothing"}`,
-    `  out: ${grp.rules_out.join("; ") || "nothing"}`,
-  ]);
-  title(g, [
-    `Security groups (ticket gate) of ${b.label}`,
-    `In: ${inn.symbol} ${inn.words} · Out: ${out.symbol} ${out.words}`,
-    ...(groups.length ? groups : ["No security group: nothing in or out"]),
-  ].join("\n"));
-  actionable(g, `Security groups of ${b.label}: in ${inn.words}, out ${out.words}`, () =>
-    opts.onInspect({ kind: "turnstile", buildingId: b.id }),
-  );
+  title(g, turnstileTitle(b));
+  actionable(g, turnstileAria(b), () => opts.onInspect({ kind: "turnstile", buildingId: b.id }));
   const name = b.gate.groups.map((grp) => grp.label).join(", ") || "no security group";
   // A sign over the door: the only clear spot, between the stop mark at
   // the fence gap below and the next subnet's building to the right.
@@ -491,23 +493,19 @@ function drawFence(
     [{ x: x1, y: y1 }, { x: x1, y: y0 }],
   ];
 
-  const rules = d.guard ? scene.guard_rules.find((r) => r.id === d.guard) : undefined;
-  const what = d.guard
-    ? `Network ACL (zone barrier) ${d.guard}: ${metal ? "a guard post that checks its rules" : "lets everything through both ways"}`
-    : "Default network ACL (zone barrier): lets everything through both ways";
-  const lines = rules ? [`In:`, ...rules.rules_in.map((r) => `  ${r}`), `Out:`, ...rules.rules_out.map((r) => `  ${r}`)] : [];
+  const words = fenceTitle(d, scene.guard_rules);
   const inspect = () => opts.onInspect({ kind: "fence", districtId: d.id });
 
   const draw = (parent: Element, edges: [Point, Point][]) => {
     const g = el("g", { class: `guard fence ${style}` }, parent);
-    title(g, [what, ...lines].join("\n"));
+    title(g, words);
     for (const [a, b] of edges) fenceEdge(g, a, b, h, metal);
     return g;
   };
   const backG = draw(L.back, back);
   backG.addEventListener("click", inspect); // the front half takes keyboard focus
   const frontG = draw(L.front, front);
-  actionable(frontG, `Network ACL of ${d.label}`, inspect);
+  actionable(frontG, fenceAria(d), inspect);
 
   if (metal) {
     const post = { x: gap.x + GAP_HALF, y: y1 - 14, w: 14, h: 14 };
