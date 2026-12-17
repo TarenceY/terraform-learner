@@ -22,6 +22,7 @@ import {
   TURNSTILE,
   actionable,
   fenceAria,
+  fenceLabelLines,
   fenceMetro,
   fenceStyle,
   fenceTitle,
@@ -367,11 +368,17 @@ function drawFence(
   // Only a custom network ACL has an address to show, picket or metal.
   const words = fenceMetro(d, scene.guard_rules);
   if (words) {
-    // Inside the subnet, just above its fence; above the NAT booth's row
-    // when the booth stands here too.
+    // Inside the subnet, on two lines just above its fence (the layout
+    // leaves the room), between its left edge and the gap; above the NAT
+    // booth's row when the booth stands here too.
+    const right = gap.x - GAP_HALF - 4;
     const y = bottom - 6 - (hasBooth ? BOOTH_ROW_CLEAR : 0);
-    const t = awsThenMetro(g, gap.x - GAP_HALF - 4, y, words.aws, words.metro, "fence-label");
-    t.setAttribute("text-anchor", "end");
+    const lines = fenceLabelLines(words.aws, words.metro, right - (rect.x + 6));
+    lines.forEach((line, i) => {
+      const t = el("text", { x: right, y: y - (lines.length - 1 - i) * 14, class: "aws-metro fence-label", "text-anchor": "end" }, g);
+      if (line.aws) el("tspan", { class: "aws" }, t).textContent = line.aws;
+      if (line.metro) el("tspan", { class: "metro" }, t).textContent = line.aws ? ` · ${line.metro}` : line.metro;
+    });
   }
   title(g, fenceTitle(d, scene.guard_rules));
   actionable(g, fenceAria(d), () => opts.onInspect({ kind: "fence", districtId: d.id }));

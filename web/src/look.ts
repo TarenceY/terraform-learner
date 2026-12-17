@@ -27,6 +27,26 @@ export function fenceMetro(district: District, guards: GuardRules[]): { aws: str
   return { aws: district.guard, metro: fenceStyle(district, guards) === "metal" ? "guard post" : "zone barrier" };
 }
 
+// The plain view's NACL label, fitted to maxPx on two lines: the address on
+// line one and the metro word (smaller) on line two; or, when the address
+// is too long, its type on line one and its name, then the metro word, on
+// line two, the name cut short with "…" if even that won't fit. Widths
+// are estimated at 0.6em a character (12px AWS words, 11px metro words).
+export type LabelLine = { aws: string; metro: string | null };
+const AWS_CHAR = 12 * 0.6;
+const METRO_CHAR = 11 * 0.6;
+const SEP = " · ";
+
+export function fenceLabelLines(aws: string, metro: string, maxPx: number): LabelLine[] {
+  if (aws.length * AWS_CHAR <= maxPx) return [{ aws, metro: null }, { aws: "", metro }];
+  const dot = aws.indexOf(".") + 1;
+  const head = aws.slice(0, dot);
+  let name = aws.slice(dot);
+  const room = Math.floor((maxPx - (SEP.length + metro.length) * METRO_CHAR) / AWS_CHAR);
+  if (name.length > room) name = name.slice(0, Math.max(1, room - 1)) + "…";
+  return [{ aws: head, metro: null }, { aws: name, metro }];
+}
+
 // Always a colour and a symbol, so a light never relies on colour alone.
 export const LIGHT: Record<Light, { colour: string; symbol: string; words: string }> = {
   anything: { colour: "#22c55e", symbol: "✓", words: "anything" },

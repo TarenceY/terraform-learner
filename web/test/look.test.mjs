@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  LIGHT, MIN_FONT_PX, ROAD_LABEL, STOP_MARK_R, TURNSTILE, chevrons, fenceAria, fenceStyle, fenceTitle, markAt, turnstileAria, turnstileTitle,
+  LIGHT, MIN_FONT_PX, ROAD_LABEL, STOP_MARK_R, TURNSTILE, chevrons, fenceAria, fenceLabelLines, fenceStyle, fenceTitle, markAt, turnstileAria, turnstileTitle,
 } from "../dist/js/look.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -164,4 +164,33 @@ test("tripEnd: the destination's turnstile, and a NAT subnet's fence", async () 
     tripEnd({ ...app, reachable: false, blocked: { ...base.blocked, gate: "NAT subnet NACL" } }, guarded),
     { kind: "fence", districtId: nat.district },
   );
+});
+
+// The plain view's NACL label, inside its subnet: two lines, AWS words
+// first, the metro word second (smaller, 11px). Widths are estimated at
+// 0.6em a character: 12px AWS words, 11px metro words.
+const lineWidth = (line) => line.aws.length * 7.2 + (line.metro ? (line.aws ? 3 : 0) * 6.6 + line.metro.length * 6.6 : 0);
+
+test("fence label: an address that fits goes on line one, the metro word on line two", () => {
+  assert.deepEqual(fenceLabelLines("aws_network_acl.trapped", "guard post", 196), [
+    { aws: "aws_network_acl.trapped", metro: null },
+    { aws: "", metro: "guard post" },
+  ]);
+});
+
+test("fence label: a long address breaks after its type, the name leads line two", () => {
+  assert.deepEqual(fenceLabelLines("aws_network_acl.egress_blocked", "guard post", 196), [
+    { aws: "aws_network_acl.", metro: null },
+    { aws: "egress_blocked", metro: "guard post" },
+  ]);
+});
+
+test("fence label: never wider than the room, however long the name", () => {
+  for (const name of ["a", "precedence", "egress_blocked", "a_really_long_network_acl_name_for_the_private_subnets"]) {
+    const lines = fenceLabelLines(`aws_network_acl.${name}`, "zone barrier", 196);
+    assert.equal(lines.length, 2, name);
+    assert.ok(lines[0].aws.startsWith("aws_network_acl"), name);
+    assert.ok(lines.at(-1).metro, name);
+    for (const line of lines) assert.ok(lineWidth(line) <= 196, `${name}: ${JSON.stringify(line)} ${lineWidth(line)}`);
+  }
 });

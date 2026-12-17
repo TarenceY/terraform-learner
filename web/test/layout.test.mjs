@@ -281,3 +281,21 @@ test("natpriv: every trip path follows the roads and stops where its gate says",
     if (car.blocked) assert.equal(p.roles[p.stopAt], GATE_STOP[car.blocked.gate], car.id);
   }
 });
+
+// The plain view writes a custom NACL's label inside its subnet, on two
+// lines above its fence (and above a NAT booth's row): the layout leaves
+// that room under the lowest server.
+const naclTrap = JSON.parse(readFileSync(join(here, "nacl-trap.scene.json"), "utf8"));
+const NACL_LABEL_ROOM = 36; // 6 above the fence + two lines of 12 and 11px text + clearance
+
+for (const [name, s] of [["nacl-trap", naclTrap], ["guarded-db", guarded]]) {
+  test(`${name}: a subnet with its own NACL has room for the label under its servers`, () => {
+    const lay = layout(s);
+    for (const d of s.districts.filter((x) => x.guard !== null)) {
+      const rect = lay.districts.find((r) => r.id === d.id);
+      const booth = s.gateways.some((g) => g.district === d.id && g.id in lay.natBooths) ? 30 : 0;
+      const lowest = Math.max(...lay.buildings.filter((b) => s.buildings.find((x) => x.id === b.id).district === d.id).map((b) => b.y + b.h));
+      assert.ok(rect.y + rect.h - booth - lowest >= NACL_LABEL_ROOM, `${d.id}: ${rect.y + rect.h - booth - lowest}`);
+    }
+  });
+}
