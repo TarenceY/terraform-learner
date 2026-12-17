@@ -8,7 +8,7 @@
 import { MIN_FONT_PX } from "./look.js";
 
 export type Box = { x: number; y: number; w: number; h: number };
-type Size = { w: number; h: number };
+export type Size = { w: number; h: number };
 type Limits = { minW: number; maxW: number };
 
 export const MAX_ZOOM = 4; // the closest view, as a multiple of the 100% size
@@ -63,6 +63,18 @@ export function overlaps(a: Box, b: Box): boolean {
   return w > 0 && h > 0;
 }
 
+// After a redraw drew `next` where `old` was: fit again, or keep the view?
+// Fit when asked to (fitNext), when the view no longer shows any of the
+// drawing, or when it was the fitted view of the old drawing and the
+// drawing changed (a VPC added by typing), the same rule as a resize. A
+// view the person zoomed into is kept.
+export function refitAfterRedraw(view: Box, old: Box, next: Box, viewport: Size, fitNext: boolean): boolean {
+  if (fitNext || !overlaps(view, next)) return true;
+  const same = old.x === next.x && old.y === next.y && old.w === next.w && old.h === next.h;
+  const sized = viewport.w > 0 && viewport.h > 0;
+  return !same && sized && view.w >= limitsFor(old, viewport).maxW * (1 - 1e-6);
+}
+
 // Keeps the view's centre over the content, so a drag can't lose the map.
 export function keepInside(view: Box, content: Box): Box {
   const cx = Math.min(content.x + content.w, Math.max(content.x, view.x + view.w / 2));
@@ -105,6 +117,9 @@ export type Camera = {
   zoomBy(f: number): void;
   get(): Box;
   set(v: Box): void;
+  // The drawing the limits follow now, and the map's size on screen.
+  content(): Box;
+  viewport(): Size;
   // A redraw drew new content: the limits follow it, the view stays.
   setContent(content: Box): void;
 };
@@ -290,6 +305,8 @@ export function attachCamera(svg: SVGSVGElement, content: Box, onChange: (view: 
     },
     get: () => ({ ...(view ?? box) }),
     set,
+    content: () => ({ ...box }),
+    viewport,
     setContent(next: Box) {
       box = next;
     },

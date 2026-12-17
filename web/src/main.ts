@@ -4,7 +4,7 @@
 // last good map stays on screen with a banner saying what's wrong.
 
 import { renderBoard } from "./board.js";
-import { BUTTON_STEP, attachCamera, overlaps, type Box, type Camera } from "./camera.js";
+import { BUTTON_STEP, attachCamera, refitAfterRedraw, type Box, type Camera } from "./camera.js";
 import { portColours } from "./colours.js";
 import { loadEngine, type Engine } from "./engine.js";
 import { TRAIN_HALT as CITY_HALT, cityBuildingBox, cityPoint, cityTrain, renderCity } from "./city.js";
@@ -27,6 +27,7 @@ import {
   networkKey,
   lookInsideTarget,
   openRoom,
+  pickTrip,
   pressEscape,
   reconcile,
   saveMapMode,
@@ -89,6 +90,11 @@ let replayPressed = false;
 let stopTrain: (() => void) | null = null;
 let gateTimers: number[] = []; // the turnstile spins and barrier drops of a run
 let drawnRoute: string | null = null; // the trip the map shows now
+// A run the person started (a pick or Replay) whose story hasn't been told
+// yet: the trip's id from the run's start until it ends in its own time,
+// another trip is picked, or Escape. A redraw that cuts the run short
+// (typing) still opens the room when it draws that trip again.
+let storyPending: string | null = null;
 // The map's zoom and pan. It fits the whole drawing on page load, on
 // picking an example and on the City | Plain switch (and on Fit); every
 // other redraw, typing included, keeps the view.
@@ -173,6 +179,10 @@ function draw(): void {
     (id) => {
       hovered = id;
       if (view.room) return; // the room shows the selected trip only
+      // While the selected trip's train runs, a lane under the mouse (on
+      // the way up to the map) or the focus (Tab) previews nothing: the
+      // train keeps going and its story follows.
+      if (stopTrain) return;
       // Leaving the lane of the selected trip changes nothing on the map,
       // so a train that's running keeps going.
       if ((hovered ?? view.selected) !== drawnRoute) drawMap();
@@ -213,6 +223,7 @@ function drawMap(): void {
   svg.classList.remove("train-running", "zooming");
   if (view.selected === null) lastAnimated = null;
   if (view.room) replayRoom = null;
+  if (view.room || storyPending !== view.selected) storyPending = null;
   // A redraw (typing, the City | Plain switch) keeps the room open, in its
   // finished state, with the camera where it was.
   if (view.room && roomShown === view.room) {
@@ -267,18 +278,20 @@ function drawMap(): void {
   lastAnimated = view.selected;
   const route = routeCar ? routeFor(lay, routeCar.id) : null;
   if (!route) return;
+  if (animate) storyPending = view.selected;
   const place =
     mapMode === "city" ? cityTrain(svg, lay, route.reached, route.stopped) : plainTrain(svg, route.reached, route.stopped);
   const duration = trainDuration(route.reached, reducedMotion());
   // Otherwise (a redraw, or reduced motion) the train is parked at its end
   // and the route is drawn complete, just as a finished run leaves it.
-  // A newly picked trip with reduced motion has run its course (started);
-  // a redraw that parked the train hasn't.
+  // A newly picked trip with reduced motion has run its course (started),
+  // and so has a run a redraw cut short (storyPending); a redraw of a run
+  // that already told its story hasn't.
   if (!animate || duration === 0) {
     place(1);
     // The finished state: the barrier already down, nothing spinning.
     if (routeCar && route.stopped) dropBarrier(lay, tripEnd(routeCar, current), false);
-    afterRun(lay, animate);
+    afterRun(lay, animate || storyPending === view.selected);
     return;
   }
   svg.classList.add("train-running");
@@ -357,11 +370,13 @@ function dropBarrier(lay: ReturnType<typeof layout>, end: TripEnd, animated = tr
 }
 
 // The map run is over, or a redraw parked the train. Only a run the
-// person started (a pick or Replay) that ended in its own time opens a
-// room: a trip stopped at a security group zooms into that server. A
-// redraw (typing, hover, a run cut short) never opens one. A trip that
-// arrives gets the "Look inside" hint, pulsing only after a run.
+// person started (a pick or Replay) opens a room, whether it ended in its
+// own time or a redraw cut it short: a trip stopped at a security group
+// zooms into that server. A redraw of a run whose story was already told
+// never opens one. A trip that arrives gets the "Look inside" hint,
+// pulsing only after a run.
 function afterRun(lay: ReturnType<typeof layout>, started: boolean): void {
+  storyPending = null;
   if (!scene) return;
   const car = selectedCar();
   const again = replayRoom && replayRoom.carId === view.selected ? replayRoom.room : null;
@@ -399,6 +414,12 @@ function showHint(car: Car, pulse: boolean): void {
   // drawn at any zoom, like the ✕ marks.
   label.setAttribute("data-keep", "");
   label.textContent = "Look inside";
+  // The words open the room too: a click on them is a click on the
+  // turnstile. The label stays on top of the map (the svg's last child).
+  label.addEventListener("click", (event) => {
+    event.stopPropagation();
+    g.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  });
   svg.appendChild(label);
 }
 
@@ -473,12 +494,13 @@ function frame(drawn: Box): void {
     fitNext = false;
     return;
   }
+  const old = camera.content();
   camera.setContent(drawn);
   // Back from a room (or a zoom into one cut short): the view from before.
   const back = zoomedFrom;
   zoomedFrom = null;
   if (back && !fitNext && back.mode === mapMode) camera.set(back.box);
-  else if (fitNext || !overlaps(camera.get(), drawn)) camera.fit();
+  else if (refitAfterRedraw(camera.get(), old, drawn, camera.viewport(), fitNext)) camera.fit();
   else camera.set(camera.get());
   fitNext = false;
 }
@@ -610,6 +632,7 @@ function init(): void {
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || (!view.room && !view.selected)) return;
     leaving = view.room;
+    storyPending = null;
     view = pressEscape(view);
     hovered = null;
     draw();
@@ -632,7 +655,7 @@ function init(): void {
       probe,
       ...extraProbes.filter((p) => !(p.source === probe.source && p.destination === probe.destination && p.port === probe.port)),
     ];
-    view = { ...view, selected: `${probe.source}>${probe.destination}:${probe.port}` };
+    view = pickTrip(view, `${probe.source}>${probe.destination}:${probe.port}`);
     runNow();
   });
   draw();

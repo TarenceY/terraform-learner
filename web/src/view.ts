@@ -70,13 +70,14 @@ export function reconcile(view: View, scene: Scene): View {
 // the person left a room.
 export function selectTrip(view: View, carId: string): View {
   const changed = view.selected !== carId;
-  return {
-    ...view,
-    selected: changed ? carId : null,
-    inspect: null,
-    room: null,
-    leftRoomFor: changed ? null : view.leftRoomFor,
-  };
+  return changed ? pickTrip(view, carId) : { ...view, selected: null, inspect: null, room: null };
+}
+
+// Selects the trip whatever was selected before (Try your own trip): any
+// room closes, and a different trip forgets that the person left a room.
+export function pickTrip(view: View, carId: string): View {
+  const changed = view.selected !== carId;
+  return { ...view, selected: carId, inspect: null, room: null, leftRoomFor: changed ? null : view.leftRoomFor };
 }
 
 // True when the building is where the trip starts or, between servers, ends.

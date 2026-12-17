@@ -14,6 +14,7 @@ import {
   inspectGate,
   leaveRoom,
   lookInsideTarget,
+  pickTrip,
   pressEscape,
   shouldAutoZoom,
   loadMapMode,
@@ -165,6 +166,23 @@ test("selectTrip clears leftRoomFor for a different trip, and the room", () => {
   const next = selectTrip(v, arrives);
   assert.equal(next.leftRoomFor, null);
   assert.equal(next.room, null);
+});
+
+test("pickTrip (Try your own trip) follows selectTrip's room rules but never toggles off", () => {
+  const inRoom = { ...blank, selected: stopped, room: db, inspect: { kind: "turnstile", buildingId: db } };
+  const other = pickTrip(inRoom, arrives);
+  assert.equal(other.selected, arrives);
+  assert.equal(other.room, null);
+  assert.equal(other.inspect, null);
+  assert.equal(other.leftRoomFor, null);
+  // a trip the person left the room for, picked again: still selected, still left
+  const left = leaveRoom({ ...blank, selected: stopped, room: db });
+  const same = pickTrip(left, stopped);
+  assert.equal(same.selected, stopped);
+  assert.equal(same.leftRoomFor, stopped);
+  assert.equal(pickTrip({ ...left, room: db }, stopped).room, null);
+  // a different trip forgets the room that was left
+  assert.equal(pickTrip(left, arrives).leftRoomFor, null);
 });
 
 test("lookInsideTarget picks the server to open for a trip that arrives", () => {

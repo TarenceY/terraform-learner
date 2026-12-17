@@ -292,7 +292,9 @@ export function renderRoom(svg: SVGSVGElement, model: RoomModel, opts: { reduced
 
   // The doors, each with the server's light for that way.
   for (const door of parts.doors) {
-    const g = el("g", { class: `room-door ${door.wall.dir}` }, wallsG);
+    // The door the story goes through is the one that spins.
+    const storyDoor = model.story?.door === door.wall.dir ? " story-door" : "";
+    const g = el("g", { class: `room-door ${door.wall.dir}${storyDoor}` }, wallsG);
     wallPatch(g, door.wall, door.wall.door, ROOM.door.half, 0, ROOM.door.h, "door-frame");
     const mid = roomPoint(door.wall.door, ROOM.door.h / 2);
     const arms = el("g", { class: "door-arms" }, g);

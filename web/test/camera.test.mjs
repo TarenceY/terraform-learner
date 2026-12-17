@@ -2,7 +2,7 @@
 // and panning, all by working out a new viewBox. Pure, so no DOM here.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fades, fit, keepInside, limitsFor, overlaps, panBy, pxPerUnit, zoomAt } from "../dist/js/camera.js";
+import { fades, fit, keepInside, limitsFor, overlaps, panBy, pxPerUnit, refitAfterRedraw, zoomAt } from "../dist/js/camera.js";
 
 const close = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
 const content = { x: 0, y: 0, w: 2000, h: 500 };
@@ -103,4 +103,39 @@ test("keepInside: a dragged view keeps its centre over the content", () => {
   assert.equal(far.w, 200);
   const near = { x: 100, y: 100, w: 200, h: 100 };
   assert.deepEqual(keepInside(near, box), near);
+});
+
+// A redraw drew new content (typing): fit again, or keep the view (R5, R15).
+test("refitAfterRedraw: a fitted view refits when the content grows (a VPC added by typing)", () => {
+  const old = { x: -382, y: -58, w: 806, h: 481 };
+  const grown = { x: -457, y: -58, w: 1316, h: 732 };
+  assert.equal(refitAfterRedraw(fit(old, vp), old, grown, vp, false), true);
+});
+
+test("refitAfterRedraw: a zoomed-in view that still shows the content is kept", () => {
+  const old = { x: 0, y: 0, w: 2000, h: 500 };
+  const zoomed = { x: 100, y: 100, w: 400, h: 200 };
+  assert.equal(refitAfterRedraw(zoomed, old, { ...old, w: 2400 }, vp, false), false);
+});
+
+test("refitAfterRedraw: a view that no longer shows any content refits", () => {
+  const old = { x: 0, y: 0, w: 2000, h: 500 };
+  const zoomed = { x: 1500, y: 100, w: 400, h: 200 };
+  assert.equal(refitAfterRedraw(zoomed, old, { x: 0, y: 0, w: 1000, h: 500 }, vp, false), true);
+});
+
+test("refitAfterRedraw: fitNext (page load, an example, City | Plain) always refits", () => {
+  const old = { x: 0, y: 0, w: 2000, h: 500 };
+  assert.equal(refitAfterRedraw({ x: 100, y: 100, w: 400, h: 200 }, old, old, vp, true), true);
+});
+
+test("refitAfterRedraw: a fitted view over the same content is kept, so a pan survives typing", () => {
+  const old = { x: 0, y: 0, w: 2000, h: 500 };
+  const panned = { ...fit(old, vp), x: fit(old, vp).x + 100 };
+  assert.equal(refitAfterRedraw(panned, old, { ...old }, vp, false), false);
+});
+
+test("refitAfterRedraw: with no size yet, nothing counts as fitted", () => {
+  const old = { x: 0, y: 0, w: 2000, h: 500 };
+  assert.equal(refitAfterRedraw(fit(old, vp), old, { ...old, w: 2400 }, { w: 0, h: 0 }, false), false);
 });

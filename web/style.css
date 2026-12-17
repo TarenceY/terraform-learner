@@ -457,7 +457,7 @@ svg.room .missing-mark { fill: none; stroke: #facc15; stroke-width: 1.4; stroke-
 svg.room:not(.through) .lit-mark { display: none; }
 svg.room.through .plaque.lit .plaque-text { fill: #4ade80; font-weight: 700; transition: fill 300ms 200ms; }
 svg.room.through .plaque-mark.lit { fill: #22c55e; }
-svg.room.through .door-arms { animation: door-spin 700ms ease-out; }
+svg.room.through .room-door.story-door .door-arms { animation: door-spin 700ms ease-out; }
 @keyframes door-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
 svg.room.story-done *, svg.room.story-done .room-scene { transition: none !important; animation: none !important; }
 /* the zoom into a room: the building's roof lifts off */
@@ -469,7 +469,7 @@ svg .turnstile.look-inside .turnstile-box { stroke: #facc15; stroke-width: 2.5; 
 svg .turnstile.look-inside.settled .turnstile-box { animation: none; }
 @keyframes look-pulse { 50% { filter: drop-shadow(0 0 8px rgba(250, 204, 21, 1)); } }
 svg .look-inside-label {
-  fill: #facc15; font-size: 11px; font-weight: 700; pointer-events: none;
+  fill: #facc15; font-size: 11px; font-weight: 700; cursor: pointer;
   paint-order: stroke; stroke: #0b1220; stroke-width: 4px; stroke-linejoin: round;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
