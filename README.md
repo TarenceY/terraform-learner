@@ -30,7 +30,10 @@ stops, drawn as a metro. Every trip is one connection attempt.
   network flat. Each label leads with the AWS name (subnet, security group,
   network ACL), with the metro word second and smaller. A fold-out legend
   explains the roads, fences and lights. Click a turnstile (security group)
-  or a fence (network ACL) to see its rules in the side panel.
+  to step inside that server's room and see its rules. If the trip you
+  picked starts or ends at that server, the side panel keeps showing the
+  trip; otherwise it shows the server's rules. Click a fence (network ACL)
+  to see its rules in the side panel.
   The map opens fitted, so you see the whole network with no scrolling. Use
   the **+**, **−** and **Fit** buttons in its corner to zoom in, zoom out and
   fit it again, or hold Ctrl and scroll (or pinch) over the map. Drag to move
