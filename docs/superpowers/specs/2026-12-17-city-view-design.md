@@ -1,8 +1,8 @@
 # tfsandbox city view: design
 
-Date: 2026-12-17. Status: draft, waiting for the owner's approval.
+Date: 2026-12-17. Status: draft, waiting for the owner's approval. Builder check done; its one open question (NAT) was answered by the owner.
 
-This builds on `2026-12-15-metro-map-design.md`. It changes how the map is drawn, and adds a few facts to the scene the engine sends. It does not change any verdict.
+This builds on `2026-12-15-metro-map-design.md`. It changes how the map is drawn, and adds a few facts to the scene the engine sends. It also fixes one gap in the engine (NAT gateways, below), which the owner approved on 2026-12-17. That fix changes some verdicts. Nothing else does.
 
 Mockup: `mockups/2026-12-17-city-view-mockup.html` (open it in a browser and pick a trip). A screenshot is next to it. Its config is `mockups/2026-12-17-city-view-variant.tf`, which is `examples/three-tier` plus a NAT gateway for the app subnet and a NACL with rules on the db subnet. Every verdict in the mockup came from running the engine on that file.
 
@@ -45,7 +45,7 @@ The owner compared three mockups (flat, tilted, full 3D) and picked the **tilted
   - **Roads (routes):**
     - **Two-way grey road:** the VPC's local route between subnets.
     - **Two-way cyan road:** a subnet's 0.0.0.0/0 route to an internet gateway.
-    - **One-way orange road:** a subnet's 0.0.0.0/0 route to a NAT gateway. It runs through the NAT gateway's booth in its own subnet, then on to the internet gateway.
+    - **One-way orange road:** a subnet's 0.0.0.0/0 route to a NAT gateway. It runs through the NAT gateway's booth in its own subnet, then on to the internet gateway. The engine now checks that onward leg too (see "Engine fix").
     - **No road at all:** a subnet with no 0.0.0.0/0 route.
   - **Direction arrows:** chevrons on every road (both ways, or one way).
 - **"What's inside":** hovering a turnstile, fence or building shows a short summary. Clicking one opens it in the side panel, with its rules in plain words and their Terraform lines. Example: "db_sg lets in tcp 5432 from app_sg. Lets out: nothing."
@@ -73,6 +73,36 @@ The owner compared three mockups (flat, tilted, full 3D) and picked the **tilted
 - **The TypeScript deciding anything the engine should.** That includes whether a road is one-way, and whether a security group allows "anything". These come in the scene JSON.
 - **Unreadable labels.** The map never shrinks text below the size today's map allows. It scrolls instead.
 - **Motion that can't be stopped.** With `prefers-reduced-motion`, the trip is drawn complete, with no train.
+
+## Engine fix: check the whole road out through a NAT gateway (owner decision)
+
+**Today:** for an internet trip whose subnet routes 0.0.0.0/0 to a NAT gateway, `reach.to_internet` passes the trip once `gates.gate_gateway` sees the NAT. It never checks the NAT's own subnet. A NAT in a subnet with no road to an internet gateway, or behind a NACL that blocks the traffic, still gives ✓, and that ✓ is false.
+
+**After the fix:** when the gateway is a public NAT gateway, the trip goes on through two more gates, right after "Gateway":
+
+1. **"NAT subnet route":** the NAT's subnet (`subnet_id`) must have a route table whose 0.0.0.0/0 route points at an internet gateway. It reuses `gate_route_table`, `gate_default_route` and `gate_gateway`. A NAT that points at another NAT, or a NAT with no subnet, fails here.
+2. **"NAT subnet NACL":** the NACL on the NAT's subnet must allow four things:
+   - the request in from the source subnet's CIDR;
+   - the request out to the internet;
+   - the reply in from the internet;
+   - the reply out to the source subnet.
+
+   It reuses `gate_nacl`'s first-match logic. The VPC default NACL passes.
+
+**Order:** the source server's own security group and NACL checks still come after these, as today. A trip stopped at either new gate shows its ✕ at the NAT booth.
+
+**Must also change:**
+- the board's stations, in `web/src/board.ts` `stationFor`;
+- the stop roles, in `web/src/layout.ts` `GATE_STOP` (a new `natBooth` role);
+- the panel's explanations, in `scene.explain`;
+- the README's list of checks.
+
+**Tests:**
+- a NAT in a subnet with no internet-gateway route: stopped at "NAT subnet route";
+- a NAT behind a NACL that denies the reply: stopped at "NAT subnet NACL";
+- the existing NAT tests keep their ✓, where their configs really are complete.
+
+If an existing test's config turns out to be incomplete, the test changes to say so. The change is called out in the plan, not silently updated.
 
 ## Constraints
 
@@ -178,7 +208,8 @@ All of these are worked out in Python, from the same functions the verdicts use.
 - **Python** (after T0):
   - `exit`, `gateways`, `door_rules` and `guard_rules` for `three-tier`, `nacl-trap`, `broken-net` and the new `guarded-db`;
   - each security-group summary ("anything", "some", "nothing"), with one fixture per case;
-  - the private NAT case (`exit = null`).
+  - the private NAT case (`exit = null`);
+  - the two new NAT gates (see "Engine fix").
 - **Web:**
   - **`layout.test.mjs`:** roads, directions, the NAT booth and fence gaps.
   - **A new `city.test.mjs`:** the projection maths, plus a check that every stop point in the city view projects from the same layout point as in the plain view. That's the "views never disagree" check.
