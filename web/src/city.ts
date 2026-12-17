@@ -493,22 +493,37 @@ function drawRoads(L: Layers, lay: Layout): void {
   }
 }
 
-// One label per kind of road, in the first VPC that has one. The internet
-// gateway and NAT lanes all run to the gateway, so their labels stand in its
-// column, at the height of their lanes: NAT lanes above the main road, the
-// internet gateway's below. The main road's label goes under its right end.
-function drawRoadLabels(parent: Element, lay: Layout): void {
+// Where each kind of road's label goes (one per kind, in the first VPC that
+// has one). The internet gateway and NAT lanes run to the gateway, so their
+// labels stand in its column, at the height of their lanes: NAT lanes above
+// the main road, the internet gateway's below. A NAT road that ends at its
+// booth (its NAT's subnet has no road on) is labelled above its own lane
+// instead (its words end above the lane's middle). The main road's label goes under its right
+// end.
+export function cityRoadLabelSpots(lay: Layout): { kind: Road["kind"]; at: Point; anchor: "start" | "end" }[] {
+  const out: { kind: Road["kind"]; at: Point; anchor: "start" | "end" }[] = [];
+  const booths = Object.values(lay.natBooths);
+  const atBooth = (r: Road) => booths.some((b) => b.x === gateOf(r).x && b.y === gateOf(r).y);
   const igw = lay.roads.find((r) => r.kind === "igw");
-  if (igw) text(parent, shift(cityPoint(gateOf(igw)), GATE_LABEL_DX, 14), ROAD_LABEL.igw, "road-label igw", "end");
-  // A NAT road that ends at its booth (its NAT's subnet has no road on)
-  // still gets its label in its VPC's gateway column, the clear spot.
-  const nat = lay.roads.find((r) => r.kind === "nat");
-  if (nat) text(parent, shift(cityPoint(gateFor(lay, nat)), GATE_LABEL_DX, -6), ROAD_LABEL.nat, "road-label nat", "end");
+  if (igw) out.push({ kind: "igw", at: shift(cityPoint(gateOf(igw)), GATE_LABEL_DX, 14), anchor: "end" });
+  const nats = lay.roads.filter((r) => r.kind === "nat");
+  const nat = nats.find((r) => !atBooth(r));
+  if (nat) {
+    out.push({ kind: "nat", at: shift(cityPoint(gateFor(lay, nat)), GATE_LABEL_DX, -6), anchor: "end" });
+  } else if (nats.length > 0) {
+    const [, a, b] = nats[0].points; // the lane: from above the junction, along
+    out.push({ kind: "nat", at: shift(cityPoint({ x: (a.x + b.x) / 2, y: a.y }), 0, -6), anchor: "end" });
+  }
   const local = lay.roads.find((r) => r.kind === "local" && r.points[0].x !== r.points[r.points.length - 1].x);
   if (local) {
     const end = local.points[local.points.length - 1];
-    text(parent, cityPoint({ x: Math.max(local.points[0].x, end.x), y: end.y + 16 }), ROAD_LABEL.local, "road-label local", "end");
+    out.push({ kind: "local", at: cityPoint({ x: Math.max(local.points[0].x, end.x), y: end.y + 16 }), anchor: "end" });
   }
+  return out;
+}
+
+function drawRoadLabels(parent: Element, lay: Layout): void {
+  for (const s of cityRoadLabelSpots(lay)) text(parent, s.at, ROAD_LABEL[s.kind], `road-label ${s.kind}`, s.anchor);
 }
 
 const gateOf = (r: Road): Point => r.points[r.points.length - 1];

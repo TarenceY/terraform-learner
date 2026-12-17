@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { HEIGHT, ISO_SCALE, cityBounds, cityPoint, cityGateColumn, cityServerBoxes, cityStopMarks, cityVpcBox } from "../dist/js/city.js";
+import { HEIGHT, ISO_SCALE, cityBounds, cityPoint, cityGateColumn, cityRoadLabelSpots, cityServerBoxes, cityStopMarks, cityVpcBox } from "../dist/js/city.js";
 import { layout, stopClusters } from "../dist/js/layout.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -122,4 +122,31 @@ test("twovpc: each VPC's own gateway words sit inside its box", () => {
     const column = cityGateColumn(lay, c.id);
     assert.ok(box.x <= column.x && box.y <= column.y, c.id);
   }
+});
+
+test("a NAT road that ends at its booth is labelled at its lane, not by the gateway", () => {
+  const spot = (name) => {
+    const scene = scenes[name];
+    const lay = layout(scene);
+    return { lay, scene, spot: cityRoadLabelSpots(lay).find((s) => s.kind === "nat") };
+  };
+  const inCol = (lay, at) => {
+    const out = [];
+    for (const id of Object.keys(lay.cityGates)) {
+      const c = cityGateColumn(lay, id);
+      out.push(at.x >= c.x && at.x <= c.x + c.w && at.y >= c.y && at.y <= c.y + c.h);
+    }
+    return out.some(Boolean);
+  };
+  const np = spot("natpriv");
+  assert.ok(np.spot);
+  assert.equal(inCol(np.lay, np.spot.at), false);
+  const booths = Object.values(np.lay.natBooths);
+  const road = np.lay.roads.find((r) => r.kind === "nat" && booths.some((b) => b.x === r.points.at(-1).x && b.y === r.points.at(-1).y));
+  const [, a, b] = road.points;
+  const mid = cityPoint({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  assert.ok(Math.hypot(np.spot.at.x - mid.x, np.spot.at.y - mid.y) <= 40);
+  const g = spot("guarded-db");
+  assert.ok(g.spot);
+  assert.equal(inCol(g.lay, g.spot.at), true);
 });
