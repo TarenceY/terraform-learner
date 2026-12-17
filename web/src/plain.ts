@@ -13,8 +13,8 @@
 // the metro word second.
 
 import { stationFor } from "./board.js";
-import { routeFor, stopClusters, type Layout, type Point, type Road, type StopCluster } from "./layout.js";
-import { LIGHT, ROAD_LABEL, chevrons, fenceStyle } from "./look.js";
+import { routeFor, stopClusters, type Layout, type Point, type Road, type Role, type StopCluster } from "./layout.js";
+import { LIGHT, LIGHT_R, ROAD_LABEL, STOP_MARK_R, TURNSTILE, chevrons, fenceStyle, markAt } from "./look.js";
 import type { Building, Car, District, Scene } from "./types.js";
 import type { Inspect } from "./view.js";
 
@@ -30,7 +30,6 @@ export type MapOptions = {
 
 const CHEVRON_SPACING = 34;
 const GAP_HALF = 12; // half the width of a fence gap, where a road passes
-const LIGHT_R = 7.5; // big enough for an 11px symbol
 const BOOTH_ROW_CLEAR = 30; // a NAT booth's row at the foot of its subnet
 
 function el<K extends keyof SVGElementTagNameMap>(
@@ -95,7 +94,8 @@ export function renderPlain(svg: SVGSVGElement, scene: Scene, lay: Layout, opts:
   svg.classList.add("metro");
   const route = opts.route ? routeFor(lay, opts.route.carId) : null;
   if (route && opts.route) {
-    drawRoute(svg, route.reached, route.rest, route.stopped, opts.route.colour);
+    const roles = lay.paths[opts.route.carId].roles;
+    drawRoute(svg, route.reached, roles, route.rest, route.stopped, opts.route.colour);
     return;
   }
   const labels: Record<string, string> = { internet: "internet" };
@@ -104,23 +104,36 @@ export function renderPlain(svg: SVGSVGElement, scene: Scene, lay: Layout, opts:
   const marks = el("g", { class: "stop-marks" }, svg);
   // Layout never stops a trip at a bend, so every badge sits on a gate.
   for (const cluster of stopClusters(scene, lay)) {
-    drawStopBadge(marks, cluster, carById, labels, opts.onStopClick);
+    const path = lay.paths[cluster.carIds[0]];
+    const role = path.roles[path.stopAt ?? 0];
+    drawStopBadge(marks, { ...cluster, ...markAt(role, cluster) }, carById, labels, opts.onStopClick);
   }
 }
 
-function drawRoute(svg: SVGSVGElement, reached: Point[], rest: Point[], stopped: boolean, colour: string): void {
+// Station dots and the stop mark go where markAt puts them, so none hides
+// a turnstile's lights; the line itself still runs through the door.
+function drawRoute(
+  svg: SVGSVGElement,
+  reached: Point[],
+  roles: Role[],
+  rest: Point[],
+  stopped: boolean,
+  colour: string,
+): void {
   const g = el("g", { class: "route" }, svg);
   if (rest.length > 1) el("path", { d: pathD(rest), class: "route-rest", fill: "none" }, g);
   // fill="none" here as well as in the CSS, so a missing stylesheet can never
   // paint the route as a solid shape.
   el("path", { d: pathD(reached), class: "route-glow", stroke: colour, fill: "none" }, g);
   el("path", { d: pathD(reached), class: "route-line", stroke: colour, fill: "none" }, g);
-  reached.slice(0, -1).forEach((p) => {
-    el("circle", { cx: p.x, cy: p.y, r: 5.5, class: "route-station", stroke: colour }, g);
+  reached.slice(0, -1).forEach((p, i) => {
+    const at = markAt(roles[i], p);
+    el("circle", { cx: at.x, cy: at.y, r: 5.5, class: "route-station", stroke: colour }, g);
   });
-  const end = reached[reached.length - 1];
+  const last = reached.length - 1;
+  const end = markAt(roles[last], reached[last]);
   if (stopped) {
-    cross(el("g", { class: "stop-mark big" }, g), end.x, end.y, 13, 5);
+    cross(el("g", { class: "stop-mark big" }, g), end.x, end.y, STOP_MARK_R, 5);
   } else {
     el("circle", { cx: end.x, cy: end.y, r: 9, fill: colour, class: "route-end" }, g);
   }
@@ -160,9 +173,9 @@ function drawGround(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOpti
     const d = subnetById[rect.id];
     const g = el("g", { class: `district ${d.public ? "public" : "private"}` }, ground);
     el("rect", { x: rect.x, y: rect.y, width: rect.w, height: rect.h, rx: 4 }, g);
-    text(g, rect.x + 10, rect.y + 18, d.label, "district-label");
-    // No room for the metro word here: it's in the title.
-    text(g, rect.x + 10, rect.y + 33, `${d.public ? "public" : "private"} subnet${d.cidr ? "  " + d.cidr : ""}`, "district-sub");
+    text(g, rect.x + 10, rect.y + 17, d.label, "district-label");
+    awsThenMetro(g, rect.x + 10, rect.y + 31, `${d.public ? "public" : "private"} subnet`, "station zone");
+    if (d.cidr) text(g, rect.x + 10, rect.y + 45, d.cidr, "district-cidr");
     title(g, `${d.public ? "Public" : "Private"} subnet (station zone) ${d.id}`);
 
     // The street down the subnet's right side, out through its fence gap to
@@ -348,7 +361,14 @@ function drawTurnstile(parent: Element, b: Building, door: Point, opts: MapOptio
   const g = el("g", { class: "turnstile" }, parent);
   const inn = LIGHT[b.gate.inbound];
   const out = LIGHT[b.gate.outbound];
-  el("rect", { x: door.x - 2 * LIGHT_R - 4, y: door.y - LIGHT_R - 3, width: 4 * LIGHT_R + 8, height: 2 * LIGHT_R + 6, rx: 4, class: "turnstile-box" }, g);
+  el("rect", {
+    x: door.x - TURNSTILE.halfW,
+    y: door.y - TURNSTILE.halfH,
+    width: 2 * TURNSTILE.halfW,
+    height: 2 * TURNSTILE.halfH,
+    rx: 4,
+    class: "turnstile-box",
+  }, g);
   for (const [light, dx] of [[inn, -LIGHT_R - 1], [out, LIGHT_R + 1]] as const) {
     el("circle", { cx: door.x + dx, cy: door.y, r: LIGHT_R, fill: light.colour, class: "light" }, g);
     const t = text(g, door.x + dx, door.y + 4, light.symbol, "light-symbol");

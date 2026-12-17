@@ -3,7 +3,7 @@
 // strong as its network ACL's rules, a light says what a server's security
 // groups let through, and chevrons show which way a road runs.
 
-import type { Point, Road } from "./layout.js";
+import type { Point, Road, Role } from "./layout.js";
 import type { District, GuardRules, Light } from "./types.js";
 
 // Text is never drawn smaller than this many screen pixels.
@@ -66,4 +66,19 @@ export function chevrons(road: Road, spacing: number): Chevron[] {
     }
   }
   return out;
+}
+
+// A server's turnstile, centred on its door: two lights side by side.
+export const LIGHT_R = 7.5; // big enough for an 11px symbol
+export const TURNSTILE = { halfW: 2 * LIGHT_R + 4, halfH: LIGHT_R + 3 };
+
+// The largest stop mark drawn at a point (a stopped trip's big ✕).
+export const STOP_MARK_R = 13;
+
+// Where a stop mark or station dot is drawn for a route point. Trips still
+// pass through the door itself; a mark there goes just above the turnstile
+// so its lights stay in view (and clickable). Anything else sits on its point.
+export function markAt(role: Role, at: Point): Point {
+  if (role === "door" || role === "destDoor") return { x: at.x, y: at.y - TURNSTILE.halfH - STOP_MARK_R - 2 };
+  return at;
 }

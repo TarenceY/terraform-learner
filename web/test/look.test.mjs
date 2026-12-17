@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LIGHT, MIN_FONT_PX, ROAD_LABEL, chevrons, fenceStyle } from "../dist/js/look.js";
+import { LIGHT, MIN_FONT_PX, ROAD_LABEL, STOP_MARK_R, TURNSTILE, chevrons, fenceStyle, markAt } from "../dist/js/look.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const load = (name) => JSON.parse(readFileSync(join(here, name), "utf8"));
@@ -83,4 +83,22 @@ test("lights carry a symbol as well as a colour", () => {
 test("road labels and the font floor", () => {
   assert.equal(ROAD_LABEL.nat, "0.0.0.0/0 → NAT gateway · one-way out");
   assert.equal(MIN_FONT_PX, 11);
+});
+
+// A stop mark (r STOP_MARK_R) at a door must leave the turnstile's lights in
+// view: the mark sits clear of the turnstile box.
+const clearOfTurnstile = (door, mark) =>
+  mark.y + STOP_MARK_R <= door.y - TURNSTILE.halfH ||
+  mark.y - STOP_MARK_R >= door.y + TURNSTILE.halfH ||
+  mark.x + STOP_MARK_R <= door.x - TURNSTILE.halfW ||
+  mark.x - STOP_MARK_R >= door.x + TURNSTILE.halfW;
+
+test("a stop mark at a door sits clear of the turnstile", () => {
+  const door = { x: 300, y: 200 };
+  for (const role of ["door", "destDoor"]) assert.ok(clearOfTurnstile(door, markAt(role, door)), role);
+});
+
+test("a stop mark anywhere else sits on its point", () => {
+  const p = { x: 10, y: 20 };
+  for (const role of ["guard", "junction", "natBooth", "destGuard", "cityGate"]) assert.deepEqual(markAt(role, p), p);
 });
