@@ -16,6 +16,43 @@ export interface District {
   cidr: string | null;
   public: boolean;
   guard: string | null; // the NACL address, or null for the VPC default NACL
+  exit: Exit;
+}
+
+export interface Exit {
+  kind: "two-way" | "outbound-only" | null;
+  via: string | null;
+  route_table: string | null;
+}
+
+export interface Gateway {
+  id: string;
+  kind: "nat";
+  district: string | null;
+}
+
+export type Light = "anything" | "some" | "nothing";
+
+export interface GroupRules {
+  id: string;
+  label: string;
+  rules_in: string[];
+  rules_out: string[];
+  lines: [number, number] | null;
+}
+
+export interface DoorSummary {
+  inbound: Light;
+  outbound: Light;
+  groups: GroupRules[];
+}
+
+export interface GuardRules {
+  id: string;
+  allows_all: boolean;
+  rules_in: string[];
+  rules_out: string[];
+  lines: [number, number] | null;
 }
 
 export interface Building {
@@ -23,12 +60,19 @@ export interface Building {
   district: string;
   label: string;
   doors: string[]; // security group addresses
+  gate: DoorSummary;
 }
 
 export interface Check {
   gate: string;
   passed: boolean;
   detail: string;
+  /** Address of the resource that decided this check; on a passing
+   * security group check, the group whose rule matched. */
+  subject: string | null;
+  /** On a passing security group check, the matching rule, exactly as the
+   * group's rules_in / rules_out line prints it. Otherwise null. */
+  rule: string | null;
 }
 
 export interface Blocked {
@@ -60,6 +104,8 @@ export interface Scene {
   cities: City[];
   districts: District[];
   buildings: Building[];
+  gateways: Gateway[];
+  guard_rules: GuardRules[];
   cars: Car[];
   ignored: string[];
   truncated: Truncated | null;

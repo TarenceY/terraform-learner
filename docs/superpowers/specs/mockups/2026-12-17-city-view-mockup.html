@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Mockup B2: tilted city with fences and roads</title>
+<style>
+  :root { --bg:#f5f4f0; --ink:#1f2937; --muted:#6b7280; --stop:#ef4444; --ok:#16a34a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 Inter, system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:14px 22px 6px; display:flex; gap:14px; align-items:baseline; flex-wrap:wrap; }
+  header b { font-size:18px; } header span { color:var(--muted); }
+  .wrap { display:grid; grid-template-columns: 1fr 340px; gap:18px; padding:0 22px 14px; }
+  .stage { background:radial-gradient(ellipse at 45% 35%, #1e293b, #0b1220 72%); border-radius:14px; padding:6px; box-shadow:0 10px 30px #0002; }
+  svg { width:100%; height:auto; display:block; }
+  .side { display:flex; flex-direction:column; gap:14px; }
+  .card { background:#fff; border-radius:14px; padding:16px 18px; }
+  .card h2 { margin:0 0 4px; font-size:18px; } .bad { color:var(--stop); font-weight:700; font-size:17px; } .good { color:var(--ok); font-weight:700; font-size:17px; }
+  .awsm { color:var(--muted); font-size:13px; } code { background:#f3f4f6; padding:1px 5px; border-radius:5px; font-size:12.5px; }
+  .trips { display:flex; flex-direction:column; gap:6px; }
+  .trips button { text-align:left; font:inherit; font-size:14px; padding:7px 10px; border-radius:8px; border:1px solid #e5e7eb; background:#fff; cursor:pointer; display:flex; justify-content:space-between; }
+  .trips button.on { border-color:#3b82f6; box-shadow:0 0 0 2px #bfdbfe; }
+  .trips .v { font-weight:700; } .v.x { color:var(--stop); } .v.ok { color:var(--ok); }
+  .legend { font-size:13px; } .legend div { display:flex; gap:10px; align-items:center; margin:7px 0; }
+  .legend svg { width:46px; height:22px; flex:none; }
+  .note { padding:0 22px 18px; color:var(--muted); font-size:13px; }
+  text { paint-order: stroke; stroke:#0b1220; stroke-width:4px; stroke-linejoin:round; }
+  .lbl { font:600 13px Inter, system-ui, sans-serif; fill:#f1f5f9; } .sub { font:11.5px Inter, system-ui, sans-serif; fill:#94a3b8; }
+  .aws { font:700 11.5px Inter, system-ui, sans-serif; fill:#fbbf24; } .metro { font:11px Inter, system-ui, sans-serif; fill:#a8a29e; }
+  .road2 { font:700 11px Inter, system-ui; fill:#67e8f9; } .road1 { font:700 11px Inter, system-ui; fill:#fb923c; } .roadL { font:700 11px Inter, system-ui; fill:#cbd5e1; }
+</style></head><body>
+<header><b>Mockup B2: tilted city, with fences and roads</b><span>How strong a fence or gate looks matches its real rules. Roads show the real routes, and the arrows show which way trips can start.</span></header>
+<div class="wrap">
+  <div class="stage"><svg id="map" viewBox="0 0 1040 720"></svg></div>
+  <div class="side">
+    <div class="card">
+      <div class="trips" id="trips"></div>
+    </div>
+    <div class="card" id="verdict"></div>
+    <div class="card legend">
+      <div><svg viewBox="0 0 46 22"><path d="M4 11h38" stroke="#64748b" stroke-width="8"/><path d="M12 7l5 4-5 4M34 7l-5 4 5 4" stroke="#cbd5e1" stroke-width="2" fill="none"/></svg><span><b>Two-way road</b>: trips can start from either end, if the gates let them.</span></div>
+      <div><svg viewBox="0 0 46 22"><path d="M4 11h38" stroke="#7c2d12" stroke-width="8"/><path d="M14 7l5 4-5 4M26 7l5 4-5 4" stroke="#fb923c" stroke-width="2" fill="none"/></svg><span><b>One-way road</b> (NAT gateway): your servers can start trips out. The internet can't start trips in. Replies still come back.</span></div>
+      <div><svg viewBox="0 0 46 22"><path d="M4 18h38" stroke="#a8a29e" stroke-width="1.5"/><path d="M8 18v-7M17 18v-7M26 18v-7M35 18v-7" stroke="#d6d3d1" stroke-width="2"/></svg><span><b>Low picket fence</b>: the default network ACL, which lets everything through.</span></div>
+      <div><svg viewBox="0 0 46 22"><rect x="4" y="3" width="38" height="16" fill="url(#m)" stroke="#94a3b8"/><defs><pattern id="m" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4L4 0" stroke="#64748b"/></pattern></defs></svg><span><b>Metal fence + guard post</b>: a network ACL you wrote rules for. Every trip is checked against them, both ways.</span></div>
+      <div><svg viewBox="0 0 46 22"><rect x="14" y="4" width="18" height="15" rx="2" fill="#e2e8f0"/><circle cx="19" cy="9" r="3" fill="#22c55e"/><circle cx="27" cy="9" r="3" fill="#ef4444"/></svg><span><b>Turnstile lights</b> (security group): green = anything, amber = some, red = nothing, for trips <b>in</b> (left) and <b>out</b> (right). Hover a turnstile for its rules.</span></div>
+    </div>
+  </div>
+</div>
+<div class="note">Throwaway mockup. It uses a <b>variant</b> of examples/three-tier with a NAT gateway for the app subnet and a NACL with rules on the db subnet. Every verdict shown came from running tfsandbox's engine on that variant. Not wired to the page yet.</div>
+<script>
+const NS = "http://www.w3.org/2000/svg", svg = document.getElementById("map");
+const S = 0.64, OX = 400, OY = 250, C = Math.cos(Math.PI / 6), SN = 0.5;
+const P = (x, y, z = 0) => [OX + (x - y) * C * S, OY + (x + y) * SN * S - z * S];
+const pts = a => a.map(p => P(...p).map(v => v.toFixed(1)).join(",")).join(" ");
+const layer = name => { const g = document.createElementNS(NS, "g"); g.id = name; svg.appendChild(g); return g; };
+const L = { floor: layer("floor"), ground: layer("ground"), plat: layer("plat"), onplat: layer("onplat"), back: layer("back"), bld: layer("bld"), trail: layer("trail"), train: layer("train"), front: layer("front"), labels: layer("labels"), fx: layer("fx") };
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; }
+function poly(a, fill, parent, extra = {}) { return el("polygon", { points: pts(a), fill, ...extra }, parent); }
+function line3(a, b, stroke, w, parent, extra = {}) { const [x1, y1] = P(...a), [x2, y2] = P(...b); return el("line", { x1, y1, x2, y2, stroke, "stroke-width": w, "stroke-linecap": "round", ...extra }, parent); }
+function label(p, s, cls, anchor = "middle", dy = 0, dx = 0) { const [x, y] = P(...p); const t = el("text", { x: x + dx, y: y + dy, class: cls, "text-anchor": anchor }, L.labels); t.textContent = s; return t; }
+function box(x, y, z, w, d, h, top, left, right, parent) {
+  const g = el("g", {}, parent);
+  poly([[x, y + d, z], [x + w, y + d, z], [x + w, y + d, z + h], [x, y + d, z + h]], left, g);
+  poly([[x + w, y, z], [x + w, y + d, z], [x + w, y + d, z + h], [x + w, y, z + h]], right, g);
+  poly([[x, y, z + h], [x + w, y, z + h], [x + w, y + d, z + h], [x, y + d, z + h]], top, g);
+  return g;
+}
+// a straight road segment a→b (world), width w, with chevrons: dir "two" | "one" (pointing a→b) | "none"
+function road(a, b, w, fill, chevron, dir, parent) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, px = -uy, py = ux, h = w / 2;
+  const lerpZ = t => a[2] + (b[2] - a[2]) * t;
+  poly([[a[0] + px * h, a[1] + py * h, a[2]], [b[0] + px * h, b[1] + py * h, b[2]], [b[0] - px * h, b[1] - py * h, b[2]], [a[0] - px * h, a[1] - py * h, a[2]]], fill, parent);
+  if (dir === "none") return;
+  const step = 34;
+  for (let s = 16; s < len - 10; s += step) {
+    const t = s / len, z = lerpZ(t) + 1, cx = a[0] + ux * s, cy = a[1] + uy * s;
+    const lanes = dir === "two" ? [[+1, w * 0.22], [-1, -w * 0.22]] : [[+1, 0]];
+    for (const [sgn, off] of lanes) {
+      const ox = cx + px * off, oy = cy + py * off, fx = ux * sgn, fy = uy * sgn, sz = Math.min(7, w * 0.28);
+      const tip = [ox + fx * sz, oy + fy * sz, z], l = [ox - fx * sz * 0.6 + px * sz * 0.8, oy - fy * sz * 0.6 + py * sz * 0.8, z], r = [ox - fx * sz * 0.6 - px * sz * 0.8, oy - fy * sz * 0.6 - py * sz * 0.8, z];
+      el("polyline", { points: pts([l, tip, r]), fill: "none", stroke: chevron, "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" }, parent);
+    }
+  }
+}
+
+// ---------- world ----------
+const PZ = 26, Y0 = 20, Y1 = 270, W = 260, TY = 345, NY = 392;
+box(-200, -20, -14, 1160, 450, 14, "#1e293b", "#0f172a", "#172033", L.floor);
+label([-200, 430, 0], "three-tier-vpc  10.0.0.0/16", "lbl", "start", 22, -10);
+
+const subs = [
+  { x: 20, cx: 150, host: "web", name: "public subnet", cidr: "10.0.1.0/24", top: "#166534", l: "#0f3d22", r: "#14532d", nacl: "default",
+    sg: { name: "web_sg", inn: "red", out: "green", innT: "in: nothing", outT: "out: anything" } },
+  { x: 320, cx: 450, host: "app", name: "private subnet (app)", cidr: "10.0.2.0/24", top: "#1e40af", l: "#172554", r: "#1e3a8a", nacl: "default",
+    sg: { name: "app_sg", inn: "amber", out: "green", innT: "in: 8080 from web_sg", outT: "out: anything" } },
+  { x: 620, cx: 750, host: "db", name: "private subnet (db)", cidr: "10.0.3.0/24", top: "#1e40af", l: "#172554", r: "#1e3a8a", nacl: "rules",
+    sg: { name: "db_sg", inn: "amber", out: "red", innT: "in: 5432 from app_sg", outT: "out: nothing" } },
+];
+const LIGHT = { green: "#22c55e", amber: "#f59e0b", red: "#ef4444" };
+
+// roads on the ground
+road([150, TY, 2], [750, TY, 2], 30, "#334155", "#cbd5e1", "two", L.ground);
+label([300, TY + 15, 0], "local route · two-way inside the VPC", "roadL", "middle", 20);
+// app's NAT lane: from the mainline at app, along the front, to the public subnet
+road([450, TY + 15, 2], [450, NY, 2], 18, "#7c2d12", "#fb923c", "one", L.ground);
+road([450, NY, 2], [70, NY, 2], 18, "#7c2d12", "#fb923c", "one", L.ground);
+road([70, NY, 2], [70, Y1, PZ], 18, "#7c2d12", "#fb923c", "one", L.ground);
+label([300, NY + 10, 0], "app's route 0.0.0.0/0 → NAT gateway · one-way out", "road1", "middle", 22);
+// public subnet's road out: platform edge → internet gateway (behind-left)
+road([20, 110, PZ], [-110, 110, 2], 30, "#155e75", "#67e8f9", "two", L.ground);
+
+// platforms
+for (const s of subs) box(s.x, Y0, 0, W, Y1 - Y0, PZ, s.top, s.l, s.r, L.plat);
+// roads on the platforms
+for (const s of subs) {
+  road([s.cx, 165, PZ], [s.cx, Y1, PZ], 22, "#334155", "#cbd5e1", s.host === "db" ? "two" : "two", L.onplat);
+  road([s.cx, Y1, PZ], [s.cx, TY - 15, 2], 22, "#2b3a4f", "#cbd5e1", "two", L.ground);
+}
+road([150, 110, PZ], [20, 110, PZ], 30, "#155e75", "#67e8f9", "two", L.onplat);
+road([70, Y1, PZ], [70, 205, PZ], 18, "#7c2d12", "#fb923c", "one", L.onplat);
+road([70, 205, PZ], [70, 140, PZ], 18, "#7c2d12", "#fb923c", "one", L.onplat);
+label([-110, 125, 2], "0.0.0.0/0 → IGW · two-way", "road2", "end", 22, 0);
+
+// internet gateway + internet
+box(-190, 84, 0, 44, 52, 96, "#fde047", "#ca8a04", "#eab308", L.bld);
+label([-168, 110, 96], "IGW", "lbl", "middle", -6);
+line3([-168, 110, 98], [-168, 110, 270], "#22d3ee", 2, L.bld, { "stroke-dasharray": "4 6" });
+{ const [x, y] = P(-168, 110, 300); el("ellipse", { cx: x, cy: y, rx: 72, ry: 26, fill: "#0e7490", stroke: "#22d3ee", "stroke-width": 2 }, L.bld); const t = el("text", { x, y: y + 5, class: "lbl", "text-anchor": "middle" }, L.labels); t.textContent = "internet"; }
+label([-168, 110, 170], "internet gateway", "aws", "start", 0, 14); label([-168, 110, 170], "mainline interchange", "metro", "start", 14, 14);
+// NAT gateway booth on the public platform
+box(52, 196, PZ, 36, 28, 30, "#fdba74", "#c2410c", "#ea580c", L.front);
+label([52, 224, PZ + 10], "NAT gateway", "road1", "end", 4, -6); label([52, 224, PZ + 10], "one-way exit", "metro", "end", 18, -6);
+
+// fences: default = low picket; rules = tall metal mesh + guard post
+const gaps = { web: [[150, "front"], [70, "front"], [110, "left"]], app: [[450, "front"]], db: [[750, "front"]] };
+function fence(s, which) {
+  const metal = s.nacl === "rules", h = metal ? 40 : 15, post = metal ? "#94a3b8" : "#d6d3d1", rail = metal ? "#cbd5e1" : "#a8a29e", pw = metal ? 3.2 : 2, step = metal ? 18 : 22;
+  const g = which === "back" ? L.back : L.front, x0 = s.x + 6, x1 = s.x + W - 6, y0 = Y0 + 6, y1 = Y1 - 6;
+  const edges = which === "back" ? [[[x0, y0], [x1, y0], "back"], [[x0, y0], [x0, y1], "left"]] : [[[x0, y1], [x1, y1], "front"], [[x1, y0], [x1, y1], "right"]];
+  for (const [a, b, side] of edges) {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len;
+    const inGap = (x, y) => (gaps[s.host] || []).some(([v, sd]) => sd === side && Math.abs((side === "left" ? y : x) - v) < 22);
+    let prev = null;
+    for (let d = 0; d <= len + 0.1; d += metal ? 6 : step) {
+      const x = a[0] + ux * d, y = a[1] + uy * d;
+      if (inGap(x, y)) { prev = null; continue; }
+      const isPost = Math.round(d) % step < (metal ? 6 : step);
+      if (metal && Math.round(d / 6) % 3 !== 0) line3([x, y, PZ], [x, y, PZ + h], "#64748b", 1, g, { opacity: .7 });
+      else line3([x, y, PZ], [x, y, PZ + h], post, pw, g);
+      if (prev) { line3([...prev, PZ + h], [x, y, PZ + h], rail, metal ? 2.5 : 1.6, g); if (metal) line3([...prev, PZ + h * 0.45], [x, y, PZ + h * 0.45], rail, 1.5, g); }
+      prev = [x, y];
+    }
+  }
+}
+for (const s of subs) fence(s, "back");
+for (const s of subs) {
+  const f = s.nacl === "rules";
+  const tag = f ? "aws_network_acl.db" : "default network ACL";
+  const sub = f ? "guard post · checks its rules both ways" : "low picket fence · lets everything through";
+  if (f) { label([s.x + W - 6, Y1 - 6, PZ], tag, "aws", "start", 20, 8); label([s.x + W - 6, Y1 - 6, PZ], sub, "metro", "start", 33, 8); }
+}
+
+// buildings + turnstile booths with in/out lights
+const booth = {};
+for (const s of subs) {
+  box(s.cx - 60, 60, PZ, 120, 90, 68, "#f8fafc", "#cbd5e1", "#e2e8f0", L.bld);
+  box(s.cx - 64, 56, PZ + 68, 128, 98, 8, "#94a3b8", "#64748b", "#78869b", L.bld);
+  label([s.cx, 105, PZ + 76], s.host, "lbl", "middle", -10); label([s.cx, 105, PZ + 76], "server", "sub", "middle", 4);
+  const g = box(s.cx - 22, 166, PZ, 44, 14, 24, "#e2e8f0", "#94a3b8", "#cbd5e1", L.bld);
+  const [ix, iy] = P(s.cx - 9, 180, PZ + 15), [ox, oy] = P(s.cx + 9, 180, PZ + 15);
+  const inn = el("circle", { cx: ix, cy: iy, r: 4.5, fill: LIGHT[s.sg.inn], stroke: "#0b1220", "stroke-width": 1 }, L.bld);
+  const out = el("circle", { cx: ox, cy: oy, r: 4.5, fill: LIGHT[s.sg.out], stroke: "#0b1220", "stroke-width": 1 }, L.bld);
+  booth[s.host] = { s, inn, out };
+  label([s.cx + 24, 180, PZ + 18], s.sg.name, "aws", "start", 0, 4);
+  const tip = el("title", {}, g); tip.textContent = `${s.sg.name} (security group)\n${s.sg.innT}\n${s.sg.outT}`;
+  label([s.x + 8, Y0, PZ + 22], s.name, "lbl", "start", -18);
+  label([s.x + 8, Y0, PZ + 22], s.cidr, "sub", "start", -4);
+}
+for (const s of subs) fence(s, "front");
+// guard post at the db fence gap
+box(774, Y1 - 22, PZ, 24, 24, 34, "#fecaca", "#991b1b", "#b91c1c", L.front);
+box(770, Y1 - 26, PZ + 34, 32, 32, 6, "#ef4444", "#7f1d1d", "#991b1b", L.front);
+// "no road out" sign at db's door
+{ const g = L.front; line3([680, 150, PZ], [680, 150, PZ + 34], "#e5e7eb", 2.5, g); const [x, y] = P(680, 150, PZ + 40);
+  el("rect", { x: x - 30, y: y - 12, width: 60, height: 18, rx: 3, fill: "#ef4444" }, L.labels);
+  const t = el("text", { x, y: y + 2, "text-anchor": "middle", style: "font:700 10px Inter,system-ui;fill:#fff;stroke:none" }, L.labels); t.textContent = "NO ROAD OUT"; }
+
+// ---------- trips (verdicts from the engine run on the variant) ----------
+const TRIPS = [
+  { id: "web-db", name: "web → db : 5432", ok: false,
+    path: [[150, 165, PZ], [150, Y1, PZ], [150, TY - 15, 2], [150, TY - 6, 2], [750, TY - 6, 2], [750, TY - 15, 2], [750, Y1 + 18, PZ]],
+    stop: [786, Y1 - 4, PZ + 50],
+    html: `<h2>web → db : 5432</h2><div class="bad">✕ Stopped at the db subnet's guard post</div><div class="awsm">network ACL (inbound) · the "zone barrier"</div>
+      <p><code>aws_network_acl.db</code> rule 105 denies tcp 5432 from 10.0.0.0/16, which includes web's subnet 10.0.1.0/24. Rule 100 lets 5432 in only from 10.0.2.0/24 (app).</p>
+      <p class="awsm">Even with this rule fixed, <code>db_sg</code> would still turn web away: it lets 5432 in only from <code>app_sg</code>.</p>` },
+  { id: "app-net", name: "app → internet : 443", ok: true,
+    path: [[450, 165, PZ], [450, Y1, PZ], [450, TY - 15, 2], [450, NY, 2], [70, NY, 2], [70, Y1, PZ], [70, 226, PZ], [70, 140, PZ], [20, 110, PZ], [-110, 110, 2], [-146, 110, 2]],
+    stop: null,
+    html: `<h2>app → internet : 443</h2><div class="good">✓ Arrives, through the NAT gateway</div><div class="awsm">route 0.0.0.0/0 → aws_nat_gateway.nat (outbound only)</div>
+      <p>app's route table sends internet trips to the NAT gateway in the public subnet, which passes them on to the internet gateway.</p>
+      <p class="awsm">The road is one-way: app can start this trip, but nobody on the internet can start a trip to app.</p>` },
+  { id: "db-net", name: "db → internet : 443", ok: false,
+    path: [[750, 165, PZ], [750, 188, PZ]],
+    stop: [750, 182, PZ + 40],
+    html: `<h2>db → internet : 443</h2><div class="bad">✕ No road out of town</div><div class="awsm">route table · the "line map"</div>
+      <p><code>aws_route_table.private</code> has no 0.0.0.0/0 route, so a trip to the internet has no road to take.</p>
+      <p class="awsm">db_sg would stop it too: it allows nothing out.</p>` },
+];
+const tripsEl = document.getElementById("trips"), verdict = document.getElementById("verdict");
+for (const t of TRIPS) {
+  const b = document.createElement("button"); b.innerHTML = `<span>${t.name}</span><span class="v ${t.ok ? "ok" : "x"}">${t.ok ? "✓ arrives" : "✕ stopped"}</span>`;
+  b.onclick = () => play(t); t.btn = b; tripsEl.appendChild(b);
+}
+const replay = document.createElement("button"); replay.textContent = "▶ Replay"; replay.style.justifyContent = "center"; replay.onclick = () => play(current); tripsEl.appendChild(replay);
+
+let current, t0, seg, total, raf;
+function at(d) { for (const s of seg) if (d <= s.start + s.l) { const t = (d - s.start) / s.l; return { p: s.a.map((v, i) => v + (s.b[i] - v) * t), along: Math.abs(s.b[0] - s.a[0]) > Math.abs(s.b[1] - s.a[1]) ? "x" : "y" }; } const s = seg.at(-1); return { p: s.b, along: "x" }; }
+function play(trip) {
+  current = trip; cancelAnimationFrame(raf); t0 = null; L.fx.replaceChildren(); L.trail.replaceChildren(); L.train.replaceChildren();
+  TRIPS.forEach(t => t.btn.classList.toggle("on", t === trip)); verdict.innerHTML = trip.html;
+  seg = []; total = 0;
+  for (let i = 1; i < trip.path.length; i++) { const a = trip.path[i - 1], b = trip.path[i], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); seg.push({ a, b, l, start: total }); total += l; }
+  const trail = el("polyline", { fill: "none", stroke: trip.ok ? "#4ade80" : "#60a5fa", "stroke-width": 5, "stroke-linecap": "round", "stroke-linejoin": "round", style: `filter: drop-shadow(0 0 6px ${trip.ok ? "#22c55e" : "#3b82f6"})` }, L.trail);
+  const dur = Math.max(1400, total * 3.2);
+  function frame(now) {
+    if (!t0) t0 = now; const p = Math.min((now - t0) / dur, 1), d = total * p * (2 - p);
+    L.train.replaceChildren(); const { p: [x, y, z], along } = at(d); const [w, dd] = along === "x" ? [38, 18] : [18, 38];
+    box(x - w / 2, y - dd / 2, z + 1, w, dd, 14, "#93c5fd", "#1d4ed8", "#2563eb", L.train);
+    const sm = []; for (let s = 0; s <= d; s += 6) sm.push(P(...at(s).p.map((v, i) => i === 2 ? v + 2 : v))); trail.setAttribute("points", sm.map(q => q.join(",")).join(" "));
+    if (p < 1) { raf = requestAnimationFrame(frame); return; }
+    if (trip.stop) { const [sx, sy] = P(...trip.stop); el("circle", { cx: sx, cy: sy, r: 24, fill: "#ef4444", "fill-opacity": .25 }, L.fx); el("circle", { cx: sx, cy: sy, r: 15, fill: "#fff", stroke: "#ef4444", "stroke-width": 4 }, L.fx);
+      const t = el("text", { x: sx, y: sy + 6, "text-anchor": "middle", style: "font:700 17px Inter,system-ui;fill:#ef4444;stroke:none" }, L.fx); t.textContent = "✕"; }
+    else { const [sx, sy] = P(-168, 110, 300); el("circle", { cx: sx + 62, cy: sy - 18, r: 14, fill: "#22c55e", stroke: "#fff", "stroke-width": 3 }, L.fx);
+      const t = el("text", { x: sx + 62, y: sy - 13, "text-anchor": "middle", style: "font:700 15px Inter,system-ui;fill:#fff;stroke:none" }, L.fx); t.textContent = "✓"; }
+  }
+  raf = requestAnimationFrame(frame);
+}
+play(TRIPS[0]);
+</script></body></html>

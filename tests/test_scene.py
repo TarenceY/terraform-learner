@@ -43,8 +43,10 @@ def test_city_and_building_fields(s):
     assert s["cities"][0] == {"id": "aws_vpc.main", "label": "three-tier-vpc", "cidr": "10.0.0.0/16",
                               "gate": "aws_internet_gateway.igw"}
     web = next(b for b in s["buildings"] if b["id"] == "aws_instance.web")
-    assert web == {"id": "aws_instance.web", "district": "aws_subnet.public", "label": "web",
-                   "doors": ["aws_security_group.web_sg"]}
+    assert {k: web[k] for k in ("id", "district", "label", "doors")} == {
+        "id": "aws_instance.web", "district": "aws_subnet.public", "label": "web",
+        "doors": ["aws_security_group.web_sg"]}
+    assert set(web) == {"id", "district", "label", "doors", "gate"}
 
 
 def test_internet_probes(s):
@@ -119,7 +121,7 @@ def test_internet_gate_subjects():
 
 GATES = {"Subnet", "Destination subnet", "Route table", "Default route", "Gateway",
          "Same VPC", "Security group", "Security group (destination)", "NACL",
-         "NACL (destination)"}
+         "NACL (destination)", "NAT subnet route", "NAT subnet NACL"}
 CITY_WORDS = re.compile(r"\b(doors?|guards?|roads?|cars?|districts?|city|cities|"
                         r"buildings?|streets?|bridges?)\b", re.I)
 
@@ -141,3 +143,65 @@ def test_explanations_name_the_aws_term():
         text = _EXPLANATIONS[gate]
         assert "zone barrier" in text.lower() and "network ACL" in text
         assert "1024-65535" in text and "picture bends" in text
+
+
+# ---------------------------------------------------------------------------
+# roads out, NAT gateways, gate summaries, NACL rules
+# ---------------------------------------------------------------------------
+def _scene_of(name):
+    return build_scene(model_from_hcl(example_tf(name)))
+
+
+def test_three_tier_exits(s):
+    by = {d["id"]: d["exit"] for d in s["districts"]}
+    assert by["aws_subnet.public"] == {
+        "kind": "two-way", "via": "aws_internet_gateway.igw", "route_table": "aws_route_table.public"}
+    assert by["aws_subnet.db"]["kind"] is None
+    assert s["gateways"] == []
+    assert s["guard_rules"] == []
+
+
+def test_guarded_db_nat_and_guard_rules():
+    sc = _scene_of("guarded-db")
+    app = next(d for d in sc["districts"] if d["id"] == "aws_subnet.app")
+    assert app["exit"]["kind"] == "outbound-only" and app["exit"]["via"] == "aws_nat_gateway.nat"
+    assert app["public"] is False
+    assert sc["gateways"] == [{"id": "aws_nat_gateway.nat", "kind": "nat", "district": "aws_subnet.public"}]
+    assert [(r["id"], r["allows_all"]) for r in sc["guard_rules"]] == [("aws_network_acl.db", False)]
+    assert sc["guard_rules"][0]["lines"] is not None
+
+
+@pytest.mark.parametrize("name", ["three-tier", "guarded-db", "nacl-trap", "broken-net"])
+def test_every_building_has_gate_and_district_exit(name):
+    sc = _scene_of(name)
+    for d in sc["districts"]:
+        assert set(d["exit"]) == {"kind", "via", "route_table"}
+    for b in sc["buildings"]:
+        assert b["gate"]["inbound"] in ("anything", "some", "nothing")
+        assert b["gate"]["outbound"] in ("anything", "some", "nothing")
+        for grp in b["gate"]["groups"]:
+            assert grp["label"] and isinstance(grp["rules_in"], list)
+
+
+def test_building_gate_groups_three_tier(s):
+    db = next(b for b in s["buildings"] if b["id"] == "aws_instance.db")
+    assert db["gate"]["inbound"] == "some" and db["gate"]["outbound"] == "nothing"
+    grp = db["gate"]["groups"][0]
+    assert grp["label"] == "db_sg" and grp["rules_in"] == ["tcp 5432 from app_sg"]
+    assert grp["lines"] and len(grp["lines"]) == 2
+
+
+def test_private_nat_has_no_exit():
+    text = example_tf("guarded-db").replace(
+        'resource "aws_nat_gateway" "nat" {', 'resource "aws_nat_gateway" "nat" {\n  connectivity_type = "private"')
+    sc = build_scene(model_from_hcl(text))
+    app = next(d for d in sc["districts"] if d["id"] == "aws_subnet.app")
+    assert app["exit"]["kind"] is None
+    assert sc["gateways"] == []
+
+
+def test_placeholder_district_has_null_exit():
+    sc = build_scene(model_from_hcl(
+        'resource "aws_instance" "a" {\n ami = "x"\n instance_type = "t3.micro"\n}\n'))
+    ph = next(d for d in sc["districts"] if d["id"] == "(no subnet)")
+    assert ph["exit"] == {"kind": None, "via": None, "route_table": None}

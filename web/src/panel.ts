@@ -3,7 +3,59 @@
 // longer explanation, every check) sits in dropdowns.
 
 import { stationFor } from "./board.js";
-import type { Car } from "./types.js";
+import { LIGHT, fenceStyle } from "./look.js";
+import type { Car, Scene } from "./types.js";
+import type { Inspect } from "./view.js";
+
+export type GateDetails = {
+  title: string;
+  subtitle: string;
+  sections: { heading: string; lines: string[]; codeLines?: [number, number] | null }[];
+  codeLines: [number, number] | null;
+};
+
+const orNothing = (rules: string[]): string[] => (rules.length ? rules : ["nothing"]);
+
+// What the panel shows for a clicked turnstile or fence, built from the same
+// scene fields as the hover text (look.ts), so the two always agree. Null when
+// the gate isn't in this scene.
+export function gateDetails(scene: Scene, target: Inspect): GateDetails | null {
+  if (target.kind === "turnstile") {
+    const b = scene.buildings.find((x) => x.id === target.buildingId);
+    if (!b) return null;
+    return {
+      title: `${b.label} · security groups`,
+      subtitle: `In: ${LIGHT[b.gate.inbound].words}. Out: ${LIGHT[b.gate.outbound].words}.`,
+      sections: b.gate.groups.length
+        ? b.gate.groups.map((g) => ({
+            heading: `${g.label} (${g.id})`,
+            lines: ["In:", ...orNothing(g.rules_in), "Out:", ...orNothing(g.rules_out)],
+            codeLines: g.lines,
+          }))
+        : [{ heading: "No security group", lines: ["nothing in or out"] }],
+      // One group: its lines. Several: each section carries its own, since the
+      // span between them can hold groups that aren't on this server.
+      codeLines: b.gate.groups.length === 1 ? b.gate.groups[0].lines : null,
+    };
+  }
+  const d = scene.districts.find((x) => x.id === target.districtId);
+  if (!d) return null;
+  const rules = d.guard ? scene.guard_rules.find((r) => r.id === d.guard) : undefined;
+  const metal = fenceStyle(d, scene.guard_rules) === "metal";
+  const subtitle = `${d.label}: ${metal ? "a guard post checks these rules." : "lets everything through both ways."}`;
+  if (!d.guard || !rules) {
+    return { title: "default network ACL", subtitle, sections: [{ heading: "Rules", lines: ["lets all traffic in and out"] }], codeLines: null };
+  }
+  return {
+    title: d.guard,
+    subtitle,
+    sections: [
+      { heading: "In", lines: orNothing(rules.rules_in) },
+      { heading: "Out", lines: orNothing(rules.rules_out) },
+    ],
+    codeLines: rules.lines,
+  };
+}
 
 // One plain sentence per stop, in the metro picture.
 export const SHORT_WHY: Record<string, string> = {
@@ -12,6 +64,8 @@ export const SHORT_WHY: Record<string, string> = {
   "Route table": "This subnet has no route table of its own, so there's no line out to the internet.",
   "Default route": "The route table has no 0.0.0.0/0 route: no line leaves town.",
   Gateway: "The 0.0.0.0/0 route doesn't lead to a working internet gateway.",
+  "NAT subnet route": "The NAT gateway's own subnet has no route to an internet gateway, so the exit leads nowhere.",
+  "NAT subnet NACL": "The network ACL on the NAT gateway's subnet blocked it, on the way through or on the way back.",
   "Same VPC": "The servers are in different VPCs: two separate metros with no link between them.",
   "Security group": "The security group lets nothing out on this port to this destination.",
   "Security group (destination)": "The destination's security group lets nothing in on this port from here.",
@@ -37,8 +91,42 @@ function dropdown(title: string, open = false): HTMLDetailsElement {
   return d;
 }
 
-export function renderPanel(el: HTMLElement, car: Car | null, sourceText: string): void {
+function codeBlock(sourceText: string, [first, last]: [number, number]): HTMLPreElement {
+  const pre = node("pre", undefined, "code");
+  sourceText.split("\n").slice(first - 1, last).forEach((line, i) => {
+    const row = node("div");
+    row.append(node("span", String(first + i).padStart(4, " ") + "  ", "line-no"), document.createTextNode(line));
+    pre.appendChild(row);
+  });
+  return pre;
+}
+
+function renderGate(el: HTMLElement, d: GateDetails, sourceText: string): void {
+  el.append(node("h2", d.title), node("p", d.subtitle, "lead"));
+  for (const section of d.sections) {
+    el.append(node("h3", section.heading, "gate-heading"));
+    const list = node("ul", undefined, "gate-rules");
+    for (const line of section.lines) list.append(node("li", line, line.endsWith(":") ? "gate-label" : undefined));
+    el.append(list);
+    if (section.codeLines) {
+      const code = dropdown("Show the Terraform");
+      code.append(codeBlock(sourceText, section.codeLines));
+      el.append(code);
+    }
+  }
+  if (d.codeLines && !d.sections.some((s) => s.codeLines)) {
+    const code = dropdown("Show the Terraform");
+    code.append(codeBlock(sourceText, d.codeLines));
+    el.append(code);
+  }
+}
+
+export function renderPanel(el: HTMLElement, car: Car | null, sourceText: string, gate: GateDetails | null = null): void {
   el.replaceChildren();
+  if (gate && !car) {
+    renderGate(el, gate, sourceText);
+    return;
+  }
   if (!car) {
     el.append(node("h2", "Pick a trip"), node("p", "Click a lane, or a red ✕ on the map.", "muted"));
     return;
@@ -53,7 +141,7 @@ export function renderPanel(el: HTMLElement, car: Car | null, sourceText: string
   } else {
     const station = stationFor(b.gate, kind);
     const verdict = node("p", undefined, "verdict blocked");
-    verdict.append(`✕ Stopped at ${station.name}`, node("small", station.aws));
+    verdict.append(`✕ Stopped at the ${station.aws}`, node("small", station.name));
     el.append(verdict, node("p", SHORT_WHY[b.gate] ?? b.detail, "lead"));
     if (b.subject) {
       el.append(node("p", `${b.subject}${b.lines ? `  ·  lines ${b.lines[0]}-${b.lines[1]}` : ""}`, "culprit"));
@@ -67,14 +155,7 @@ export function renderPanel(el: HTMLElement, car: Car | null, sourceText: string
 
     if (b.subject && b.lines) {
       const code = dropdown("Show the Terraform");
-      const [first, last] = b.lines;
-      const pre = node("pre", undefined, "code");
-      sourceText.split("\n").slice(first - 1, last).forEach((line, i) => {
-        const row = node("div");
-        row.append(node("span", String(first + i).padStart(4, " ") + "  ", "line-no"), document.createTextNode(line));
-        pre.appendChild(row);
-      });
-      code.append(pre);
+      code.append(codeBlock(sourceText, b.lines));
       el.append(code);
     }
 
@@ -90,8 +171,8 @@ export function renderPanel(el: HTMLElement, car: Car | null, sourceText: string
     const station = stationFor(check.gate, kind);
     item.append(
       node("span", check.passed ? "✓ " : "✕ ", "mark"),
-      node("strong", station.name),
-      document.createTextNode(` (${station.aws}): ${check.detail}`),
+      node("strong", station.aws),
+      document.createTextNode(` (${station.name}): ${check.detail}`),
     );
     list.appendChild(item);
   }

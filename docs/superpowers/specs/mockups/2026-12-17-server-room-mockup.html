@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inside a server: the room where the story happens</title>
+<style>
+  body { margin: 0; background: #0b1220; color: #e2e8f0; font: 14px/1.45 Inter, system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 24px 28px 4px; }
+  h2 { font-size: 16px; margin: 0 0 4px; color: #f8fafc; }
+  .sub { margin: 0 28px 18px; color: #94a3b8; max-width: 1100px; }
+  .opt { margin: 0 28px 28px; background: #111a2e; border: 1px solid #1e293b; border-radius: 14px; padding: 18px 20px; }
+  .opt p { color: #94a3b8; margin: 2px 0 12px; max-width: 1100px; }
+  .frames { display: flex; gap: 14px; flex-wrap: wrap; }
+  .frame { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 8px; }
+  .frame .cap { font-size: 12px; color: #cbd5e1; margin: 4px 4px 0; max-width: 390px; }
+  .frame .cap b { color: #fbbf24; }
+  svg text { font-family: Inter, system-ui, sans-serif; paint-order: stroke; stroke: #0b1220; stroke-width: 3px; stroke-linejoin: round; }
+  .tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:99px; background:#1e293b; color:#cbd5e1; margin-left:6px; vertical-align:2px; }
+</style>
+</head>
+<body>
+<h1>Inside a server: the room where the story happens</h1>
+<p class="sub">Example: <b>guarded-db</b>. Two trips: <b>db → app : 8080</b> is stopped by db's security group on the way out (no outbound rule allows it), and <b>app → db : 5432</b> arrives (db's inbound rule "tcp 5432 from app_sg" lets it in). Same tilted city style as today, no 3D camera.</p>
+
+<div class="opt">
+  <h2>A · Zoom into the building <span class="tag">my pick</span></h2>
+  <p>Pick a trip that stops at a server, and the map zooms in to that building. The roof lifts off and you're looking down into a room. One wall holds the <b>In</b> rules and the other the <b>Out</b> rules, one plaque per rule, grouped by security group. Each wall has a turnstile door. The train walks to the door it needs. If a rule lets it through, that plaque lights up green and the turnstile spins. If none does, the barrier slams down, the wall shows an empty dashed slot with the rule that's missing, and the ✕ appears. A "Back to the city" button (and Escape) zooms out.</p>
+  <div class="frames">
+    <div class="frame"><svg id="a1" width="340" height="260"></svg><div class="cap"><b>1.</b> On the map: the train leaves db, heading for app:8080. The camera starts closing in on db.</div></div>
+    <div class="frame"><svg id="a2" width="400" height="300"></svg><div class="cap"><b>2.</b> Roof off, inside db. The train walks to the <b>Out</b> turnstile. db_sg's Out wall has no plaques at all.</div></div>
+    <div class="frame"><svg id="a3" width="400" height="300"></svg><div class="cap"><b>3.</b> The barrier slams. A dashed slot glows with the missing rule: <b>"egress tcp 8080 → app"</b>. That's the engine's suggested fix.</div></div>
+  </div>
+  <div class="frames" style="margin-top:14px">
+    <div class="frame"><svg id="a4" width="400" height="300"></svg><div class="cap"><b>Arriving trip, app → db:5432.</b> It enters through the <b>In</b> turnstile. The plaque <b>"tcp 5432 from app_sg"</b> lights green and the turnstile spins.</div></div>
+  </div>
+</div>
+
+<div class="opt">
+  <h2>B · Cutaway beside the map</h2>
+  <p>The map stays where it is. A side-on "dollhouse" cutaway of the server opens in the side panel. The same story plays out there: the train enters, walks to the door, gets let through or turned away. It's simpler and you never leave the map, but it's smaller and less of a moment.</p>
+  <div class="frames">
+    <div class="frame"><svg id="b1" width="520" height="230"></svg><div class="cap" style="max-width:500px">The cutaway in the side panel, for the stopped trip db → app:8080.</div></div>
+  </div>
+</div>
+
+<script>
+const C30 = Math.cos(Math.PI/6), S30 = 0.5;
+function P(x, y, z, o) { const s = o.s; return [ (x - y) * C30 * s + o.ox, (x + y) * S30 * s - z * s + o.oy ]; }
+function el(svg, tag, attrs, text) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svg.appendChild(e); return e; }
+function poly(svg, pts, fill, stroke, extra) { return el(svg, "polygon", Object.assign({ points: pts.map(p => p.join(",")).join(" "), fill, stroke: stroke || "none", "stroke-width": 1 }, extra || {})); }
+function box(svg, o, x, y, z, w, d, h, c) {
+  poly(svg, [P(x, y+d, z, o), P(x+w, y+d, z, o), P(x+w, y+d, z+h, o), P(x, y+d, z+h, o)], c[1]);
+  poly(svg, [P(x+w, y, z, o), P(x+w, y+d, z, o), P(x+w, y+d, z+h, o), P(x+w, y, z+h, o)], c[2]);
+  poly(svg, [P(x, y, z+h, o), P(x+w, y, z+h, o), P(x+w, y+d, z+h, o), P(x, y+d, z+h, o)], c[0]);
+}
+function txt(svg, p, s, size, fill, anchor, weight) { return el(svg, "text", { x: p[0], y: p[1], "font-size": size || 11, fill: fill || "#e2e8f0", "text-anchor": anchor || "middle", "font-weight": weight || 500 }, s); }
+function wallTxt(svg, p, s, size, fill, angle, weight) { const e = txt(svg, p, s, size, fill, "middle", weight); e.setAttribute("transform", `rotate(${angle} ${p[0]} ${p[1]})`); return e; }
+function xMark(svg, p, r) { el(svg, "circle", { cx: p[0], cy: p[1], r: r || 10, fill: "#fff", stroke: "#ef4444", "stroke-width": 2.5 }); el(svg, "path", { d: `M${p[0]-4},${p[1]-4}L${p[0]+4},${p[1]+4}M${p[0]+4},${p[1]-4}L${p[0]-4},${p[1]+4}`, stroke: "#ef4444", "stroke-width": 2.5 }); }
+function train(svg, p, colour) { el(svg, "rect", { x: p[0]-9, y: p[1]-6, width: 18, height: 10, rx: 3, fill: colour || "#60a5fa", stroke: "#0b1220", "stroke-width": 1.5 }); el(svg, "rect", { x: p[0]-6, y: p[1]-4, width: 12, height: 3, rx: 1, fill: "#e0f2fe" }); }
+const FLOOR = ["#1e3a8a", "#1e40af", "#1d4ed8"], WALL = ["#cbd5e1", "#94a3b8", "#64748b"], ROOF = ["#94a3b8", "#64748b", "#475569"];
+
+// ---------- A1: city map, closing in on db ----------
+(function () {
+  const svg = document.getElementById("a1"), o = { s: 0.62, ox: 175, oy: 40 };
+  poly(svg, [P(-40,-40,0,o), P(420,-40,0,o), P(420,250,0,o), P(-40,250,0,o)], "#1e293b");
+  const subs = [[0,"#166534","web"],[140,"#1e40af","app"],[280,"#1e40af","db"]];
+  subs.forEach(([x, c, name]) => {
+    box(svg, o, x, 0, 0, 120, 130, 18, [c, "#0f2a5c", "#13306b"]);
+    box(svg, o, x+30, 30, 18, 60, 60, 50, name === "db" ? ["#e2e8f0","#cbd5e1","#94a3b8"] : ROOF);
+    txt(svg, P(x+60, 60, 80, o), name, 12, "#fff", "middle", 700);
+  });
+  // road
+  el(svg, "path", { d: `M${P(60,150,0,o)}L${P(340,150,0,o)}`, stroke: "#94a3b8", "stroke-width": 5, fill: "none", "stroke-dasharray": "2 6" });
+  train(svg, P(330, 110, 18, o));
+  // camera frame around db
+  const a = P(270,-10,0,o), b = P(410,140,0,o);
+  el(svg, "rect", { x: Math.min(a[0],b[0])-46, y: a[1]-70, width: 150, height: 150, fill: "none", stroke: "#fbbf24", "stroke-width": 2, "stroke-dasharray": "6 4", rx: 8 });
+  txt(svg, [Math.min(a[0],b[0])+10, a[1]-76], "zooming in", 11, "#fbbf24");
+})();
+
+// ---------- the room (used by A2, A3, A4) ----------
+function room(id, state) {
+  const svg = document.getElementById(id), o = { s: 1.15, ox: 200, oy: 70 };
+  const W = 150, D = 150, H = 44;
+  // floor
+  poly(svg, [P(0,0,0,o), P(W,0,0,o), P(W,D,0,o), P(0,D,0,o)], "#0f2a5c", "#1e40af");
+  // back walls (left wall = In along y axis at x=0, right wall = Out along x axis at y=0)
+  poly(svg, [P(0,0,0,o), P(0,D,0,o), P(0,D,H,o), P(0,0,H,o)], "#334155");
+  poly(svg, [P(0,0,0,o), P(W,0,0,o), P(W,0,H,o), P(0,0,H,o)], "#475569");
+  wallTxt(svg, P(0, D*0.66, H+10, o), "IN · who may enter", 12, "#86efac", -30, 700);
+  wallTxt(svg, P(W*0.66, 0, H+10, o), "OUT · where it may go", 12, "#fca5a5", 30, 700);
+  // In wall plaque: tcp 5432 from app_sg
+  const lit = state === "arrive";
+  const pq = [P(0, 30, 30, o), P(0, 110, 30, o), P(0, 110, 14, o), P(0, 30, 14, o)];
+  poly(svg, pq, lit ? "#14532d" : "#1e293b", lit ? "#22c55e" : "#64748b", { "stroke-width": lit ? 2.5 : 1 });
+  wallTxt(svg, P(0, 70, 19, o), "tcp 5432 from app_sg", 11, lit ? "#bbf7d0" : "#e2e8f0", -30);
+  if (lit) txt(svg, P(0, 122, 20, o), "✓", 15, "#22c55e", "middle", 800);
+  txt(svg, [392, 282], "db  ·  security group db_sg", 12, "#f8fafc", "end", 700);
+  // Out wall: empty, or the missing-rule slot
+  if (state === "slam") {
+    const sl = [P(25, 0, 30, o), P(125, 0, 30, o), P(125, 0, 14, o), P(25, 0, 14, o)];
+    poly(svg, sl, "rgba(251,191,36,0.10)", "#fbbf24", { "stroke-dasharray": "5 4", "stroke-width": 2 });
+    wallTxt(svg, P(75, 0, 19, o), "missing: tcp 8080 → app", 11, "#fde68a", 30);
+  } else {
+    wallTxt(svg, P(75, 0, 20, o), "no outbound rules", 11, "#94a3b8", 30);
+  }
+  // doors: In door on left wall near front, Out door on right wall near front
+  const inDoor = P(0, 140, 0, o), outDoor = P(140, 0, 0, o);
+  function turnstile(p, colour, spin, label) {
+    el(svg, "rect", { x: p[0]-14, y: p[1]-22, width: 28, height: 22, rx: 3, fill: "#0b1220", stroke: colour, "stroke-width": 2 });
+    if (spin) el(svg, "path", { d: `M${p[0]-7},${p[1]-11}a7,7 0 1,1 7,7`, stroke: colour, "stroke-width": 2.5, fill: "none" });
+    else el(svg, "path", { d: `M${p[0]-9},${p[1]-11}L${p[0]+9},${p[1]-11}`, stroke: colour, "stroke-width": 3 });
+    txt(svg, [p[0], p[1]+14], label, 11, colour, "middle", 700);
+  }
+  turnstile(inDoor, state === "arrive" ? "#22c55e" : "#f59e0b", state === "arrive", "In  ~");
+  turnstile(outDoor, state === "slam" ? "#ef4444" : "#ef4444", false, "Out  ✕");
+  if (state === "slam") {
+    // barrier slammed: thick red bar
+    el(svg, "rect", { x: outDoor[0]-18, y: outDoor[1]-16, width: 36, height: 6, rx: 2, fill: "#ef4444" });
+    xMark(svg, [outDoor[0]+26, outDoor[1]-30], 11);
+  }
+  // server rack in the middle
+  box(svg, o, 60, 60, 0, 30, 30, 26, ["#e2e8f0", "#94a3b8", "#64748b"]);
+  txt(svg, P(75, 75, 40, o), "db", 12, "#fff", "middle", 700);
+  // train + path
+  if (state === "walk" || state === "slam") {
+    const from = P(90, 50, 0, o), to = P(135, 12, 0, o);
+    el(svg, "path", { d: `M${from}L${P(135,50,0,o)}L${to}`, stroke: "#60a5fa", "stroke-width": 3, fill: "none", "stroke-dasharray": state === "walk" ? "5 5" : "none" });
+    train(svg, state === "walk" ? P(130, 40, 0, o) : P(132, 18, 0, o));
+    txt(svg, [P(140,60,0,o)[0]+30, P(140,60,0,o)[1]+6], "to app:8080", 11, "#93c5fd", "start");
+  }
+  if (state === "arrive") {
+    const from = P(-12, 140, 0, o);
+    el(svg, "path", { d: `M${from}L${P(10,140,0,o)}L${P(10,95,0,o)}L${P(58,95,0,o)}`, stroke: "#22c55e", "stroke-width": 3, fill: "none" });
+    train(svg, P(52, 95, 0, o), "#22c55e");
+    txt(svg, [P(-12,140,0,o)[0]+2, P(-12,140,0,o)[1]+18], "from app", 11, "#86efac", "start");
+  }
+  // back button
+  el(svg, "rect", { x: 8, y: 266, width: 124, height: 24, rx: 12, fill: "#1e293b", stroke: "#334155" });
+  txt(svg, [70, 282], "← Back to the city", 11, "#cbd5e1");
+}
+room("a2", "walk");
+room("a3", "slam");
+room("a4", "arrive");
+
+// ---------- B: flat cutaway in the side panel ----------
+(function () {
+  const svg = document.getElementById("b1");
+  el(svg, "rect", { x: 0, y: 0, width: 520, height: 230, rx: 10, fill: "#f8fafc" });
+  svg.querySelectorAll("text").forEach(t => t.remove());
+  const t = (x, y, s, size, fill, anchor, w) => { const e = el(svg, "text", { x, y, "font-size": size || 11, fill: fill || "#0f172a", "text-anchor": anchor || "start", "font-weight": w || 500 }, s); e.style.stroke = "none"; };
+  t(16, 24, "db · inside its security group (db_sg)", 13, "#0f172a", "start", 700);
+  // house outline
+  el(svg, "path", { d: "M60,70 L260,40 L460,70 L460,200 L60,200 Z", fill: "#e2e8f0", stroke: "#64748b", "stroke-width": 2 });
+  el(svg, "line", { x1: 260, y1: 70, x2: 260, y2: 200, stroke: "#94a3b8", "stroke-dasharray": "4 4" });
+  t(160, 90, "IN", 12, "#15803d", "middle", 800); t(360, 90, "OUT", 12, "#b91c1c", "middle", 800);
+  el(svg, "rect", { x: 90, y: 105, width: 140, height: 22, rx: 4, fill: "#dcfce7", stroke: "#22c55e" });
+  t(160, 120, "tcp 5432 from app_sg", 11, "#14532d", "middle");
+  el(svg, "rect", { x: 290, y: 105, width: 140, height: 22, rx: 4, fill: "#fef3c7", stroke: "#f59e0b", "stroke-dasharray": "5 3" });
+  t(360, 120, "missing: tcp 8080 → app", 11, "#78350f", "middle");
+  // doors
+  el(svg, "rect", { x: 52, y: 160, width: 16, height: 40, fill: "#fbbf24" }); t(30, 215, "In door ~", 11, "#92400e");
+  el(svg, "rect", { x: 452, y: 160, width: 16, height: 40, fill: "#ef4444" }); t(470, 215, "Out door ✕", 11, "#991b1b", "end");
+  el(svg, "rect", { x: 440, y: 172, width: 40, height: 6, fill: "#b91c1c" });
+  // train path
+  el(svg, "path", { d: "M260,185 L430,185", stroke: "#2563eb", "stroke-width": 3 });
+  el(svg, "rect", { x: 414, y: 177, width: 20, height: 12, rx: 3, fill: "#60a5fa", stroke: "#1e3a8a" });
+  el(svg, "circle", { cx: 494, cy: 160, r: 10, fill: "#fff", stroke: "#ef4444", "stroke-width": 2.5 });
+  el(svg, "path", { d: "M490,156L498,164M498,156L490,164", stroke: "#ef4444", "stroke-width": 2.5 });
+  el(svg, "rect", { x: 225, y: 160, width: 70, height: 28, rx: 4, fill: "#94a3b8" }); t(260, 178, "db", 12, "#fff", "middle", 700);
+})();
+</script>
+</body>
+</html>

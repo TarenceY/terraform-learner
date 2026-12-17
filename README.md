@@ -10,7 +10,7 @@ gate that says no:
 
 | Question | Gates |
 |---|---|
-| Can this instance reach the internet? | subnet → route table → `0.0.0.0/0` route → gateway → security group → network ACL |
+| Can this instance reach the internet? | subnet → route table → `0.0.0.0/0` route → gateway → (through a NAT gateway only: NAT subnet route → NAT subnet NACL) → security group → network ACL |
 | Can instance A reach instance B? | both subnets → same VPC → A's security group (out) → A's network ACL → B's network ACL → B's security group (in) |
 
 Network ACLs are checked both ways: the request must be allowed out, and the
@@ -24,10 +24,34 @@ stops, drawn as a metro. Every trip is one connection attempt.
 
 - **The map** shows your network: VPCs, subnets and servers. A red ✕ marks
   each place where trips stop, with a count when several stop there.
+  Two views, switched by the City and Plain buttons above the map (your
+  choice is remembered): **City** (the default) draws an isometric town of
+  platforms, buildings, fences and roads, and **Plain** draws the same
+  network flat. Each label leads with the AWS name (subnet, security group,
+  network ACL), with the metro word second and smaller. A fold-out legend
+  explains the roads, fences and lights. Click a turnstile (security group)
+  to step inside that server's room and see its rules. If the trip you
+  picked starts or ends at that server, the side panel keeps showing the
+  trip; otherwise it shows the server's rules. Click a fence (network ACL)
+  to see its rules in the side panel.
+  The map opens fitted, so you see the whole network with no scrolling. Use
+  the **+**, **−** and **Fit** buttons in its corner to zoom in, zoom out and
+  fit it again, or hold Ctrl and scroll (or pinch) over the map. Drag to move
+  around. Small labels fade out when you zoom out and come back as you zoom in.
+  When a trip is stopped by a server's security group, the map zooms into
+  that server and lifts its roof. The server room shows the group's rules as
+  plaques on the walls, **In** on one side and **Out** on the other, and you
+  watch the train get turned away at the door. A dashed slot shows the rule
+  that is missing. When a trip gets through, the rule that let it in lights
+  up. Where a trip arrives, a pulsing "Look inside" label on the server's
+  turnstile means you can click it to open the room. "Back to the city" (or
+  Escape) takes you out.
 - **The line board** under it gives each trip its own lane. The stations are
   the checks the engine runs, in order: home station (subnet), line map
   (route table), line out of town (0.0.0.0/0 route), mainline interchange
-  (internet gateway), ticket gate (security group) and zone barrier (network
+  (internet gateway), then, for a trip out through a NAT gateway, the NAT
+  subnet route and NAT subnet NACL checks (the exit booth's own road and zone
+  barrier), ticket gate (security group) and zone barrier (network
   ACL). The line stops at a red ✕ on the first "no".
 - **Click a trip** to draw its route on the map and see, in the panel, where
   it stopped and why in one sentence. The fix, the Terraform lines
@@ -99,6 +123,8 @@ It never runs `terraform apply` or `destroy`.
 pip install -e .
 python -m pytest -q
 ```
+
+After pulling, re-run `pip install -e .` in the venv (`.venv\Scripts\pip` on Windows, `.venv/bin/pip` on Mac and Linux). Dependencies change, and the tests import them.
 
 ## Honest limits
 

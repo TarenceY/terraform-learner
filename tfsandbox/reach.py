@@ -21,7 +21,7 @@ def to_internet(
     port: int = DEFAULT_PORT,
     protocol: str = "tcp",
 ) -> Verdict:
-    """Walk gates 1-6 for one instance's route to 0.0.0.0/0.
+    """Walk the gates for one instance's route to 0.0.0.0/0.
 
     `instance` may be a Resource or a resource address string, for
     convenience at the call site (`to_internet(model, "aws_instance.web")`).
@@ -49,10 +49,37 @@ def to_internet(
     if not gate.passed:
         return verdict
 
-    gate, _gateway_kind = gates.gate_gateway(model, route_table)
+    gate, gateway_kind = gates.gate_gateway(model, route_table)
     verdict.gates.append(gate)
     if not gate.passed:
         return verdict
+
+    if gateway_kind == "outbound-only":
+        # The NAT gateway is a booth inside another subnet: that subnet needs
+        # its own road out and a NACL that lets the trip through.
+        nat_address = model.ref(route_table.address, "route")
+        nat = model.get(nat_address)
+        if nat is None:
+            verdict.gates.append(
+                Gate(
+                    "NAT subnet route",
+                    False,
+                    f"{nat_address} is not in this plan",
+                    fix=f"Fix the 0.0.0.0/0 route on {route_table.address}, or add {nat_address}.",
+                    subject=route_table.address,
+                )
+            )
+            return verdict
+        gate = gates.gate_nat_subnet_route(model, nat)
+        verdict.gates.append(gate)
+        if not gate.passed:
+            return verdict
+
+        source_cidr = subnet.values.get("cidr_block") or None
+        gate = gates.gate_nat_subnet_nacl(model, nat, source_cidr, port, protocol)
+        verdict.gates.append(gate)
+        if not gate.passed:
+            return verdict
 
     gate = gates.gate_security_group(model, resolved, port, protocol)
     verdict.gates.append(gate)
