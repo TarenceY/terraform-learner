@@ -10,7 +10,7 @@ gate that says no:
 
 | Question | Gates |
 |---|---|
-| Can this instance reach the internet? | subnet → route table → `0.0.0.0/0` route → gateway → security group → network ACL |
+| Can this instance reach the internet? | subnet → route table → `0.0.0.0/0` route → gateway → (through a NAT gateway only: NAT subnet route → NAT subnet NACL) → security group → network ACL |
 | Can instance A reach instance B? | both subnets → same VPC → A's security group (out) → A's network ACL → B's network ACL → B's security group (in) |
 
 Network ACLs are checked both ways: the request must be allowed out, and the
@@ -27,7 +27,9 @@ stops, drawn as a metro. Every trip is one connection attempt.
 - **The line board** under it gives each trip its own lane. The stations are
   the checks the engine runs, in order: home station (subnet), line map
   (route table), line out of town (0.0.0.0/0 route), mainline interchange
-  (internet gateway), ticket gate (security group) and zone barrier (network
+  (internet gateway), then, for a trip out through a NAT gateway, the NAT
+  subnet route and NAT subnet NACL checks (the exit booth's own road and zone
+  barrier), ticket gate (security group) and zone barrier (network
   ACL). The line stops at a red ✕ on the first "no".
 - **Click a trip** to draw its route on the map and see, in the panel, where
   it stopped and why in one sentence. The fix, the Terraform lines

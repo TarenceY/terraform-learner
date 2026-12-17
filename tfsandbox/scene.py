@@ -95,6 +95,16 @@ _EXPLANATIONS = {
         "The line out of town (the 0.0.0.0/0 route) doesn't reach a working mainline "
         "interchange: it doesn't point at an internet gateway or a public NAT gateway."
     ),
+    "NAT subnet route": (
+        "The NAT gateway is an exit booth inside another subnet. That subnet needs "
+        "its own line out of town (0.0.0.0/0 to an internet gateway), or the booth "
+        "leads nowhere."
+    ),
+    "NAT subnet NACL": (
+        "The NAT gateway's subnet has a zone barrier (its network ACL) that must let "
+        "the trip in from your subnet and out to the internet, and the reply back "
+        "both ways. A NACL has no memory, so each of those needs its own rule."
+    ),
     "Same VPC": (
         "The two servers are in different metros (VPCs). Two metros aren't linked "
         "unless you connect them (VPC peering or a transit gateway), and tfsandbox "

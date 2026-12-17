@@ -334,30 +334,10 @@ def gate_nacl(
     else:
         legs = [("ingress", port, port, "request"), ("egress", *EPHEMERAL, "reply")]
 
-    peer_label = "the internet" if peer == INTERNET else (peer or "an unknown address")
     for direction, lo, hi, leg in legs:
-        allowed, rule = _first_match_allows(nacl_rules(model, nacl, direction), proto, lo, hi, peer)
-        if allowed:
-            continue
-        ports = f"port {lo}" if lo == hi else f"ports {lo}-{hi}"
-        towards = "to" if direction == "egress" else "from"
-        if rule is not None:
-            why = f"{direction} rule {rule['rule_no']} denies {proto} {ports} {towards} {peer_label}"
-        else:
-            why = f"no {direction} rule allows {proto} {ports} {towards} {peer_label} (implicit deny)"
-        if leg == "reply":
-            fix = (
-                f"Add an {direction} rule to {nacl.address} allowing {proto} 1024-65535 "
-                f"{towards} {peer_label}, numbered below any deny that matches. NACLs are "
-                f"stateless, so the reply needs its own rule; AWS recommends the whole "
-                f"1024-65535 range because the reply port depends on the client's operating system."
-            )
-        else:
-            fix = (
-                f"Add an {direction} rule to {nacl.address} allowing {proto} {ports} "
-                f"{towards} {peer_label}, numbered below any deny that matches."
-            )
-        return Gate(name, False, f"{leg} blocked: {why}", fix=fix, subject=nacl.address)
+        failed = _nacl_leg_gate(model, nacl, name, proto, direction, lo, hi, peer, leg)
+        if failed is not None:
+            return failed
 
     return Gate(
         name,
@@ -365,6 +345,44 @@ def gate_nacl(
         f"{nacl.address} allows the request on port {port} and the reply on 1024-65535",
         subject=nacl.address,
     )
+
+
+def _nacl_leg_gate(
+    model: Model,
+    nacl: Resource,
+    name: str,
+    proto: str,
+    direction: str,
+    lo: int,
+    hi: int,
+    peer: str | None,
+    leg: str,
+) -> Gate | None:
+    """Check one NACL leg. None when it passes; otherwise the failing Gate,
+    with the why and fix wording shared by every NACL gate."""
+    allowed, rule = _first_match_allows(nacl_rules(model, nacl, direction), proto, lo, hi, peer)
+    if allowed:
+        return None
+    peer_label = "the internet" if peer == INTERNET else (peer or "an unknown address")
+    ports = f"port {lo}" if lo == hi else f"ports {lo}-{hi}"
+    towards = "to" if direction == "egress" else "from"
+    if rule is not None:
+        why = f"{direction} rule {rule['rule_no']} denies {proto} {ports} {towards} {peer_label}"
+    else:
+        why = f"no {direction} rule allows {proto} {ports} {towards} {peer_label} (implicit deny)"
+    if leg == "reply":
+        fix = (
+            f"Add an {direction} rule to {nacl.address} allowing {proto} 1024-65535 "
+            f"{towards} {peer_label}, numbered below any deny that matches. NACLs are "
+            f"stateless, so the reply needs its own rule; AWS recommends the whole "
+            f"1024-65535 range because the reply port depends on the client's operating system."
+        )
+    else:
+        fix = (
+            f"Add an {direction} rule to {nacl.address} allowing {proto} {ports} "
+            f"{towards} {peer_label}, numbered below any deny that matches."
+        )
+    return Gate(name, False, f"{leg} blocked: {why}", fix=fix, subject=nacl.address)
 
 
 def _first_match_allows(
@@ -428,6 +446,89 @@ def _subtract(ranges: list[tuple[int, int]], cut: tuple[int, int]) -> list[tuple
         if b > c_hi:
             out.append((c_hi + 1, b))
     return out
+
+
+# ---------------------------------------------------------------------------
+# NAT GATEWAY gates -- only for a trip whose default route leads to a NAT
+# gateway ("outbound-only"). The NAT gateway is an exit booth standing inside
+# another subnet, and that subnet needs its own road out and its own NACL
+# check. A trip through an internet gateway never meets these.
+# ---------------------------------------------------------------------------
+def gate_nat_subnet_route(model: Model, nat: Resource) -> Gate:
+    """Does the subnet holding the NAT gateway have its own road to an
+    internet gateway?"""
+    name = "NAT subnet route"
+    subnet_address = model.ref(nat.address, "subnet_id")
+    subnet = model.get(subnet_address) if subnet_address else None
+    fix = (
+        f"Put {nat.address} in a public subnet: one whose route table sends "
+        f"0.0.0.0/0 to an aws_internet_gateway."
+    )
+    if subnet is None:
+        detail = f"{nat.address} has no subnet" if not subnet_address else (
+            f"{nat.address} has no subnet: subnet_id references {subnet_address}, "
+            f"which is not in this plan"
+        )
+        return Gate(name, False, detail, fix=fix, subject=nat.address)
+
+    inner, route_table = gate_route_table(model, subnet)
+    if inner.passed:
+        inner, _route = gate_default_route(model, route_table)
+    if inner.passed:
+        inner, kind = gate_gateway(model, route_table)
+        if inner.passed and kind != "two-way":
+            inner = Gate("Gateway", False, f"its default route is {inner.detail}")
+    if not inner.passed:
+        subject = route_table.address if route_table is not None else subnet.address
+        return Gate(
+            name,
+            False,
+            f"{nat.address}'s subnet {subnet.address} has no route to an internet gateway: {inner.detail}",
+            fix=fix,
+            subject=subject,
+        )
+    return Gate(
+        name,
+        True,
+        f"{nat.address}'s subnet {subnet.address} routes 0.0.0.0/0 to an internet gateway",
+        subject=route_table.address,
+    )
+
+
+def gate_nat_subnet_nacl(
+    model: Model, nat: Resource, source_cidr: str | None, port: int, protocol: str = "tcp"
+) -> Gate:
+    """Does the NAT gateway's subnet NACL let the trip in from the source
+    subnet and out to the internet, and the reply back both ways?"""
+    name = "NAT subnet NACL"
+    subnet_address = model.ref(nat.address, "subnet_id")
+    subnet = model.get(subnet_address) if subnet_address else None
+    if subnet is None:
+        return Gate(name, False, f"{nat.address} has no subnet", subject=nat.address)
+
+    nacl = find_nacl(model, subnet)
+    if nacl is None:
+        return Gate(name, True, f"{subnet.address} uses the VPC default NACL, which allows all traffic")
+
+    proto = normalize_protocol(protocol)
+    legs = [
+        ("ingress", port, port, source_cidr, "request"),
+        ("egress", port, port, INTERNET, "request"),
+        ("ingress", *EPHEMERAL, INTERNET, "reply"),
+        ("egress", *EPHEMERAL, source_cidr, "reply"),
+    ]
+    for direction, lo, hi, peer, leg in legs:
+        failed = _nacl_leg_gate(model, nacl, name, proto, direction, lo, hi, peer, leg)
+        if failed is not None:
+            return failed
+
+    return Gate(
+        name,
+        True,
+        f"{nacl.address} lets the trip through {nat.address}'s subnet: request on port {port}, "
+        f"reply on 1024-65535, both ways",
+        subject=nacl.address,
+    )
 
 
 # ---------------------------------------------------------------------------
