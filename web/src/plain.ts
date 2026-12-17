@@ -221,7 +221,7 @@ function drawGround(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOpti
     el("line", { x1: gap.x, y1: rect.y + 8, x2: gap.x, y2: toY, class: "street" }, g);
   }
 
-  drawRoads(ground, lay.roads);
+  drawRoads(ground, lay.roads, Object.values(lay.natBooths));
   drawGateways(ground, scene, lay);
 
   const boothDistricts = new Set(scene.gateways.filter((g) => g.id in lay.natBooths).map((g) => g.district));
@@ -276,7 +276,7 @@ function drawGateways(parent: Element, scene: Scene, lay: Layout): void {
 
 const ROAD_WIDTH: Record<Road["kind"], number> = { local: 8, igw: 6, nat: 6 };
 
-function drawRoads(parent: Element, roads: Road[]): void {
+function drawRoads(parent: Element, roads: Road[], booths: Point[]): void {
   const g = el("g", { class: "roads" }, parent);
   for (const road of roads) {
     const rg = el("g", { class: `road ${road.kind}` }, g);
@@ -292,7 +292,7 @@ function drawRoads(parent: Element, roads: Road[]): void {
     }
     title(rg, ROAD_LABEL[road.kind]);
   }
-  for (const label of roadLabels(roads)) {
+  for (const label of roadLabels(roads, booths)) {
     const t = text(g, label.x, label.y, ROAD_LABEL[label.kind], `road-label ${label.kind}`);
     t.setAttribute("text-anchor", label.anchor);
   }
@@ -303,19 +303,25 @@ type RoadLabel = { kind: Road["kind"]; x: number; y: number; anchor: "start" | "
 // One label per kind of road, in the first VPC that has one, set in the
 // clear strips the layout leaves: NAT lanes' label above the topmost NAT
 // lane, the internet gateway lanes' label below the lowest one, and the
-// main road's label on that same lower row, at its right-hand end.
-function roadLabels(roads: Road[]): RoadLabel[] {
+// main road's label on that same lower row, at its right-hand end. A NAT
+// road that ends at its booth (no road on) is labelled above its own lane.
+function roadLabels(roads: Road[], booths: Point[]): RoadLabel[] {
   const out: RoadLabel[] = [];
   const end = (r: Road) => r.points[r.points.length - 1];
   // A lane road's last leg drops from its lane to the gate.
   const laneYs = (rs: Road[]) => rs.map((r) => r.points[r.points.length - 2]?.y ?? end(r).y);
   const sameGate = (r: Road, gate: Point) => end(r).x === gate.x && end(r).y === gate.y;
+  const atBooth = (r: Road) => booths.some((b) => b.x === end(r).x && b.y === end(r).y);
 
-  const nat = roads.find((r) => r.kind === "nat");
+  const nats = roads.filter((r) => r.kind === "nat");
+  const nat = nats.find((r) => !atBooth(r));
   if (nat) {
     const gate = end(nat);
     const ys = laneYs(roads.filter((r) => r.kind === "nat" && sameGate(r, gate)));
     out.push({ kind: "nat", x: gate.x + 8, y: Math.min(...ys) - 6, anchor: "start" });
+  } else if (nats.length > 0) {
+    const [, a, b] = nats[0].points; // the lane: from above the junction, along
+    out.push({ kind: "nat", x: Math.min(a.x, b.x) + 8, y: a.y - 6, anchor: "start" });
   }
   const igw = roads.find((r) => r.kind === "igw");
   if (igw) {

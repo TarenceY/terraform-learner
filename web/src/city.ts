@@ -391,8 +391,10 @@ function drawRoads(L: Layers, lay: Layout): void {
 function drawRoadLabels(parent: Element, lay: Layout): void {
   const igw = lay.roads.find((r) => r.kind === "igw");
   if (igw) text(parent, shift(cityPoint(gateOf(igw)), GATE_LABEL_DX, 14), ROAD_LABEL.igw, "road-label igw", "end");
+  // A NAT road that ends at its booth (its NAT's subnet has no road on)
+  // still gets its label in its VPC's gateway column, the clear spot.
   const nat = lay.roads.find((r) => r.kind === "nat");
-  if (nat) text(parent, shift(cityPoint(gateOf(nat)), GATE_LABEL_DX, -6), ROAD_LABEL.nat, "road-label nat", "end");
+  if (nat) text(parent, shift(cityPoint(gateFor(lay, nat)), GATE_LABEL_DX, -6), ROAD_LABEL.nat, "road-label nat", "end");
   const local = lay.roads.find((r) => r.kind === "local" && r.points[0].x !== r.points[r.points.length - 1].x);
   if (local) {
     const end = local.points[local.points.length - 1];
@@ -401,6 +403,14 @@ function drawRoadLabels(parent: Element, lay: Layout): void {
 }
 
 const gateOf = (r: Road): Point => r.points[r.points.length - 1];
+
+// The gateway of the VPC a road starts in: the nearest one to its left on
+// its main road's line.
+function gateFor(lay: Layout, r: Road): Point {
+  const start = r.points[0];
+  const gates = Object.values(lay.cityGates).filter((g) => g.y === start.y && g.x <= start.x);
+  return gates.reduce((best, g) => (g.x > best.x ? g : best), gates[0] ?? gateOf(r));
+}
 
 function drawBuilding(L: Layers, b: Building, foot: Rect, opts: MapOptions): void {
   const g = el("g", { class: `building clickable${b.id === opts.highlight ? " highlight" : ""}` }, L.buildings);

@@ -26,7 +26,9 @@
 //                   subnet's junction up into its lane, along to the NAT
 //                   subnet's street, up through that subnet's fence gap to
 //                   the NAT booth and back out, then along the lane to the
-//                   VPC's left edge and down to the gateway.
+//                   VPC's left edge and down to the gateway. When the NAT's
+//                   own subnet has no road out (its exit isn't two-way), the
+//                   road ends at the booth.
 //   - igw:<subnet>  two-way, in a lane BELOW the main road: from the
 //                   subnet's junction down into its lane, along to the VPC's
 //                   left edge and up to the gateway.
@@ -134,6 +136,7 @@ export function layout(scene: Scene): Layout {
   const roadOf: Record<string, Road> = {}; // a district's own exit road
   const gatewayDistrict: Record<string, string> = {};
   for (const g of scene.gateways) if (g.district !== null) gatewayDistrict[g.id] = g.district;
+  const districtById = Object.fromEntries(scene.districts.map((d) => [d.id, d]));
 
   let x = MARGIN;
   let maxCityH = 0;
@@ -225,23 +228,20 @@ export function layout(scene: Scene): Layout {
       const boothDistrict = gatewayDistrict[d.exit.via as string];
       const gap = guards[boothDistrict];
       const laneY = roadY - (k + 1) * LANE;
+      const toBooth = [j, { x: j.x, y: laneY }, { x: gap.x, y: laneY }, gap, { x: gap.x, y: booth.y }, booth];
+      // On from the booth to the gateway only when the engine found the
+      // booth's own subnet a road out to an internet gateway (its exit,
+      // worked out by the same checks as "NAT subnet route").
+      const onward = districtById[boothDistrict]?.exit.kind === "two-way";
       const road: Road = {
         id: `nat:${d.id}`,
         kind: "nat",
         direction: "one-way",
-        points: dedupe([
-          j,
-          { x: j.x, y: laneY },
-          { x: gap.x, y: laneY },
-          gap,
-          { x: gap.x, y: booth.y },
-          booth,
-          { x: gap.x, y: booth.y },
-          gap,
-          { x: gap.x, y: laneY },
-          { x: gate.x, y: laneY },
-          gate,
-        ]),
+        points: dedupe(
+          onward
+            ? [...toBooth, { x: gap.x, y: booth.y }, gap, { x: gap.x, y: laneY }, { x: gate.x, y: laneY }, gate]
+            : toBooth,
+        ),
       };
       roads.push(road);
       roadOf[d.id] = road;
@@ -282,17 +282,22 @@ export function layout(scene: Scene): Layout {
       // main road straight to the gate (the engine stops it at the junction).
       const along: [Point, Role][] = road
         ? road.points.slice(1).map((p, i, all): [Point, Role] => {
-            if (i === all.length - 1) return [p, "cityGate"];
-            return [p, road.kind === "nat" && boothSet.has(`${p.x},${p.y}`) ? "natBooth" : "bend"];
+            if (road.kind === "nat" && boothSet.has(`${p.x},${p.y}`)) return [p, "natBooth"];
+            return [p, i === all.length - 1 ? "cityGate" : "bend"];
           })
         : [[gate, "cityGate"]];
-      legs = [
-        ...start,
-        ...along,
-        [{ x: gate.x - GATE_STEP, y: gate.y }, "bend"],
-        [{ x: gate.x - GATE_STEP, y: internet.y }, "bend"],
-        [internet, "internet"],
-      ];
+      // A NAT road that ends at its booth has no way on: the trip's path
+      // ends there too (the engine stops it at "NAT subnet route").
+      const onward = along[along.length - 1][1] === "cityGate";
+      legs = onward
+        ? [
+            ...start,
+            ...along,
+            [{ x: gate.x - GATE_STEP, y: gate.y }, "bend"],
+            [{ x: gate.x - GATE_STEP, y: internet.y }, "bend"],
+            [internet, "internet"],
+          ]
+        : [...start, ...along];
     } else {
       const dstDistrict = districtOf[car.destination];
       const dstGuard = guards[dstDistrict] ?? origin;

@@ -225,3 +225,59 @@ test("a NAT exit whose gateway has no subnet falls back without crashing", () =>
   assert.notEqual(p.roles[p.stopAt], "bend");
   assert.deepEqual(p.points.at(-1), lay.internet);
 });
+
+// A NAT gateway whose own subnet has no route out (natpriv: guarded-db with
+// the NAT moved into the db subnet). The engine stops the trip at "NAT
+// subnet route", so the map must not draw a road on from the booth.
+const natpriv = JSON.parse(readFileSync(join(here, "natpriv.scene.json"), "utf8"));
+
+test("natpriv: the NAT's subnet has no road out, so the nat road ends at the booth", () => {
+  const lay = layout(natpriv);
+  const nat = lay.roads.find((r) => r.id === "nat:aws_subnet.app");
+  assert.ok(nat, "nat road missing");
+  const booth = lay.natBooths["aws_nat_gateway.nat"];
+  assert.ok(booth, "booth missing");
+  assert.deepEqual(nat.points.at(-1), booth, "road goes on past the booth");
+  assert.equal(indexOfPoint(nat.points, lay.cityGates["aws_vpc.main"]), -1, "road reaches the gate");
+  // Up from the app junction, along its lane, up the db street to the booth.
+  assert.equal(indexOfPoint(nat.points, booth), nat.points.length - 1);
+  assert.deepEqual(nat.points[0], { x: lay.guards["aws_subnet.app"].x, y: lay.cityGates["aws_vpc.main"].y });
+  assert.ok(indexOfPoint(nat.points, lay.guards["aws_subnet.db"]) > 0, "road misses the db fence gap");
+});
+
+test("natpriv: a trip stopped at 'NAT subnet route' stops at the booth", () => {
+  const lay = layout(natpriv);
+  const booth = lay.natBooths["aws_nat_gateway.nat"];
+  const cars = natpriv.cars.filter((c) => c.blocked?.gate === "NAT subnet route");
+  assert.ok(cars.length > 0);
+  for (const car of cars) {
+    const p = lay.paths[car.id];
+    assert.equal(p.roles[p.stopAt], "natBooth", car.id);
+    assert.deepEqual(p.points[p.stopAt], booth, car.id);
+    // Nothing is drawn as still to come past the booth: there is no road on.
+    assert.deepEqual(routeFor(lay, car.id).rest, [booth], car.id);
+  }
+});
+
+test("guarded-db: a trip stopped at 'NAT subnet NACL' stops at the booth", () => {
+  const s = structuredClone(guarded);
+  const car = s.cars.find((c) => c.id === "aws_instance.app>internet:443");
+  car.reachable = false;
+  car.blocked = { gate: "NAT subnet NACL", subject: null, explanation: "", detail: "", fix: null, lines: null };
+  const lay = layout(s);
+  const p = lay.paths[car.id];
+  assert.equal(p.roles[p.stopAt], "natBooth");
+  assert.deepEqual(p.points[p.stopAt], lay.natBooths["aws_nat_gateway.nat"]);
+});
+
+test("natpriv: every trip path follows the roads and stops where its gate says", () => {
+  const lay = layout(natpriv);
+  for (const car of natpriv.cars) {
+    const p = lay.paths[car.id];
+    for (let i = 1; i < p.points.length; i++) {
+      const a = p.points[i - 1], b = p.points[i];
+      assert.ok(a.x === b.x || a.y === b.y, `${car.id} segment ${i}`);
+    }
+    if (car.blocked) assert.equal(p.roles[p.stopAt], GATE_STOP[car.blocked.gate], car.id);
+  }
+});
