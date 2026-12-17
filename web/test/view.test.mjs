@@ -172,3 +172,18 @@ test("lookInsideTarget picks the server to open for a trip that arrives", () => 
   assert.equal(lookInsideTarget(carOf("aws_instance.app>internet:443")), "aws_instance.app");
   assert.equal(lookInsideTarget(carOf(stopped)), null);
 });
+
+test("clickStop follows selectTrip's room rules: a different trip forgets leaving a room", () => {
+  const left = leaveRoom({ ...blank, selected: stopped, room: db });
+  assert.equal(left.leftRoomFor, stopped);
+  const b = clickStop(left, [arrives]);
+  assert.equal(b.room, null);
+  assert.equal(b.leftRoomFor, null);
+  const a = clickStop(b, [stopped]);
+  assert.equal(a.selected, stopped);
+  assert.equal(a.leftRoomFor, null);
+  assert.equal(shouldAutoZoom(a, carOf(stopped), guarded), db);
+  // the same trip again keeps it, as selectTrip does
+  assert.equal(clickStop(left, [stopped]).leftRoomFor, stopped);
+  assert.equal(clickStop({ ...blank, selected: stopped, room: db }, [arrives]).room, null);
+});

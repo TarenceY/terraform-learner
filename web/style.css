@@ -408,3 +408,71 @@ footer { padding: 4px 22px 10px; font-size: .75rem; color: var(--muted); }
 .gate-rules { margin: 0; padding-left: 0; list-style: none; font-size: .85rem; }
 .gate-rules li { padding: 1px 0; }
 .gate-rules .gate-label { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; margin-top: 4px; }
+
+/* --- the server room (roomScene.ts): drawn in the map's svg, in the city's
+   tilted style. Its story beats are classes on the svg: walk, then stopped
+   or through; story-done (reduced motion, or a redraw) lands finished. --- */
+svg.room .room-scene.fade-in { animation: room-in 260ms ease-out; }
+@keyframes room-in { from { opacity: 0; } to { opacity: 1; } }
+svg.room .room-floor { fill: #172554; stroke: #1e3a8a; stroke-width: 1.5; }
+svg.room .room-wall.in { fill: #334155; }
+svg.room .room-wall.out { fill: #3b4a5e; }
+svg.room .room-wall { stroke: #475569; stroke-width: 1; }
+svg.room .room-title { font-size: 13px; font-weight: 700; }
+svg.room .room-title.in .aws { fill: #86efac; }
+svg.room .room-title.out .aws { fill: #fca5a5; }
+svg.room .room-title .metro { fill: #cbd5e1; font-weight: 400; font-style: italic; font-size: 12px; }
+svg.room .room-header { font-size: 12px; font-weight: 700; }
+svg.room .room-header .aws { fill: #fbbf24; }
+svg.room .room-header .metro { fill: #a8a29e; font-weight: 400; font-style: italic; font-size: 11px; }
+svg.room .header-strip { fill: #fbbf24; }
+svg.room .plaque-mark { fill: #cbd5e1; }
+svg.room .plaque-text { fill: #e2e8f0; font-size: 12px; }
+svg.room .room-empty { fill: #94a3b8; font-size: 12px; font-style: italic; }
+svg.room .door-frame { fill: #0b1220; stroke: #94a3b8; stroke-width: 1.5; }
+svg.room .door-arms path { stroke: #cbd5e1; stroke-width: 2.5; stroke-linecap: round; }
+svg.room .door-arms { transform-box: fill-box; transform-origin: center; }
+svg.room .light { stroke: #0b1220; stroke-width: 1; }
+svg.room .door-label { font-size: 12px; font-weight: 700; }
+svg.room .room-path { stroke: #60a5fa; stroke-width: 3; stroke-dasharray: 5 5; stroke-linecap: round; stroke-linejoin: round; }
+svg.room.through .room-path { stroke: #22c55e; }
+svg.room .train .top { stroke: #1e3a8a; stroke-width: .8; }
+svg.room .room-back { cursor: pointer; }
+svg.room .room-back rect { fill: #1e293b; stroke: #64748b; stroke-width: 1.5; }
+svg.room .room-back:hover rect { stroke: #facc15; }
+svg.room .room-back:focus-visible { outline: 2px solid #facc15; outline-offset: 2px; }
+svg.room .room-back-text { fill: #f1f5f9; font-size: 12px; font-weight: 600; stroke: none; }
+/* stopped: the barrier drops, then the missing rule's slot, then the ✕ */
+svg.room .barrier path { stroke: #ef4444; stroke-width: 6; stroke-linecap: round; }
+svg.room .barrier { opacity: 0; transform: translateY(-26px); }
+svg.room .missing, svg.room .door-cross { opacity: 0; }
+svg.room.stopped .room-empty.yields { opacity: 0; transition: opacity 300ms 300ms; }
+svg.room.stopped .barrier { opacity: 1; transform: none; transition: transform 320ms cubic-bezier(.5, 0, .9, .4), opacity 120ms; }
+svg.room.stopped .missing { opacity: 1; transition: opacity 400ms 450ms; }
+svg.room.stopped .door-cross { opacity: 1; transition: opacity 300ms 950ms; }
+svg.room .missing-slot { fill: rgba(250, 204, 21, .12); stroke: #facc15; stroke-width: 1.6; stroke-dasharray: 5 3; }
+svg.room .missing-text { fill: #fde047; font-size: 12px; font-weight: 700; }
+svg.room .missing-mark { fill: none; stroke: #facc15; stroke-width: 1.4; stroke-dasharray: 3 2; }
+/* through: the turnstile spins and the plaque the engine named lights green */
+svg.room:not(.through) .lit-mark { display: none; }
+svg.room.through .plaque.lit .plaque-text { fill: #4ade80; font-weight: 700; transition: fill 300ms 200ms; }
+svg.room.through .plaque-mark.lit { fill: #22c55e; }
+svg.room.through .door-arms { animation: door-spin 700ms ease-out; }
+@keyframes door-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+svg.room.story-done *, svg.room.story-done .room-scene { transition: none !important; animation: none !important; }
+/* the zoom into a room: the building's roof lifts off */
+svg.iso .building .roof { transition: transform 450ms ease-in, opacity 450ms ease-in; }
+svg.iso .building.lifting .roof { transform: translateY(-40px); opacity: 0; }
+svg.zooming { pointer-events: none; }
+/* "Look inside": an arriving trip's server turnstile pulses three times */
+svg .turnstile.look-inside .turnstile-box { stroke: #facc15; stroke-width: 2.5; animation: look-pulse 900ms ease-in-out 3; }
+svg .turnstile.look-inside.settled .turnstile-box { animation: none; }
+@keyframes look-pulse { 50% { filter: drop-shadow(0 0 8px rgba(250, 204, 21, 1)); } }
+svg .look-inside-label {
+  fill: #facc15; font-size: 11px; font-weight: 700; pointer-events: none;
+  paint-order: stroke; stroke: #0b1220; stroke-width: 4px; stroke-linejoin: round;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-reduced-motion: reduce) {
+  svg.room *, svg.room .room-scene, svg .turnstile.look-inside .turnstile-box, svg.iso .building .roof { transition: none !important; animation: none !important; }
+}

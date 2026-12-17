@@ -127,8 +127,19 @@ export function clickBuilding(view: View, buildingId: string): View {
   return { ...view, filter: same ? null : { kind: "building", buildingId } };
 }
 
+// Picks the stop's first trip, by the same room rules as selectTrip: any
+// room closes, and a different trip forgets that the person left a room.
 export function clickStop(view: View, carIds: string[]): View {
-  return { ...view, selected: carIds[0] ?? view.selected, filter: { kind: "stop", carIds }, inspect: carIds.length ? null : view.inspect };
+  const selected = carIds[0] ?? view.selected;
+  const changed = selected !== view.selected;
+  return {
+    ...view,
+    selected,
+    filter: { kind: "stop", carIds },
+    inspect: carIds.length ? null : view.inspect,
+    room: null,
+    leftRoomFor: changed ? null : view.leftRoomFor,
+  };
 }
 
 // Which view draws the map. City is the default; the person's pick is

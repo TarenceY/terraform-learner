@@ -115,6 +115,19 @@ const BOOTH = { halfW: 11, halfD: 9 };
 
 export type CityBox = { x: number; y: number; width: number; height: number };
 
+// The box a server's building fills on screen, from the ground under its
+// plot up to its roof: what the zoom into its room flies to.
+export function cityBuildingBox(lay: Layout, buildingId: string): Box {
+  const rect = lay.buildings.find((b) => b.id === buildingId);
+  if (!rect) throw new Error(`no building ${buildingId}`);
+  const ps = [0, HEIGHT.platform + HEIGHT.building + ROOF].flatMap((z) => corners(rect).map((c) => cityPoint(c, z)));
+  const xs = ps.map((p) => p.x);
+  const ys = ps.map((p) => p.y);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
 // The box everything drawn fits in, with a 40-unit margin all round. The
 // camera (camera.ts) fits and zooms within it.
 export function cityBounds(lay: Layout): CityBox {
@@ -537,10 +550,11 @@ function gateFor(lay: Layout, r: Road): Point {
 }
 
 function drawBuilding(L: Layers, b: Building, foot: Rect, opts: MapOptions): void {
-  const g = el("g", { class: `building clickable${b.id === opts.highlight ? " highlight" : ""}` }, L.buildings);
+  const g = el("g", { class: `building clickable${b.id === opts.highlight ? " highlight" : ""}`, "data-building": b.id }, L.buildings);
   actionable(g, `Show trips from ${b.label}`, () => opts.onBuildingClick(b.id));
   box(g, foot, HEIGHT.platform, HEIGHT.building, WALLS);
-  box(g, { x: foot.x - 3, y: foot.y - 3, w: foot.w + 6, h: foot.h + 6 }, HEIGHT.platform + HEIGHT.building, ROOF, ROOF_FACES);
+  // The roof lifts off as the map zooms into the room (main.ts, CSS).
+  box(g, { x: foot.x - 3, y: foot.y - 3, w: foot.w + 6, h: foot.h + 6 }, HEIGHT.platform + HEIGHT.building, ROOF, ROOF_FACES).setAttribute("class", "roof");
   title(g, `Instance (server) ${b.id}\nSecurity groups (ticket gates): ${b.doors.join(", ") || "none"}`);
   const roof = roofPoint(foot);
   keep(text(L.labels, shift(roof, 0, NAME_DY), b.label, "building-label", "middle"));

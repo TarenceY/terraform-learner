@@ -7,9 +7,11 @@ import { renderBoard } from "./board.js";
 import { BUTTON_STEP, attachCamera, overlaps, type Box, type Camera } from "./camera.js";
 import { portColours } from "./colours.js";
 import { loadEngine, type Engine } from "./engine.js";
-import { cityTrain, renderCity } from "./city.js";
+import { cityBuildingBox, cityTrain, renderCity } from "./city.js";
 import { layout, routeFor } from "./layout.js";
-import { plainTrain, renderPlain } from "./plain.js";
+import { plainBuildingBox, plainTrain, renderPlain } from "./plain.js";
+import { roomModel } from "./room.js";
+import { clearRoom, renderRoom, zoomInto } from "./roomScene.js";
 import { gateDetails, renderPanel } from "./panel.js";
 import type { Car, EngineError, Probe, Scene } from "./types.js";
 import { runTrain, shouldAnimate, trainDuration } from "./train.js";
@@ -19,10 +21,15 @@ import {
   clickStop,
   filterTrips,
   inspectGate,
+  leaveRoom,
   loadMapMode,
+  lookInsideTarget,
+  openRoom,
+  pressEscape,
   reconcile,
   saveMapMode,
   selectTrip,
+  shouldAutoZoom,
   type MapMode,
   type View,
 } from "./view.js";
@@ -81,6 +88,20 @@ let drawnRoute: string | null = null; // the trip the map shows now
 // other redraw, typing included, keeps the view.
 let camera: Camera | null = null;
 let fitNext = true;
+// The server room (roomScene.ts) is drawn in the same svg as the map. The
+// room the svg shows now; the map view it was zoomed in from, which
+// leaving goes back to; a zoom under way; a room just left by Back or
+// Escape (it zooms back out and gives focus back to that turnstile); and
+// a room Replay closed, to open again once the replayed run ends.
+let roomShown: string | null = null;
+let zoomedFrom: { box: Box; mode: MapMode } | null = null;
+let stopZoom: (() => void) | null = null;
+let leaving: string | null = null;
+let replayRoom: { carId: string | null; room: string } | null = null;
+const ZOOM_MS = 600;
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // The browser's storage, or null where it's blocked.
 function local(): Storage | null {
@@ -119,6 +140,8 @@ function selectedCar(): Car | null {
 function draw(): void {
   replay.hidden = view.selected === null;
   if (!scene) {
+    clearRoom(svg);
+    roomShown = null;
     svg.replaceChildren();
     board.replaceChildren();
     renderPanel(panel, null, sceneText);
@@ -142,6 +165,7 @@ function draw(): void {
     },
     (id) => {
       hovered = id;
+      if (view.room) return; // the room shows the selected trip only
       // Leaving the lane of the selected trip changes nothing on the map,
       // so a train that's running keeps going.
       if ((hovered ?? view.selected) !== drawnRoute) drawMap();
@@ -154,7 +178,20 @@ function drawMap(): void {
   if (!scene) return;
   stopTrain?.();
   stopTrain = null;
-  svg.classList.remove("train-running");
+  const wasZooming = stopZoom !== null;
+  stopZoom?.();
+  stopZoom = null;
+  svg.classList.remove("train-running", "zooming");
+  if (view.selected === null) lastAnimated = null;
+  if (view.room) replayRoom = null;
+  // A redraw (typing, the City | Plain switch) keeps the room open, in its
+  // finished state, with the camera where it was.
+  if (view.room && roomShown === view.room) {
+    drawRoom(false);
+    return;
+  }
+  if (roomShown) clearRoom(svg);
+  roomShown = null;
   const current = scene;
   const lay = layout(current);
   const routeId = hovered ?? view.selected;
@@ -179,6 +216,14 @@ function drawMap(): void {
     },
   });
   frame(drawn);
+  if (leaving) backOut(lay, leaving);
+
+  // A room to open: a turnstile was clicked, or a redraw cut a zoom short.
+  if (view.room) {
+    lastAnimated = view.selected;
+    enterRoom(lay, view.room, !wasZooming && !reducedMotion());
+    return;
+  }
 
   // The train is on the selected trip only (not one previewed by hovering a
   // lane). It runs only when the trip is newly picked or Replay was pressed:
@@ -193,19 +238,122 @@ function drawMap(): void {
   if (!route) return;
   const place =
     mapMode === "city" ? cityTrain(svg, lay, route.reached, route.stopped) : plainTrain(svg, route.reached, route.stopped);
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const duration = trainDuration(route.reached, reduced);
+  const duration = trainDuration(route.reached, reducedMotion());
   // Otherwise (a redraw, or reduced motion) the train is parked at its end
   // and the route is drawn complete, just as a finished run leaves it.
   if (!animate || duration === 0) {
     place(1);
+    afterRun(lay, false);
     return;
   }
   svg.classList.add("train-running");
   stopTrain = runTrain(duration, (t) => {
     place(t);
-    if (t >= 1) svg.classList.remove("train-running");
+    if (t >= 1) {
+      svg.classList.remove("train-running");
+      stopTrain = null;
+      afterRun(lay, true);
+    }
   });
+}
+
+// The map run is over (or a redraw parked the train). A trip stopped at a
+// security group opens that server's room, zooming in after a run that
+// just played; one that arrives gets the "Look inside" hint instead.
+function afterRun(lay: ReturnType<typeof layout>, played: boolean): void {
+  if (!scene) return;
+  const car = selectedCar();
+  const again = replayRoom && replayRoom.carId === view.selected ? replayRoom.room : null;
+  replayRoom = null;
+  const target = again ?? shouldAutoZoom(view, car, scene);
+  if (target) {
+    view = openRoom(view, target);
+    enterRoom(lay, target, played && !reducedMotion());
+    return;
+  }
+  if (car) showHint(car, played);
+}
+
+// The pulsing turnstile and its "Look inside" label. Only the run that
+// just ended pulses; a redraw shows the label, settled.
+function showHint(car: Car, pulse: boolean): void {
+  const id = lookInsideTarget(car);
+  const g = id ? svg.querySelector<SVGGElement>(`.turnstile[data-building="${CSS.escape(id)}"]`) : null;
+  if (!g) return;
+  g.classList.add("look-inside");
+  if (!pulse) g.classList.add("settled");
+  const box = (g.querySelector(".turnstile-box") as SVGGraphicsElement | null)?.getBBox();
+  if (!box) return;
+  const label = document.createElementNS(SVG_NS, "text");
+  label.setAttribute("x", (box.x + box.width + 5).toFixed(1));
+  label.setAttribute("y", (box.y + box.height / 2 + 4).toFixed(1));
+  label.setAttribute("class", "look-inside-label");
+  // A hint that faded out when fitted would hint at nothing, so it stays
+  // drawn at any zoom, like the ✕ marks.
+  label.setAttribute("data-keep", "");
+  label.textContent = "Look inside";
+  svg.appendChild(label);
+}
+
+// Flies the map's camera into the server's building, lifting its roof (City),
+// then draws its room. Without animation, the room is drawn at once.
+function enterRoom(lay: ReturnType<typeof layout>, id: string, animate: boolean): void {
+  if (!camera) return;
+  zoomedFrom = { box: camera.get(), mode: mapMode };
+  if (!animate) {
+    drawRoom(false);
+    return;
+  }
+  const to = mapMode === "city" ? cityBuildingBox(lay, id) : plainBuildingBox(lay, id);
+  svg.querySelector(`.building[data-building="${CSS.escape(id)}"]`)?.classList.add("lifting");
+  svg.classList.add("zooming");
+  stopZoom = zoomInto(svg, camera.get(), to, ZOOM_MS, () => {
+    stopZoom = null;
+    svg.classList.remove("zooming");
+    drawRoom(true);
+  });
+}
+
+// Draws the open room. A room that just opened fits and takes the focus,
+// and plays its story if `play`; a redraw lands finished and keeps the view.
+function drawRoom(play: boolean): void {
+  if (!scene || !view.room || !camera) return;
+  const opened = roomShown !== view.room;
+  const model = roomModel(scene, view.room, selectedCar());
+  const bounds = renderRoom(svg, model, { reduced: !play || reducedMotion(), onBack: leave });
+  roomShown = view.room;
+  camera.setContent(bounds);
+  if (opened) {
+    camera.fit();
+    svg.querySelector<SVGGElement>(".room-back")?.focus();
+  } else {
+    camera.set(camera.get());
+  }
+}
+
+// Back to the city (the button, or the first Escape).
+function leave(): void {
+  if (!view.room) return;
+  leaving = view.room;
+  view = leaveRoom(view);
+  hovered = null;
+  draw();
+}
+
+// After leaving: the map zooms back out from the building to the view it
+// was zoomed in from (a cut with reduced motion), and the server's
+// turnstile gets the focus back.
+function backOut(lay: ReturnType<typeof layout>, id: string): void {
+  leaving = null;
+  if (camera && !reducedMotion() && lay.buildings.some((b) => b.id === id)) {
+    const to = camera.get();
+    const from = mapMode === "city" ? cityBuildingBox(lay, id) : plainBuildingBox(lay, id);
+    stopZoom = zoomInto(svg, from, to, ZOOM_MS, () => {
+      stopZoom = null;
+      camera?.set(to);
+    });
+  }
+  svg.querySelector<SVGGElement>(`.turnstile[data-building="${CSS.escape(id)}"]`)?.focus();
 }
 
 // Points the camera at what was just drawn: fitted for a new scene, else
@@ -217,7 +365,11 @@ function frame(drawn: Box): void {
     return;
   }
   camera.setContent(drawn);
-  if (fitNext || !overlaps(camera.get(), drawn)) camera.fit();
+  // Back from a room (or a zoom into one cut short): the view from before.
+  const back = zoomedFrom;
+  zoomedFrom = null;
+  if (back && !fitNext && back.mode === mapMode) camera.set(back.box);
+  else if (fitNext || !overlaps(camera.get(), drawn)) camera.fit();
   else camera.set(camera.get());
   fitNext = false;
 }
@@ -323,8 +475,14 @@ function init(): void {
   zoomIn.addEventListener("click", () => camera?.zoomBy(BUTTON_STEP));
   zoomOut.addEventListener("click", () => camera?.zoomBy(1 / BUTTON_STEP));
   zoomFit.addEventListener("click", () => camera?.fit());
+  // With a room open, Replay plays it all again: the map run, the zoom,
+  // then the room's story.
   replay.addEventListener("click", () => {
     replayPressed = true;
+    if (view.room) {
+      replayRoom = { carId: view.selected, room: view.room };
+      view = { ...view, room: null };
+    }
     drawMap();
   });
   if (examples) {
@@ -335,13 +493,14 @@ function init(): void {
     saveDraft();
     schedule();
   });
-  // Escape lets go of the selected trip, so the map shows every stop again.
+  // Escape steps out one level: out of the room first, then it lets go of
+  // the selected trip, so the map shows every stop again.
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && view.selected) {
-      view = { ...view, selected: null };
-      hovered = null;
-      draw();
-    }
+    if (event.key !== "Escape" || (!view.room && !view.selected)) return;
+    leaving = view.room;
+    view = pressEscape(view);
+    hovered = null;
+    draw();
   });
   const setCode = (visible: boolean) => {
     mainEl.classList.toggle("code-hidden", !visible);

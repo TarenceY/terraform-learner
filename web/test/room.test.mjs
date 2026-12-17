@@ -191,3 +191,67 @@ test("the missing slot sits strictly between the last plaque and the door", () =
   b.gate.groups = [];
   check(roomModel(s, DB, null));
 });
+
+// ---- Task 6: the boxes the zoom flies to, and the room's drawn box ----
+import { HEIGHT, cityBuildingBox, cityPoint } from "../dist/js/city.js";
+import { plainBuildingBox } from "../dist/js/plain.js";
+import { layout } from "../dist/js/layout.js";
+import { ROOM, roomBounds, roomPoint, storyTrack } from "../dist/js/roomScene.js";
+
+const inside = (box, p, what) =>
+  assert.ok(p.x >= box.x - 1e-9 && p.x <= box.x + box.w + 1e-9 && p.y >= box.y - 1e-9 && p.y <= box.y + box.h + 1e-9, `${what} ${JSON.stringify(p)} in ${JSON.stringify(box)}`);
+
+test("cityBuildingBox holds the building's ground corners and its roof", () => {
+  const lay = layout(scene);
+  for (const r of lay.buildings) {
+    const box = cityBuildingBox(lay, r.id);
+    for (const c of [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x, y: r.y + r.h }, { x: r.x + r.w, y: r.y + r.h }]) {
+      inside(box, cityPoint(c, 0), "ground");
+      inside(box, cityPoint(c, HEIGHT.platform), "platform");
+      inside(box, cityPoint(c, HEIGHT.platform + HEIGHT.building), "roof");
+    }
+  }
+  assert.throws(() => cityBuildingBox(lay, "nope"));
+});
+
+test("plainBuildingBox is the building's layout rect", () => {
+  const lay = layout(scene);
+  for (const r of lay.buildings) assert.deepEqual(plainBuildingBox(lay, r.id), { x: r.x, y: r.y, w: r.w, h: r.h });
+});
+
+test("roomBounds holds every plaque, both doors and the server box (db, stopped)", () => {
+  const s = clone();
+  s.buildings.find((x) => x.id === DB).gate.groups[0].rules_in = Array.from({ length: 12 }, (_, i) => `tcp ${i} from a`);
+  for (const m of [roomModel(scene, DB, stopped), roomModel(s, DB, stopped)]) {
+    const box = roomBounds(m);
+    for (const w of [m.walls.in, m.walls.out]) {
+      for (const p of w.plaques) for (const z of [0, ROOM.wall]) inside(box, roomPoint(p.at, z), "plaque");
+      for (const z of [0, ROOM.wall]) inside(box, roomPoint(w.door, z), "door");
+      inside(box, roomPoint(w.slot, ROOM.plaqueZ), "slot");
+    }
+    const c = { x: m.size.w / 2, y: m.size.d / 2 };
+    const h = ROOM.server.half;
+    for (const dx of [-h, h]) for (const dy of [-h, h]) for (const z of [0, ROOM.server.h]) inside(box, roomPoint({ x: c.x + dx, y: c.y + dy }, z), "server");
+    for (const p of m.story.path) inside(box, roomPoint(p, 0), "path");
+  }
+});
+
+test("storyTrack: a passing Out trip walks on through its door; a stop halts short of it", () => {
+  const through = roomModel(scene, APP, car("aws_instance.app>internet:443"));
+  const t = storyTrack(through);
+  const door = through.walls.out.door;
+  assert.deepEqual(t.slice(0, -1), through.story.path);
+  assert.equal(t.at(-1).x, door.x);
+  assert.ok(t.at(-1).y < door.y, "past the door, outside the room");
+  inside(roomBounds(through), roomPoint(t.at(-1), 0), "walked-out end");
+  const stop = roomModel(scene, DB, stopped);
+  const s = storyTrack(stop);
+  assert.ok(s.at(-1).y > stop.walls.out.door.y, "short of the barrier");
+  const inn = roomModel(scene, DB, arrives);
+  const i = storyTrack(inn);
+  assert.deepEqual(i[0], inn.story.path[0]);
+  const end = i.at(-1);
+  const c = { x: inn.size.w / 2, y: inn.size.d / 2 };
+  assert.ok(Math.abs(end.x - c.x) > ROOM.server.half || Math.abs(end.y - c.y) > ROOM.server.half, "in front of the server, not inside it");
+  assert.equal(storyTrack(roomModel(scene, DB, null)), null);
+});

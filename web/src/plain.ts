@@ -109,6 +109,14 @@ export function cross(parent: Element, x: number, y: number, r: number, arm: num
   el("path", { d: `M${x - arm},${y - arm} L${x + arm},${y + arm} M${x + arm},${y - arm} L${x - arm},${y + arm}`, fill: "none" }, parent);
 }
 
+// The box a server fills on the plain map (its layout rect): what the
+// zoom into its room flies to.
+export function plainBuildingBox(lay: Layout, buildingId: string): Box {
+  const rect = lay.buildings.find((b) => b.id === buildingId);
+  if (!rect) throw new Error(`no building ${buildingId}`);
+  return { x: rect.x, y: rect.y, w: rect.w, h: rect.h };
+}
+
 // Returns the box it drew in, for the camera (camera.ts) to fit and zoom.
 export function renderPlain(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOptions): Box {
   const drawn: Box = { x: 0, y: 0, w: lay.width, h: lay.height };
