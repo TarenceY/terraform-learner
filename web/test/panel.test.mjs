@@ -62,3 +62,13 @@ test("both views name a custom fence by its address, with the metro word for its
   const open = guardedDb.guard_rules.map((g) => ({ ...g, allows_all: true }));
   assert.equal(fenceMetro(district("aws_subnet.db"), open).metro, "zone barrier");
 });
+
+test("a server with two groups gets each group's own Terraform lines, never the span between", () => {
+  const scene = structuredClone(guardedDb);
+  const web = scene.buildings.find((b) => b.id === "aws_instance.web");
+  const db = guardedDb.buildings.find((b) => b.id === "aws_instance.db");
+  web.gate.groups = [web.gate.groups[0], db.gate.groups[0]];
+  const d = gateDetails(scene, { kind: "turnstile", buildingId: "aws_instance.web" });
+  assert.equal(d.codeLines, null);
+  assert.deepEqual(d.sections.map((s) => s.codeLines), [[91, 100], [124, 133]]);
+});

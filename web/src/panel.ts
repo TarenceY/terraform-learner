@@ -10,7 +10,7 @@ import type { Inspect } from "./view.js";
 export type GateDetails = {
   title: string;
   subtitle: string;
-  sections: { heading: string; lines: string[] }[];
+  sections: { heading: string; lines: string[]; codeLines?: [number, number] | null }[];
   codeLines: [number, number] | null;
 };
 
@@ -23,7 +23,6 @@ export function gateDetails(scene: Scene, target: Inspect): GateDetails | null {
   if (target.kind === "turnstile") {
     const b = scene.buildings.find((x) => x.id === target.buildingId);
     if (!b) return null;
-    const lines = b.gate.groups.map((g) => g.lines).filter((l): l is [number, number] => l !== null);
     return {
       title: `${b.label} · security groups`,
       subtitle: `In: ${LIGHT[b.gate.inbound].words}. Out: ${LIGHT[b.gate.outbound].words}.`,
@@ -31,9 +30,12 @@ export function gateDetails(scene: Scene, target: Inspect): GateDetails | null {
         ? b.gate.groups.map((g) => ({
             heading: `${g.label} (${g.id})`,
             lines: ["In:", ...orNothing(g.rules_in), "Out:", ...orNothing(g.rules_out)],
+            codeLines: g.lines,
           }))
         : [{ heading: "No security group", lines: ["nothing in or out"] }],
-      codeLines: lines.length ? [Math.min(...lines.map((l) => l[0])), Math.max(...lines.map((l) => l[1]))] : null,
+      // One group: its lines. Several: each section carries its own, since the
+      // span between them can hold groups that aren't on this server.
+      codeLines: b.gate.groups.length === 1 ? b.gate.groups[0].lines : null,
     };
   }
   const d = scene.districts.find((x) => x.id === target.districtId);
@@ -106,8 +108,13 @@ function renderGate(el: HTMLElement, d: GateDetails, sourceText: string): void {
     const list = node("ul", undefined, "gate-rules");
     for (const line of section.lines) list.append(node("li", line, line.endsWith(":") ? "gate-label" : undefined));
     el.append(list);
+    if (section.codeLines) {
+      const code = dropdown("Show the Terraform");
+      code.append(codeBlock(sourceText, section.codeLines));
+      el.append(code);
+    }
   }
-  if (d.codeLines) {
+  if (d.codeLines && !d.sections.some((s) => s.codeLines)) {
     const code = dropdown("Show the Terraform");
     code.append(codeBlock(sourceText, d.codeLines));
     el.append(code);
