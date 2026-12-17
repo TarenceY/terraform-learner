@@ -6,12 +6,20 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { HEIGHT, ISO_SCALE, cityBounds, cityPoint, cityStopMarks } from "../dist/js/city.js";
+import { HEIGHT, ISO_SCALE, cityBounds, cityPoint, cityServerBoxes, cityStopMarks } from "../dist/js/city.js";
 import { layout, stopClusters } from "../dist/js/layout.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const load = (name) => JSON.parse(readFileSync(join(here, name), "utf8"));
-const scenes = { "three-tier": load("three-tier.scene.json"), "guarded-db": load("guarded-db.scene.json") };
+const scenes = {
+  "three-tier": load("three-tier.scene.json"),
+  "guarded-db": load("guarded-db.scene.json"),
+  "broken-net": load("broken-net.scene.json"),
+  "nacl-trap": load("nacl-trap.scene.json"),
+  natpriv: load("natpriv.scene.json"),
+  // two servers in one subnet, and a second VPC
+  twovpc: load("twovpc.scene.json"),
+};
 const close = (a, b) => Math.abs(a - b) < 1e-9;
 
 test("the constants", () => {
@@ -69,3 +77,29 @@ for (const [name, scene] of Object.entries(scenes)) {
     });
   });
 }
+
+const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+for (const [name, scene] of Object.entries(scenes)) {
+  test(`${name}: no server's name, turnstile, sign or stop mark overlaps another server's`, () => {
+    const lay = layout(scene);
+    const boxes = cityServerBoxes(scene, lay);
+    const ids = Object.keys(boxes);
+    assert.equal(ids.length, scene.buildings.length);
+    for (const a of ids)
+      for (const b of ids) {
+        if (a >= b) continue;
+        for (const p of boxes[a])
+          for (const q of boxes[b])
+            assert.ok(!hit(p, q), `${a} ${p.what} ${JSON.stringify(p)} overlaps ${b} ${q.what} ${JSON.stringify(q)}`);
+      }
+  });
+}
+
+test("the servers that share a subnet are what the overlap check is for", () => {
+  for (const name of ["broken-net", "twovpc"]) {
+    const counts = {};
+    for (const b of scenes[name].buildings) counts[b.district] = (counts[b.district] ?? 0) + 1;
+    assert.ok(Object.values(counts).some((n) => n > 1), name);
+  }
+});

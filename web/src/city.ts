@@ -168,6 +168,59 @@ function markAbove(role: Role, at: Point): Point {
   return { x: at.x, y: at.y - TURNSTILE_Z * ISO_SCALE - TURNSTILE.halfH - SIGN_GAP - SIGN_H - STOP_MARK_R };
 }
 
+// ---- where a server's words, lights and stop mark go ----
+
+// The roof's middle, where the server's name and "instance · server" stand.
+function roofPoint(foot: Rect): Point {
+  return cityPoint({ x: foot.x + foot.w / 2, y: foot.y + foot.h / 2 }, HEIGHT.platform + HEIGHT.building + ROOF);
+}
+
+// The middle of the turnstile's lights.
+function turnstilePoint(door: Point): Point {
+  return cityPoint(door, HEIGHT.platform + TURNSTILE_Z);
+}
+
+const NAME_DY = -3; // the server's name, above the roof's middle
+const KIND_DY = 12; // "instance · server", below it
+const KIND_WORDS = "instance · server";
+const SIGN_DY = -TURNSTILE.halfH - SIGN_GAP; // the security-group sign's baseline
+const signWords = (b: Building) => b.gate.groups.map((grp) => grp.label).join(", ") || "no security group";
+
+export type ScreenBox = { what: string; x: number; y: number; w: number; h: number };
+
+// A rough box for a line of text: about 0.62em a character is wide enough
+// for the bold system font at these sizes.
+function textBox(what: string, at: Point, value: string, size: number, anchor: "start" | "middle" | "end"): ScreenBox {
+  const w = value.length * size * 0.62;
+  const x = anchor === "start" ? at.x : anchor === "middle" ? at.x - w / 2 : at.x - w;
+  return { what, x, y: at.y - size, w, h: size * 1.3 };
+}
+
+// Every server's always-on pieces in the city view, in screen units: its
+// name and kind on the roof, its turnstile, its security-group sign, and
+// the room a stop mark at its door takes (with its count bubble). The
+// renderer draws them at these same points; the test checks no two
+// servers' pieces overlap.
+export function cityServerBoxes(scene: Scene, lay: Layout): Record<string, ScreenBox[]> {
+  const out: Record<string, ScreenBox[]> = {};
+  const byId = Object.fromEntries(scene.buildings.map((b) => [b.id, b]));
+  for (const rect of lay.buildings) {
+    const b = byId[rect.id];
+    const roof = roofPoint(buildingFoot(rect));
+    const c = turnstilePoint(lay.doors[rect.id]);
+    const mark = markAbove("door", cityPoint(lay.doors[rect.id], HEIGHT.platform));
+    out[rect.id] = [
+      textBox("name", shift(roof, 0, NAME_DY), b.label, 13, "middle"),
+      textBox("kind", shift(roof, 0, KIND_DY), KIND_WORDS, 12, "middle"),
+      { what: "turnstile", x: c.x - TURNSTILE.halfW, y: c.y - TURNSTILE.halfH, w: 2 * TURNSTILE.halfW, h: 2 * TURNSTILE.halfH },
+      textBox("sign", shift(c, 0, SIGN_DY), signWords(b), 12, "middle"),
+      // the ✕ and, up and to its right, the count bubble (drawStopBadge)
+      { what: "stop mark", x: mark.x - STOP_MARK_R, y: mark.y - 21, w: STOP_MARK_R + 22, h: 21 + STOP_MARK_R },
+    ];
+  }
+  return out;
+}
+
 // ---- SVG helpers ----
 
 function el<K extends keyof SVGElementTagNameMap>(
@@ -418,9 +471,9 @@ function drawBuilding(L: Layers, b: Building, foot: Rect, opts: MapOptions): voi
   box(g, foot, HEIGHT.platform, HEIGHT.building, WALLS);
   box(g, { x: foot.x - 3, y: foot.y - 3, w: foot.w + 6, h: foot.h + 6 }, HEIGHT.platform + HEIGHT.building, ROOF, ROOF_FACES);
   title(g, `Instance (server) ${b.id}\nSecurity groups (ticket gates): ${b.doors.join(", ") || "none"}`);
-  const roof = cityPoint({ x: foot.x + foot.w / 2, y: foot.y + foot.h / 2 }, HEIGHT.platform + HEIGHT.building + ROOF);
-  text(L.labels, shift(roof, 0, -3), b.label, "building-label", "middle");
-  awsThenMetro(L.labels, shift(roof, 0, 12), "instance", "server", "building-kind", "middle");
+  const roof = roofPoint(foot);
+  text(L.labels, shift(roof, 0, NAME_DY), b.label, "building-label", "middle");
+  awsThenMetro(L.labels, shift(roof, 0, KIND_DY), "instance", "server", "building-kind", "middle");
 }
 
 // Two lights on a post at a server's door: trips in on the left, out on
@@ -429,7 +482,7 @@ function drawTurnstile(L: Layers, b: Building, door: Point, opts: MapOptions): v
   // After the front fences, which would otherwise hide a light.
   const g = el("g", { class: "turnstile", "data-building": b.id }, L.front);
   const foot = cityPoint(door, HEIGHT.platform);
-  const c = cityPoint(door, HEIGHT.platform + TURNSTILE_Z);
+  const c = turnstilePoint(door);
   el("line", { x1: foot.x.toFixed(1), y1: foot.y.toFixed(1), x2: c.x.toFixed(1), y2: c.y.toFixed(1), class: "turnstile-post" }, g);
   el("rect", {
     x: (c.x - TURNSTILE.halfW).toFixed(1),
@@ -447,10 +500,9 @@ function drawTurnstile(L: Layers, b: Building, door: Point, opts: MapOptions): v
   }
   title(g, turnstileTitle(b));
   actionable(g, turnstileAria(b), () => opts.onInspect({ kind: "turnstile", buildingId: b.id }));
-  const name = b.gate.groups.map((grp) => grp.label).join(", ") || "no security group";
   // A sign over the door: the only clear spot, between the stop mark at
   // the fence gap below and the next subnet's building to the right.
-  text(L.labels, shift(c, 0, -TURNSTILE.halfH - SIGN_GAP), name, "sg-label", "middle");
+  text(L.labels, shift(c, 0, SIGN_DY), signWords(b), "sg-label", "middle");
 }
 
 function drawBooth(L: Layers, id: string, at: Point): void {

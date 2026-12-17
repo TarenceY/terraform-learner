@@ -1,0 +1,1036 @@
+{
+ "cities": [
+  {
+   "id": "aws_vpc.main",
+   "label": "nacl-trap-vpc",
+   "cidr": "10.0.0.0/16",
+   "gate": "aws_internet_gateway.igw"
+  }
+ ],
+ "districts": [
+  {
+   "id": "aws_subnet.trapped",
+   "city": "aws_vpc.main",
+   "label": "nacl-trap-trapped-subnet",
+   "cidr": "10.0.1.0/24",
+   "public": true,
+   "guard": "aws_network_acl.trapped",
+   "exit": {
+    "kind": "two-way",
+    "via": "aws_internet_gateway.igw",
+    "route_table": "aws_route_table.public"
+   }
+  },
+  {
+   "id": "aws_subnet.correct",
+   "city": "aws_vpc.main",
+   "label": "nacl-trap-correct-subnet",
+   "cidr": "10.0.2.0/24",
+   "public": true,
+   "guard": "aws_network_acl.correct",
+   "exit": {
+    "kind": "two-way",
+    "via": "aws_internet_gateway.igw",
+    "route_table": "aws_route_table.public"
+   }
+  },
+  {
+   "id": "aws_subnet.shadowed",
+   "city": "aws_vpc.main",
+   "label": "nacl-trap-shadowed-subnet",
+   "cidr": "10.0.3.0/24",
+   "public": true,
+   "guard": "aws_network_acl.shadowed",
+   "exit": {
+    "kind": "two-way",
+    "via": "aws_internet_gateway.igw",
+    "route_table": "aws_route_table.public"
+   }
+  },
+  {
+   "id": "aws_subnet.precedence",
+   "city": "aws_vpc.main",
+   "label": "nacl-trap-precedence-subnet",
+   "cidr": "10.0.4.0/24",
+   "public": true,
+   "guard": "aws_network_acl.precedence",
+   "exit": {
+    "kind": "two-way",
+    "via": "aws_internet_gateway.igw",
+    "route_table": "aws_route_table.public"
+   }
+  },
+  {
+   "id": "aws_subnet.egress_blocked",
+   "city": "aws_vpc.main",
+   "label": "nacl-trap-egress-blocked-subnet",
+   "cidr": "10.0.5.0/24",
+   "public": true,
+   "guard": "aws_network_acl.egress_blocked",
+   "exit": {
+    "kind": "two-way",
+    "via": "aws_internet_gateway.igw",
+    "route_table": "aws_route_table.public"
+   }
+  }
+ ],
+ "buildings": [
+  {
+   "id": "aws_instance.trapped",
+   "district": "aws_subnet.trapped",
+   "label": "trapped",
+   "doors": [
+    "aws_security_group.open_egress"
+   ],
+   "gate": {
+    "inbound": "nothing",
+    "outbound": "anything",
+    "groups": [
+     {
+      "id": "aws_security_group.open_egress",
+      "label": "open_egress",
+      "rules_in": [],
+      "rules_out": [
+       "all traffic to 0.0.0.0/0"
+      ],
+      "lines": [
+       41,
+       50
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.correct",
+   "district": "aws_subnet.correct",
+   "label": "correct",
+   "doors": [
+    "aws_security_group.open_egress"
+   ],
+   "gate": {
+    "inbound": "nothing",
+    "outbound": "anything",
+    "groups": [
+     {
+      "id": "aws_security_group.open_egress",
+      "label": "open_egress",
+      "rules_in": [],
+      "rules_out": [
+       "all traffic to 0.0.0.0/0"
+      ],
+      "lines": [
+       41,
+       50
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.shadowed",
+   "district": "aws_subnet.shadowed",
+   "label": "shadowed",
+   "doors": [
+    "aws_security_group.open_egress"
+   ],
+   "gate": {
+    "inbound": "nothing",
+    "outbound": "anything",
+    "groups": [
+     {
+      "id": "aws_security_group.open_egress",
+      "label": "open_egress",
+      "rules_in": [],
+      "rules_out": [
+       "all traffic to 0.0.0.0/0"
+      ],
+      "lines": [
+       41,
+       50
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.precedence",
+   "district": "aws_subnet.precedence",
+   "label": "precedence",
+   "doors": [
+    "aws_security_group.open_egress"
+   ],
+   "gate": {
+    "inbound": "nothing",
+    "outbound": "anything",
+    "groups": [
+     {
+      "id": "aws_security_group.open_egress",
+      "label": "open_egress",
+      "rules_in": [],
+      "rules_out": [
+       "all traffic to 0.0.0.0/0"
+      ],
+      "lines": [
+       41,
+       50
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.egress_blocked",
+   "district": "aws_subnet.egress_blocked",
+   "label": "egress_blocked",
+   "doors": [
+    "aws_security_group.open_egress"
+   ],
+   "gate": {
+    "inbound": "nothing",
+    "outbound": "anything",
+    "groups": [
+     {
+      "id": "aws_security_group.open_egress",
+      "label": "open_egress",
+      "rules_in": [],
+      "rules_out": [
+       "all traffic to 0.0.0.0/0"
+      ],
+      "lines": [
+       41,
+       50
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "gateways": [],
+ "guard_rules": [
+  {
+   "id": "aws_network_acl.trapped",
+   "allows_all": false,
+   "rules_in": [
+    "100 allow tcp 443 from 0.0.0.0/0",
+    "* deny all traffic"
+   ],
+   "rules_out": [
+    "100 allow tcp 443 to 0.0.0.0/0",
+    "* deny all traffic"
+   ],
+   "lines": [
+    66,
+    88
+   ]
+  },
+  {
+   "id": "aws_network_acl.correct",
+   "allows_all": false,
+   "rules_in": [
+    "100 allow tcp 443 from 0.0.0.0/0",
+    "110 allow tcp 1024-65535 from 0.0.0.0/0",
+    "* deny all traffic"
+   ],
+   "rules_out": [
+    "100 allow tcp 443 to 0.0.0.0/0",
+    "* deny all traffic"
+   ],
+   "lines": [
+    112,
+    142
+   ]
+  },
+  {
+   "id": "aws_network_acl.shadowed",
+   "allows_all": false,
+   "rules_in": [
+    "80 allow tcp 443 from 0.0.0.0/0",
+    "90 deny tcp 1024-65535 from 0.0.0.0/0",
+    "100 allow tcp 1024-65535 from 0.0.0.0/0",
+    "* deny all traffic"
+   ],
+   "rules_out": [
+    "100 allow tcp 443 to 0.0.0.0/0",
+    "* deny all traffic"
+   ],
+   "lines": [
+    169,
+    207
+   ]
+  },
+  {
+   "id": "aws_network_acl.precedence",
+   "allows_all": false,
+   "rules_in": [
+    "100 allow tcp 1024-65535 from 0.0.0.0/0",
+    "200 deny tcp 1024-65535 from 0.0.0.0/0",
+    "* deny all traffic"
+   ],
+   "rules_out": [
+    "100 allow tcp 443 to 0.0.0.0/0",
+    "* deny all traffic"
+   ],
+   "lines": [
+    237,
+    267
+   ]
+  },
+  {
+   "id": "aws_network_acl.egress_blocked",
+   "allows_all": false,
+   "rules_in": [
+    "100 allow tcp 443 from 0.0.0.0/0",
+    "110 allow tcp 1024-65535 from 0.0.0.0/0",
+    "* deny all traffic"
+   ],
+   "rules_out": [
+    "100 allow tcp 80 to 0.0.0.0/0",
+    "* deny all traffic"
+   ],
+   "lines": [
+    298,
+    328
+   ]
+  }
+ ],
+ "cars": [
+  {
+   "id": "aws_instance.correct>internet:443",
+   "source": "aws_instance.correct",
+   "destination": "internet",
+   "port": 443,
+   "protocol": "tcp",
+   "reachable": true,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.correct (eu-west-2b)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.public"
+    },
+    {
+     "gate": "Default route",
+     "passed": true,
+     "detail": "aws_route_table.public routes 0.0.0.0/0"
+    },
+    {
+     "gate": "Gateway",
+     "passed": true,
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0"
+    },
+    {
+     "gate": "NACL",
+     "passed": true,
+     "detail": "aws_network_acl.correct allows the request on port 443 and the reply on 1024-65535"
+    }
+   ],
+   "blocked": null
+  },
+  {
+   "id": "aws_instance.correct>internet:80",
+   "source": "aws_instance.correct",
+   "destination": "internet",
+   "port": 80,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.correct (eu-west-2b)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.public"
+    },
+    {
+     "gate": "Default route",
+     "passed": true,
+     "detail": "aws_route_table.public routes 0.0.0.0/0"
+    },
+    {
+     "gate": "Gateway",
+     "passed": true,
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0"
+    },
+    {
+     "gate": "NACL",
+     "passed": false,
+     "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)"
+    }
+   ],
+   "blocked": {
+    "gate": "NACL",
+    "subject": "aws_network_acl.correct",
+    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)",
+    "fix": "Add an egress rule to aws_network_acl.correct allowing tcp port 80 to the internet, numbered below any deny that matches.",
+    "lines": [
+     112,
+     142
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.correct>internet:22",
+   "source": "aws_instance.correct",
+   "destination": "internet",
+   "port": 22,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.correct (eu-west-2b)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.public"
+    },
+    {
+     "gate": "Default route",
+     "passed": true,
+     "detail": "aws_route_table.public routes 0.0.0.0/0"
+    },
+    {
+     "gate": "Gateway",
+     "passed": true,
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0"
+    },
+    {
+     "gate": "NACL",
+     "passed": false,
+     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)"
+    }
+   ],
+   "blocked": {
+    "gate": "NACL",
+    "subject": "aws_network_acl.correct",
+    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)",
+    "fix": "Add an egress rule to aws_network_acl.correct allowing tcp port 22 to the internet, numbered below any deny that matches.",
+    "lines": [
+     112,
+     142
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.egress_blocked>internet:443",
+   "source": "aws_instance.egress_blocked",
+   "destination": "internet",
+   "port": 443,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.egress_blocked (eu-west-2b)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.public"
+    },
+    {
+     "gate": "Default route",
+     "passed": true,
+     "detail": "aws_route_table.public routes 0.0.0.0/0"
+    },
+    {
+     "gate": "Gateway",
+     "passed": true,
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0"
+    },
+    {
+     "gate": "NACL",
+     "passed": false,
+     "detail": "request blocked: no egress rule allows tcp port 443 to the internet (implicit deny)"
+    }
+   ],
+   "blocked": {
+    "gate": "NACL",
+    "subject": "aws_network_acl.egress_blocked",
+    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "detail": "request blocked: no egress rule allows tcp port 443 to the internet (implicit deny)",
+    "fix": "Add an egress rule to aws_network_acl.egress_blocked allowing tcp port 443 to the internet, numbered below any deny that matches.",
+    "lines": [
+     298,
+     328
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.egress_blocked>internet:80",
+   "source": "aws_instance.egress_blocked",
+   "destination": "internet",
+   "port": 80,
+   "protocol": "tcp",
+   "reachable": true,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.egress_blocked (eu-west-2b)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.public"
+    },
+    {
+     "gate": "Default route",
+     "passed": true,
+     "detail": "aws_route_table.public routes 0.0.0.0/0"
+    },
+    {
+     "gate": "Gateway",
+     "passed": true,
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0"
+    },
+    {
+     "gate": "NACL",
+     "passed": true,
+     "detail": "aws_network_acl.egress_blocked allows the request on port 80 and the reply on 1024-65535"
+    }
+   ],
+   "blocked": null
+  },
+  {
+   "id": "aws_instance.egress_blocked>internet:22",
+   "source": "aws_instance.egress_blocked",
+   "destination": "internet",
+   "port": 22,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.egress_blocked (eu-west-2b)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.public"
+    },
+    {
+     "gate": "Default route",
+     "passed": true,
+     "detail": "aws_route_table.public routes 0.0.0.0/0"
+    },
+    {
+     "gate": "Gateway",
+     "passed": true,
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0"
+    },
+    {
+     "gate": "NACL",
+     "passed": false,
+     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)"
+    }
+   ],
+   "blocked": {
+    "gate": "NACL",
+    "subject": "aws_network_acl.egress_blocked",
+    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)",
+    "fix": "Add an egress rule to aws_network_acl.egress_blocked allowing tcp port 22 to the internet, numbered below any deny that matches.",
+    "lines": [
+     298,
+     328
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.precedence>internet:443",
+   "source": "aws_instance.precedence",
+   "destination": "internet",
+   "port": 443,
+   "protocol": "tcp",
+   "reachable": true,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.precedence (eu-west-2a)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.public"
+    },
+    {
+     "gate": "Default route",
+     "passed": true,
+     "detail": "aws_route_table.public routes 0.0.0.0/0"
+    },
+    {
+     "gate": "Gateway",
+     "passed": true,
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0"
+    },
+    {
+     "gate": "NACL",
+     "passed": true,
+     "detail": "aws_network_acl.precedence allows the request on port 443 and the reply on 1024-65535"
+    }
+   ],
+   "blocked": null
+  },
+  {
+   "id": "aws_instance.precedence>internet:80",
+   "source": "aws_instance.precedence",
+   "destination": "internet",
+   "port": 80,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.precedence (eu-west-2a)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.public"
+    },
+    {
+     "gate": "Default route",
+     "passed": true,
+     "detail": "aws_route_table.public routes 0.0.0.0/0"
+    },
+    {
+     "gate": "Gateway",
+     "passed": true,
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0"
+    },
+    {
+     "gate": "NACL",
+     "passed": false,
+     "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)"
+    }
+   ],
+   "blocked": {
+    "gate": "NACL",
+    "subject": "aws_network_acl.precedence",
+    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)",
+    "fix": "Add an egress rule to aws_network_acl.precedence allowing tcp port 80 to the internet, numbered below any deny that matches.",
+    "lines": [
+     237,
+     267
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.precedence>internet:22",
+   "source": "aws_instance.precedence",
+   "destination": "internet",
+   "port": 22,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.precedence (eu-west-2a)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.public"
+    },
+    {
+     "gate": "Default route",
+     "passed": true,
+     "detail": "aws_route_table.public routes 0.0.0.0/0"
+    },
+    {
+     "gate": "Gateway",
+     "passed": true,
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0"
+    },
+    {
+     "gate": "NACL",
+     "passed": false,
+     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)"
+    }
+   ],
+   "blocked": {
+    "gate": "NACL",
+    "subject": "aws_network_acl.precedence",
+    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)",
+    "fix": "Add an egress rule to aws_network_acl.precedence allowing tcp port 22 to the internet, numbered below any deny that matches.",
+    "lines": [
+     237,
+     267
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.shadowed>internet:443",
+   "source": "aws_instance.shadowed",
+   "destination": "internet",
+   "port": 443,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.shadowed (eu-west-2c)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.public"
+    },
+    {
+     "gate": "Default route",
+     "passed": true,
+     "detail": "aws_route_table.public routes 0.0.0.0/0"
+    },
+    {
+     "gate": "Gateway",
+     "passed": true,
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0"
+    },
+    {
+     "gate": "NACL",
+     "passed": false,
+     "detail": "reply blocked: ingress rule 90 denies tcp ports 1024-65535 from the internet"
+    }
+   ],
+   "blocked": {
+    "gate": "NACL",
+    "subject": "aws_network_acl.shadowed",
+    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "detail": "reply blocked: ingress rule 90 denies tcp ports 1024-65535 from the internet",
+    "fix": "Add an ingress rule to aws_network_acl.shadowed allowing tcp 1024-65535 from the internet, numbered below any deny that matches. NACLs are stateless, so the reply needs its own rule; AWS recommends the whole 1024-65535 range because the reply port depends on the client's operating system.",
+    "lines": [
+     169,
+     207
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.shadowed>internet:80",
+   "source": "aws_instance.shadowed",
+   "destination": "internet",
+   "port": 80,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.shadowed (eu-west-2c)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.public"
+    },
+    {
+     "gate": "Default route",
+     "passed": true,
+     "detail": "aws_route_table.public routes 0.0.0.0/0"
+    },
+    {
+     "gate": "Gateway",
+     "passed": true,
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0"
+    },
+    {
+     "gate": "NACL",
+     "passed": false,
+     "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)"
+    }
+   ],
+   "blocked": {
+    "gate": "NACL",
+    "subject": "aws_network_acl.shadowed",
+    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)",
+    "fix": "Add an egress rule to aws_network_acl.shadowed allowing tcp port 80 to the internet, numbered below any deny that matches.",
+    "lines": [
+     169,
+     207
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.shadowed>internet:22",
+   "source": "aws_instance.shadowed",
+   "destination": "internet",
+   "port": 22,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.shadowed (eu-west-2c)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.public"
+    },
+    {
+     "gate": "Default route",
+     "passed": true,
+     "detail": "aws_route_table.public routes 0.0.0.0/0"
+    },
+    {
+     "gate": "Gateway",
+     "passed": true,
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0"
+    },
+    {
+     "gate": "NACL",
+     "passed": false,
+     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)"
+    }
+   ],
+   "blocked": {
+    "gate": "NACL",
+    "subject": "aws_network_acl.shadowed",
+    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)",
+    "fix": "Add an egress rule to aws_network_acl.shadowed allowing tcp port 22 to the internet, numbered below any deny that matches.",
+    "lines": [
+     169,
+     207
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.trapped>internet:443",
+   "source": "aws_instance.trapped",
+   "destination": "internet",
+   "port": 443,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.trapped (eu-west-2a)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.public"
+    },
+    {
+     "gate": "Default route",
+     "passed": true,
+     "detail": "aws_route_table.public routes 0.0.0.0/0"
+    },
+    {
+     "gate": "Gateway",
+     "passed": true,
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0"
+    },
+    {
+     "gate": "NACL",
+     "passed": false,
+     "detail": "reply blocked: no ingress rule allows tcp ports 1024-65535 from the internet (implicit deny)"
+    }
+   ],
+   "blocked": {
+    "gate": "NACL",
+    "subject": "aws_network_acl.trapped",
+    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "detail": "reply blocked: no ingress rule allows tcp ports 1024-65535 from the internet (implicit deny)",
+    "fix": "Add an ingress rule to aws_network_acl.trapped allowing tcp 1024-65535 from the internet, numbered below any deny that matches. NACLs are stateless, so the reply needs its own rule; AWS recommends the whole 1024-65535 range because the reply port depends on the client's operating system.",
+    "lines": [
+     66,
+     88
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.trapped>internet:80",
+   "source": "aws_instance.trapped",
+   "destination": "internet",
+   "port": 80,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.trapped (eu-west-2a)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.public"
+    },
+    {
+     "gate": "Default route",
+     "passed": true,
+     "detail": "aws_route_table.public routes 0.0.0.0/0"
+    },
+    {
+     "gate": "Gateway",
+     "passed": true,
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0"
+    },
+    {
+     "gate": "NACL",
+     "passed": false,
+     "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)"
+    }
+   ],
+   "blocked": {
+    "gate": "NACL",
+    "subject": "aws_network_acl.trapped",
+    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)",
+    "fix": "Add an egress rule to aws_network_acl.trapped allowing tcp port 80 to the internet, numbered below any deny that matches.",
+    "lines": [
+     66,
+     88
+    ]
+   }
+  },
+  {
+   "id": "aws_instance.trapped>internet:22",
+   "source": "aws_instance.trapped",
+   "destination": "internet",
+   "port": 22,
+   "protocol": "tcp",
+   "reachable": false,
+   "checks": [
+    {
+     "gate": "Subnet",
+     "passed": true,
+     "detail": "sits in aws_subnet.trapped (eu-west-2a)"
+    },
+    {
+     "gate": "Route table",
+     "passed": true,
+     "detail": "governed by aws_route_table.public"
+    },
+    {
+     "gate": "Default route",
+     "passed": true,
+     "detail": "aws_route_table.public routes 0.0.0.0/0"
+    },
+    {
+     "gate": "Gateway",
+     "passed": true,
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+    },
+    {
+     "gate": "Security group",
+     "passed": true,
+     "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0"
+    },
+    {
+     "gate": "NACL",
+     "passed": false,
+     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)"
+    }
+   ],
+   "blocked": {
+    "gate": "NACL",
+    "subject": "aws_network_acl.trapped",
+    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)",
+    "fix": "Add an egress rule to aws_network_acl.trapped allowing tcp port 22 to the internet, numbered below any deny that matches.",
+    "lines": [
+     66,
+     88
+    ]
+   }
+  }
+ ],
+ "ignored": [],
+ "truncated": null
+}
