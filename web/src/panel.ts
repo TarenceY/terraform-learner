@@ -12,6 +12,8 @@ export const SHORT_WHY: Record<string, string> = {
   "Route table": "This subnet has no route table of its own, so there's no line out to the internet.",
   "Default route": "The route table has no 0.0.0.0/0 route: no line leaves town.",
   Gateway: "The 0.0.0.0/0 route doesn't lead to a working internet gateway.",
+  "NAT subnet route": "The NAT gateway's own subnet has no route to an internet gateway, so the exit leads nowhere.",
+  "NAT subnet NACL": "The network ACL on the NAT gateway's subnet blocked it, on the way through or on the way back.",
   "Same VPC": "The servers are in different VPCs: two separate metros with no link between them.",
   "Security group": "The security group lets nothing out on this port to this destination.",
   "Security group (destination)": "The destination's security group lets nothing in on this port from here.",
@@ -53,7 +55,7 @@ export function renderPanel(el: HTMLElement, car: Car | null, sourceText: string
   } else {
     const station = stationFor(b.gate, kind);
     const verdict = node("p", undefined, "verdict blocked");
-    verdict.append(`✕ Stopped at ${station.name}`, node("small", station.aws));
+    verdict.append(`✕ Stopped at the ${station.aws}`, node("small", station.name));
     el.append(verdict, node("p", SHORT_WHY[b.gate] ?? b.detail, "lead"));
     if (b.subject) {
       el.append(node("p", `${b.subject}${b.lines ? `  ·  lines ${b.lines[0]}-${b.lines[1]}` : ""}`, "culprit"));
@@ -90,8 +92,8 @@ export function renderPanel(el: HTMLElement, car: Car | null, sourceText: string
     const station = stationFor(check.gate, kind);
     item.append(
       node("span", check.passed ? "✓ " : "✕ ", "mark"),
-      node("strong", station.name),
-      document.createTextNode(` (${station.aws}): ${check.detail}`),
+      node("strong", station.aws),
+      document.createTextNode(` (${station.name}): ${check.detail}`),
     );
     list.appendChild(item);
   }

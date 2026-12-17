@@ -162,13 +162,15 @@ svg.metro .route { pointer-events: none; } /* drawn on top, but never in the way
 .lane.blocked .lane-outcome small { font-weight: 400; }
 
 .track { display: grid; grid-template-columns: repeat(calc(var(--stations) + 1), 1fr); align-items: center; }
-.station-name { hyphens: auto; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.15; padding: 0 3px; font-size: .68rem; }
-.station-name small { color: #c4c0b8; font-size: .62rem; }
+.station-name { hyphens: auto; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.15; padding: 0 3px; font-size: .75rem; font-weight: 600; }
+.station-name small { color: #c4c0b8; font-size: .7rem; font-weight: 400; }
 .stop { position: relative; height: 24px; display: flex; justify-content: center; align-items: center; }
 .stop::before { content: ""; position: absolute; left: -50%; right: 50%; top: 50%; height: 4px; transform: translateY(-50%); background: var(--line); border-radius: 2px; }
 .stop:first-child::before { display: none; }
 .stop.unreached::before { background: repeating-linear-gradient(90deg, #d6d3d1 0 5px, transparent 5px 9px); height: 2px; }
 .dot { position: relative; z-index: 1; width: 13px; height: 13px; border-radius: 50%; background: #fff; border: 3px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; }
+.stop.skipped::before { background: #d6d3d1; height: 2px; }
+.stop.skipped::after { content: ""; width: 14px; height: 2px; background: #a8a29e; position: relative; z-index: 1; }
 .stop.unreached .dot { border: 2px solid #d6d3d1; width: 9px; height: 9px; }
 .stop.stopped .dot { width: 24px; height: 24px; border-color: var(--block); color: var(--block); font-size: 13px; box-shadow: 0 0 0 4px rgba(239, 68, 68, .15); }
 .stop.terminus.passed .dot { border-color: var(--line); background: var(--line); color: #fff; font-size: 8px; }

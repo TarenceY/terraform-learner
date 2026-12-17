@@ -60,6 +60,8 @@ export const GATE_STOP: Record<string, Role> = {
   "Destination subnet": "junction",
   "Same VPC": "junction",
   Gateway: "cityGate",
+  "NAT subnet route": "cityGate", // Task 4 gives these their own stops
+  "NAT subnet NACL": "cityGate",
   "NACL (destination)": "destGuard",
   "Security group (destination)": "destDoor",
 };

@@ -17,7 +17,8 @@ test("blocked trip: passed up to the stop, stopped once, nothing after", () => {
   assert.deepEqual(states, ["passed", "passed", "passed", "passed", "passed", "passed", "stopped"]);
   const early = lanes["aws_instance.app>internet:443"].stations.map((s) => `${s.gate}:${s.state}`);
   assert.deepEqual(early, ["Subnet:passed", "Route table:passed", "Default route:stopped",
-    "Gateway:unreached", "Security group:unreached", "NACL:unreached"]);
+    "Gateway:unreached", "NAT subnet route:unreached", "NAT subnet NACL:unreached",
+    "Security group:unreached", "NACL:unreached"]);
 });
 
 test("every lane has one stop exactly when the trip is blocked", () => {
@@ -29,7 +30,8 @@ test("every lane has one stop exactly when the trip is blocked", () => {
 
 test("station tables match the engine's check order", () => {
   assert.deepEqual(INTERNET_STATIONS.map(([gate]) => gate),
-    ["Subnet", "Route table", "Default route", "Gateway", "Security group", "NACL"]);
+    ["Subnet", "Route table", "Default route", "Gateway", "NAT subnet route", "NAT subnet NACL",
+      "Security group", "NACL"]);
   assert.deepEqual(PAIR_STATIONS.map(([gate]) => gate),
     ["Subnet", "Destination subnet", "Same VPC", "Security group", "NACL", "NACL (destination)",
       "Security group (destination)"]);
@@ -50,4 +52,36 @@ test("a shared check is named for the kind of trip", () => {
   assert.equal(stationFor("NACL", "pair").name, "Zone barrier out");
   assert.equal(stationFor("Security group", "internet").name, "Ticket gate");
   assert.equal(stationFor("Security group (destination)", "pair").name, "Ticket gate in");
+});
+
+test("an internet-gateway trip skips the two NAT stations", () => {
+  const lane = lanes["aws_instance.web>internet:443"];
+  assert.equal(lane.reachable, true);
+  for (const s of lane.stations) {
+    const nat = s.gate === "NAT subnet route" || s.gate === "NAT subnet NACL";
+    assert.equal(s.state, nat ? "skipped" : "passed", s.gate);
+  }
+});
+
+test("a stopped lane's later stations are unreached, never skipped", () => {
+  const states = lanes["aws_instance.app>internet:443"].stations.map((s) => s.state);
+  assert.ok(!states.includes("skipped"));
+  assert.deepEqual(states.slice(3), Array(5).fill("unreached"));
+});
+
+test("a NAT trip passes through both NAT stations", () => {
+  const checks = ["Subnet", "Route table", "Default route", "Gateway", "NAT subnet route", "NAT subnet NACL",
+    "Security group", "NACL"].map((gate) => ({ gate, passed: true, detail: "ok" }));
+  const nat = { ...scene, cars: [{ ...scene.cars.find((c) => c.destination === "internet"),
+    id: "nat", blocked: null, reachable: true, checks }] };
+  assert.ok(boardLanes(nat)[0].stations.every((s) => s.state === "passed"));
+});
+
+test("the NAT stations are named", () => {
+  assert.equal(stationFor("NAT subnet NACL").aws, "NAT subnet network ACL");
+  assert.equal(stationFor("NAT subnet route").aws, "NAT subnet route");
+  assert.deepEqual(INTERNET_STATIONS.map(([gate]) => gate).slice(3, 7),
+    ["Gateway", "NAT subnet route", "NAT subnet NACL", "Security group"]);
+  assert.equal(GATE_STOP["NAT subnet route"], "cityGate");
+  assert.equal(GATE_STOP["NAT subnet NACL"], "cityGate");
 });

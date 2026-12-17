@@ -17,3 +17,10 @@ test("every station has a one-sentence why", () => {
 test("short whys use metro or AWS words only", () => {
   for (const [gate, text] of Object.entries(SHORT_WHY)) assert.doesNotMatch(text, CITY_WORDS, gate);
 });
+
+test("the NAT gates have their sentences", () => {
+  assert.equal(SHORT_WHY["NAT subnet route"],
+    "The NAT gateway's own subnet has no route to an internet gateway, so the exit leads nowhere.");
+  assert.equal(SHORT_WHY["NAT subnet NACL"],
+    "The network ACL on the NAT gateway's subnet blocked it, on the way through or on the way back.");
+});

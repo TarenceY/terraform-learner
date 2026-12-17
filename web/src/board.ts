@@ -6,7 +6,7 @@
 
 import type { Scene } from "./types.js";
 
-export type StationState = "passed" | "stopped" | "unreached";
+export type StationState = "passed" | "stopped" | "unreached" | "skipped";
 
 export type Station = {
   gate: string; // the engine's check name
@@ -35,6 +35,8 @@ export const INTERNET_STATIONS: StationSpec[] = [
   ["Route table", "Line map", "route table"],
   ["Default route", "Line out of town", "0.0.0.0/0 route"],
   ["Gateway", "Mainline interchange", "internet gateway"],
+  ["NAT subnet route", "NAT booth's line out", "NAT subnet route"],
+  ["NAT subnet NACL", "NAT booth's zone barrier", "NAT subnet network ACL"],
   ["Security group", "Ticket gate", "security group"],
   ["NACL", "Zone barrier", "network ACL"],
 ];
@@ -75,9 +77,12 @@ export function boardLanes(scene: Scene): Lane[] {
       sourceLabel: labels[car.source] ?? car.source,
       destinationLabel: labels[car.destination] ?? car.destination,
       reachable: car.reachable,
-      stations: specs.map(([gate, name, aws]) => {
+      stations: specs.map(([gate, name, aws], i) => {
         const check = checks.get(gate);
-        const state: StationState = !check ? "unreached" : check.passed ? "passed" : "stopped";
+        // No check: "skipped" when a later station was still checked (this
+        // trip never needed it), "unreached" when the trip stopped before it.
+        const later = specs.slice(i + 1).some(([g]) => checks.has(g));
+        const state: StationState = check ? (check.passed ? "passed" : "stopped") : later ? "skipped" : "unreached";
         return { gate, name, aws, state, detail: check?.detail ?? null };
       }),
     };
@@ -140,7 +145,7 @@ export function renderBoard(
     const track = node("span", "track");
     for (const [, name, aws] of specs) {
       const cell = node("span", "station-name");
-      cell.append(node("span", undefined, name), node("small", undefined, aws));
+      cell.append(node("span", undefined, aws), node("small", undefined, name));
       track.append(cell);
     }
     const end = node("span", "station-name terminus-name", "End");
@@ -185,10 +190,12 @@ function drawLane(
   const track = node("span", "track");
   for (const station of lane.stations) {
     const cell = node("span", `stop ${station.state}`);
-    cell.title = `${station.name} (${station.aws}): ${
-      station.state === "unreached" ? "not checked: the trip stopped earlier" : station.detail ?? ""
+    cell.title = `${station.aws} (${station.name}): ${
+      station.state === "unreached" ? "not checked: the trip stopped earlier"
+        : station.state === "skipped" ? "not needed: this trip doesn't go through it"
+        : station.detail ?? ""
     }`;
-    cell.append(node("span", "dot", station.state === "stopped" ? "✕" : ""));
+    if (station.state !== "skipped") cell.append(node("span", "dot", station.state === "stopped" ? "✕" : ""));
     track.append(cell);
   }
   const terminus = node("span", `stop terminus ${lane.reachable ? "passed" : "unreached"}`);
@@ -197,8 +204,8 @@ function drawLane(
   track.append(terminus);
 
   const stoppedAt = lane.stations.find((s) => s.state === "stopped");
-  const outcome = node("span", "lane-outcome", lane.reachable ? "✓ arrives" : `✕ ${stoppedAt?.name}`);
-  if (stoppedAt) outcome.append(node("small", undefined, stoppedAt.aws));
+  const outcome = node("span", "lane-outcome", lane.reachable ? "✓ arrives" : `✕ ${stoppedAt?.aws}`);
+  if (stoppedAt) outcome.append(node("small", undefined, stoppedAt.name));
 
   row.append(label, track, outcome);
   return row;
