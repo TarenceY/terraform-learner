@@ -65,7 +65,7 @@ const zoomFit = $<HTMLButtonElement>("zoom-fit");
 let engine: Engine | null = null;
 let scene: Scene | null = null; // the last good scene
 let sceneText = ""; // the text that scene was built from (for code lines)
-let view: View = { selected: null, filter: null, inspect: null };
+let view: View = { selected: null, filter: null, inspect: null, room: null, leftRoomFor: null };
 let hovered: string | null = null; // lane under the mouse or focus, previewed on the map
 let extraProbes: Probe[] = [];
 let timer: number | undefined;
@@ -173,7 +173,7 @@ function drawMap(): void {
       draw();
     },
     onInspect: (target) => {
-      view = inspectGate(view, target);
+      view = inspectGate(view, target, current);
       hovered = null;
       draw();
     },
@@ -298,7 +298,7 @@ async function loadExample(name: string): Promise<void> {
   const response = await fetch(versioned(`examples/${name}.tf`));
   source.value = await response.text();
   extraProbes = [];
-  view = { selected: null, filter: null, inspect: null };
+  view = { selected: null, filter: null, inspect: null, room: null, leftRoomFor: null };
   hovered = null;
   fitNext = true;
   runNow();
