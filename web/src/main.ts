@@ -9,7 +9,7 @@ import { loadEngine, type Engine } from "./engine.js";
 import { cityTrain, renderCity } from "./city.js";
 import { layout, routeFor } from "./layout.js";
 import { plainTrain, renderPlain } from "./plain.js";
-import { renderPanel } from "./panel.js";
+import { gateDetails, renderPanel } from "./panel.js";
 import type { Car, EngineError, Probe, Scene } from "./types.js";
 import { runTrain, shouldAnimate, trainDuration } from "./train.js";
 import { versioned } from "./version.js";
@@ -17,6 +17,7 @@ import {
   clickBuilding,
   clickStop,
   filterTrips,
+  inspectGate,
   loadMapMode,
   reconcile,
   saveMapMode,
@@ -60,7 +61,7 @@ const replay = $<HTMLButtonElement>("replay");
 let engine: Engine | null = null;
 let scene: Scene | null = null; // the last good scene
 let sceneText = ""; // the text that scene was built from (for code lines)
-let view: View = { selected: null, filter: null };
+let view: View = { selected: null, filter: null, inspect: null };
 let hovered: string | null = null; // lane under the mouse or focus, previewed on the map
 let extraProbes: Probe[] = [];
 let timer: number | undefined;
@@ -137,7 +138,7 @@ function draw(): void {
       if ((hovered ?? view.selected) !== drawnRoute) drawMap();
     },
   );
-  renderPanel(panel, selectedCar(), sceneText);
+  renderPanel(panel, selectedCar(), sceneText, view.inspect ? gateDetails(current, view.inspect) : null);
 }
 
 function drawMap(): void {
@@ -162,7 +163,11 @@ function drawMap(): void {
       view = clickStop(view, ids);
       draw();
     },
-    onInspect: () => {}, // the side panel learns to show it in a later task
+    onInspect: (target) => {
+      view = inspectGate(view, target);
+      hovered = null;
+      draw();
+    },
   });
 
   // The train is on the selected trip only (not one previewed by hovering a
@@ -269,7 +274,7 @@ async function loadExample(name: string): Promise<void> {
   const response = await fetch(versioned(`examples/${name}.tf`));
   source.value = await response.text();
   extraProbes = [];
-  view = { selected: null, filter: null };
+  view = { selected: null, filter: null, inspect: null };
   hovered = null;
   runNow();
 }

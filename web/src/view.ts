@@ -6,7 +6,11 @@ import type { Scene } from "./types.js";
 
 export type Filter = { kind: "building"; buildingId: string } | { kind: "stop"; carIds: string[] };
 
-export type View = { selected: string | null; filter: Filter | null };
+// A turnstile (a server's security groups) or a fence (a subnet's network
+// ACL) the person asked to look inside.
+export type Inspect = { kind: "turnstile"; buildingId: string } | { kind: "fence"; districtId: string };
+
+export type View = { selected: string | null; filter: Filter | null; inspect: Inspect | null };
 
 // The trips a filter shows, and the board's title for them; null when the
 // filter no longer matches anything in this scene. A server filter is worked
@@ -33,27 +37,37 @@ export function reconcile(view: View, scene: Scene): View {
     if (!trips) filter = null;
     else if (filter.kind === "stop") filter = { kind: "stop", carIds: trips.ids };
   }
-  return { selected, filter };
+  const target = view.inspect;
+  const inspect =
+    target &&
+    (target.kind === "turnstile"
+      ? scene.buildings.some((b) => b.id === target.buildingId)
+      : scene.districts.some((d) => d.id === target.districtId))
+      ? target
+      : null;
+  return { selected, filter, inspect };
 }
 
 // Clicking the selected trip again deselects it, which brings the map's stop
 // badges back.
 export function selectTrip(view: View, carId: string): View {
-  return { ...view, selected: view.selected === carId ? null : carId };
+  return { ...view, selected: view.selected === carId ? null : carId, inspect: null };
+}
+
+// Looking inside a gate and looking at a trip share the side panel, so the
+// gate takes over from the trip; the filter stays.
+export function inspectGate(view: View, target: Inspect): View {
+  return { ...view, selected: null, inspect: target };
 }
 
 export function clickBuilding(view: View, buildingId: string): View {
   const same = view.filter?.kind === "building" && view.filter.buildingId === buildingId;
-  return { selected: view.selected, filter: same ? null : { kind: "building", buildingId } };
+  return { ...view, filter: same ? null : { kind: "building", buildingId } };
 }
 
 export function clickStop(view: View, carIds: string[]): View {
-  return { selected: carIds[0] ?? view.selected, filter: { kind: "stop", carIds } };
+  return { selected: carIds[0] ?? view.selected, filter: { kind: "stop", carIds }, inspect: carIds.length ? null : view.inspect };
 }
-
-// A turnstile (a server's security groups) or a fence (a subnet's network
-// ACL) the person asked to look inside.
-export type Inspect = { kind: "turnstile"; buildingId: string } | { kind: "fence"; districtId: string };
 
 // Which view draws the map. City is the default; the person's pick is
 // remembered in the browser, and anything but a stored "plain" means City.

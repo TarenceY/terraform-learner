@@ -22,6 +22,7 @@ import {
   TURNSTILE,
   actionable,
   fenceAria,
+  fenceMetro,
   fenceStyle,
   fenceTitle,
   markAt,
@@ -356,10 +357,14 @@ function drawFence(
   el("path", { d: pathD(line), class: "fence-line", fill: "none" }, g);
   if (style === "metal") {
     el("rect", { x: gap.x + GAP_HALF, y: bottom - 7, width: 14, height: 14, rx: 2, class: "guard-post" }, g);
+  }
+  // Only a custom network ACL has an address to show, picket or metal.
+  const words = fenceMetro(d, scene.guard_rules);
+  if (words) {
     // Inside the subnet, just above its fence; above the NAT booth's row
     // when the booth stands here too.
     const y = bottom - 6 - (hasBooth ? BOOTH_ROW_CLEAR : 0);
-    const t = awsThenMetro(g, gap.x - GAP_HALF - 4, y, "network ACL", "guard post", "fence-label");
+    const t = awsThenMetro(g, gap.x - GAP_HALF - 4, y, words.aws, words.metro, "fence-label");
     t.setAttribute("text-anchor", "end");
   }
   title(g, fenceTitle(d, scene.guard_rules));

@@ -378,3 +378,9 @@ footer { padding: 4px 22px 10px; font-size: .75rem; color: var(--muted); }
   .editor textarea { min-height: 40vh; }
   .map-scroll { max-height: none; }
 }
+
+/* --- panel: a clicked gate --- */
+.gate-heading { margin: 14px 0 2px; font-size: .78rem; font-weight: 700; color: #374151; }
+.gate-rules { margin: 0; padding-left: 0; list-style: none; font-size: .85rem; }
+.gate-rules li { padding: 1px 0; }
+.gate-rules .gate-label { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; margin-top: 4px; }

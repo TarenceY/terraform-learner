@@ -15,6 +15,7 @@ import {
   TURNSTILE,
   actionable,
   fenceAria,
+  fenceMetro,
   fenceStyle,
   fenceTitle,
   markTripEnd,
@@ -520,11 +521,12 @@ function drawFence(
     box(postG, post, HEIGHT.platform, 34, GUARD_POST);
     box(postG, { x: post.x - 2, y: post.y - 2, w: 18, h: 18 }, HEIGHT.platform + 34, 5, GUARD_CAP);
   }
-  if (d.guard) {
+  const named = fenceMetro(d, scene.guard_rules);
+  if (named) {
     // On the platform's front face, left of the gap (and of any stop mark
     // there), clear of the buildings.
     const at = shift(cityPoint({ x: gap.x - GAP_HALF - 28, y: rect.y + rect.h }), 0, -4);
-    awsThenMetro(L.labels, at, d.guard, metal ? "guard post" : "zone barrier", "fence-label", "end");
+    awsThenMetro(L.labels, at, named.aws, named.metro, "fence-label", "end");
   }
 }
 

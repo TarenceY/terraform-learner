@@ -3,7 +3,57 @@
 // longer explanation, every check) sits in dropdowns.
 
 import { stationFor } from "./board.js";
-import type { Car } from "./types.js";
+import { LIGHT, fenceStyle } from "./look.js";
+import type { Car, Scene } from "./types.js";
+import type { Inspect } from "./view.js";
+
+export type GateDetails = {
+  title: string;
+  subtitle: string;
+  sections: { heading: string; lines: string[] }[];
+  codeLines: [number, number] | null;
+};
+
+const orNothing = (rules: string[]): string[] => (rules.length ? rules : ["nothing"]);
+
+// What the panel shows for a clicked turnstile or fence, built from the same
+// scene fields as the hover text (look.ts), so the two always agree. Null when
+// the gate isn't in this scene.
+export function gateDetails(scene: Scene, target: Inspect): GateDetails | null {
+  if (target.kind === "turnstile") {
+    const b = scene.buildings.find((x) => x.id === target.buildingId);
+    if (!b) return null;
+    const lines = b.gate.groups.map((g) => g.lines).filter((l): l is [number, number] => l !== null);
+    return {
+      title: `${b.label} · security groups`,
+      subtitle: `In: ${LIGHT[b.gate.inbound].words}. Out: ${LIGHT[b.gate.outbound].words}.`,
+      sections: b.gate.groups.length
+        ? b.gate.groups.map((g) => ({
+            heading: `${g.label} (${g.id})`,
+            lines: ["In:", ...orNothing(g.rules_in), "Out:", ...orNothing(g.rules_out)],
+          }))
+        : [{ heading: "No security group", lines: ["nothing in or out"] }],
+      codeLines: lines.length ? [Math.min(...lines.map((l) => l[0])), Math.max(...lines.map((l) => l[1]))] : null,
+    };
+  }
+  const d = scene.districts.find((x) => x.id === target.districtId);
+  if (!d) return null;
+  const rules = d.guard ? scene.guard_rules.find((r) => r.id === d.guard) : undefined;
+  const metal = fenceStyle(d, scene.guard_rules) === "metal";
+  const subtitle = `${d.label}: ${metal ? "a guard post checks these rules." : "lets everything through both ways."}`;
+  if (!d.guard || !rules) {
+    return { title: "default network ACL", subtitle, sections: [{ heading: "Rules", lines: ["lets all traffic in and out"] }], codeLines: null };
+  }
+  return {
+    title: d.guard,
+    subtitle,
+    sections: [
+      { heading: "In", lines: orNothing(rules.rules_in) },
+      { heading: "Out", lines: orNothing(rules.rules_out) },
+    ],
+    codeLines: rules.lines,
+  };
+}
 
 // One plain sentence per stop, in the metro picture.
 export const SHORT_WHY: Record<string, string> = {
@@ -39,8 +89,37 @@ function dropdown(title: string, open = false): HTMLDetailsElement {
   return d;
 }
 
-export function renderPanel(el: HTMLElement, car: Car | null, sourceText: string): void {
+function codeBlock(sourceText: string, [first, last]: [number, number]): HTMLPreElement {
+  const pre = node("pre", undefined, "code");
+  sourceText.split("\n").slice(first - 1, last).forEach((line, i) => {
+    const row = node("div");
+    row.append(node("span", String(first + i).padStart(4, " ") + "  ", "line-no"), document.createTextNode(line));
+    pre.appendChild(row);
+  });
+  return pre;
+}
+
+function renderGate(el: HTMLElement, d: GateDetails, sourceText: string): void {
+  el.append(node("h2", d.title), node("p", d.subtitle, "lead"));
+  for (const section of d.sections) {
+    el.append(node("h3", section.heading, "gate-heading"));
+    const list = node("ul", undefined, "gate-rules");
+    for (const line of section.lines) list.append(node("li", line, line.endsWith(":") ? "gate-label" : undefined));
+    el.append(list);
+  }
+  if (d.codeLines) {
+    const code = dropdown("Show the Terraform");
+    code.append(codeBlock(sourceText, d.codeLines));
+    el.append(code);
+  }
+}
+
+export function renderPanel(el: HTMLElement, car: Car | null, sourceText: string, gate: GateDetails | null = null): void {
   el.replaceChildren();
+  if (gate && !car) {
+    renderGate(el, gate, sourceText);
+    return;
+  }
   if (!car) {
     el.append(node("h2", "Pick a trip"), node("p", "Click a lane, or a red ✕ on the map.", "muted"));
     return;
@@ -69,14 +148,7 @@ export function renderPanel(el: HTMLElement, car: Car | null, sourceText: string
 
     if (b.subject && b.lines) {
       const code = dropdown("Show the Terraform");
-      const [first, last] = b.lines;
-      const pre = node("pre", undefined, "code");
-      sourceText.split("\n").slice(first - 1, last).forEach((line, i) => {
-        const row = node("div");
-        row.append(node("span", String(first + i).padStart(4, " ") + "  ", "line-no"), document.createTextNode(line));
-        pre.appendChild(row);
-      });
-      code.append(pre);
+      code.append(codeBlock(sourceText, b.lines));
       el.append(code);
     }
 

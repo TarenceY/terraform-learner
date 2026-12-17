@@ -19,6 +19,14 @@ export function fenceStyle(district: District, guards: GuardRules[]): "picket" |
   return rules?.allows_all ? "picket" : "metal";
 }
 
+// The label a fence carries in both views: its network ACL's address, then
+// the metro word (a metal fence has a guard post, a picket one is a zone
+// barrier). Only a custom network ACL has an address to show.
+export function fenceMetro(district: District, guards: GuardRules[]): { aws: string; metro: string } | null {
+  if (district.guard === null) return null;
+  return { aws: district.guard, metro: fenceStyle(district, guards) === "metal" ? "guard post" : "zone barrier" };
+}
+
 // Always a colour and a symbol, so a light never relies on colour alone.
 export const LIGHT: Record<Light, { colour: string; symbol: string; words: string }> = {
   anything: { colour: "#22c55e", symbol: "✓", words: "anything" },
