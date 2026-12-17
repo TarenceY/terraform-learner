@@ -172,3 +172,22 @@ test("internet trip says the internet", () => {
   assert.equal(m.story.missing, "missing: tcp 443 → the internet");
   assert.equal(roomModel(s, DB, c).story, null);
 });
+
+test("the missing slot sits strictly between the last plaque and the door", () => {
+  const along = (w, p) => (w.dir === "in" ? p.y : p.x);
+  const check = (m) => {
+    for (const w of [m.walls.in, m.walls.out]) {
+      const last = Math.max(0, ...w.plaques.map((p) => along(w, p.at)), ...w.groups.map((g) => along(w, g.at)));
+      assert.ok(along(w, w.slot) > last, "after the last plaque");
+      assert.ok(along(w, w.slot) < along(w, w.door), "before the door");
+      assert.equal(w.dir === "in" ? w.slot.x : w.slot.y, 0, "on the wall");
+    }
+  };
+  check(roomModel(scene, DB, null));
+  const s = clone();
+  const b = s.buildings.find((x) => x.id === DB);
+  b.gate.groups[0].rules_in = Array.from({ length: 12 }, (_, i) => `tcp ${i} from a`);
+  check(roomModel(s, DB, null));
+  b.gate.groups = [];
+  check(roomModel(s, DB, null));
+});

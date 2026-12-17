@@ -28,6 +28,9 @@ export type Wall = {
   groups: { id: string; label: string; at: Point }[];
   plaques: Plaque[];
   empty: string | null;
+  /** Where the dashed missing-rule slot goes: the slot after the last plaque,
+   * strictly before the door. Set whether or not there is a story. */
+  slot: Point;
   door: Point;
 };
 
@@ -80,6 +83,7 @@ function buildWall(building: Building, dir: "in" | "out", length: number, passin
     title: dir === "in" ? "In rules · who may enter" : "Out rules · where it may go",
     groups,
     plaques,
+    slot: at(slot),
     empty: bare || plaques.length > 0 ? null : dir === "in" ? "no inbound rules" : "no outbound rules",
     door,
   };
