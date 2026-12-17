@@ -1,7 +1,7 @@
 # Inside a server: the room where the story happens
 
 Date: 2026-12-17
-Status: draft for the owner's review
+Status: ready for the owner's approval
 Builds on: `2026-12-17-city-view-design.md` (the city view, now on `master-niwohi`)
 
 ## Intent
@@ -28,9 +28,15 @@ Students learning Terraform and AWS networking, some studying for AWS certificat
    - **Stopped at a security group:** when the selected trip is stopped at a security group, the map train reaches the building, the view zooms into the room, and the train walks to the right door. The barrier drops, and a dashed empty slot on that wall glows with the missing rule.
    - **Let through:** when a trip passes a server's security group, the room shows the train walking through the door, and the plaque the engine names lights green.
 3. **Getting in and out.**
-   - **Automatic:** picking a trip stopped at a security group zooms in by itself, after the map train arrives.
-   - **By clicking:** clicking a server's turnstile opens its room (Task 8's side panel still opens too). If the selected trip passes through that server, the room plays that trip's part of the story. Otherwise it just shows the rules.
-   - **Leaving:** "Back to the city" or Escape zooms back out.
+   - **Automatic, only for stopped trips (the owner's decision):** picking a trip stopped at a security group zooms in by itself, after the map train arrives. Arriving trips, and trips stopped anywhere else, never zoom by themselves.
+   - **"Look inside" hint (the owner's decision):** when an arriving trip's map run ends, the destination server's turnstile pulses gently, with a small "Look inside" label. On a trip to the internet, the source server's turnstile pulses instead. The hint stops after a few pulses, and on the next trip pick. With reduced motion, the label shows without pulsing.
+   - **By clicking:** clicking a server's turnstile opens its room.
+     - **On the selected trip's path** (the trip's source or destination): the trip **stays selected**. The room plays that trip's part of the story, and the side panel keeps showing the trip. This changes `inspectGate`, which today clears the trip. *(My call: otherwise the "let through" story could never be seen.)*
+     - **Not on the path, or no trip selected:** it behaves as Task 8 does today. The trip is cleared, the side panel shows the server's rules, and the room shows just the rules.
+   - **Leaving:** "Back to the city" zooms back out. *(My calls:)*
+     - Escape closes the room first; a second Escape clears the trip, as today.
+     - Once you leave, the room stays closed for that trip. Redraws from typing, Replay and the City/Plain switch don't pull you back in. Picking a different trip resets this.
+     - Replay replays the whole thing: the map run, then the zoom and the room's story.
 4. **The city builds itself.** When a map first appears (page load, or switching to another example), platforms rise, buildings pop up, fences go up and roads draw in. The whole build takes about 1.5 seconds.
 5. **Gates act on the map.** When the train passes a turnstile it spins. Where the trip stops, the barrier drops before the ✕ appears. These play during the train run only.
 6. **The engine names the matching rule.** When a security group lets a trip through, the scene says which group and which rule. The room lights only what the engine named.
@@ -87,7 +93,7 @@ Today a passing security-group check names only the first group, not the matchin
   - the group whose rule matched, as the gate's `subject`;
   - the matching rule, as a new `rule` field.
 
-  `rule` is the rule line exactly as `describe.sg_rule_lines` prints it for that group and direction, for example `"tcp 5432 from app_sg"`. The room's plaque and the lit plaque are then the same string from the same function, so they can't drift. If several rules match, the first in `sg_rules` order wins.
+  `rule` is the rule line exactly as `describe.sg_rule_lines` prints it for that group and direction, for example `"tcp 5432 from app_sg"`. The room's plaque and the lit plaque are then the same string from the same function, so they can't drift. If several rules match, the first in `sg_rules` order wins. If two rules in the named group print the same line (duplicates, or an inline rule plus a rule resource), every plaque with that line lights. They say the same thing, so lighting all of them is still true. *(My call.)*
 - **Where it shows up.** Each entry in a car's `checks` gains `subject` and, on security-group checks, `rule` (null when the check failed or no single rule applies). The scene JSON only grows.
 - **What stays the same.** A failing check reports what it does today. Its subject is the server's first group, and `fix` carries the full fix sentence.
 - **What the room shows for a stop.** The missing slot's short text, such as "missing: tcp 8080 → app", is built from the car's own facts: direction from the gate name, protocol, port, and the peer's label. That is drawing, not deciding.
@@ -111,6 +117,11 @@ Today a passing security-group check names only the first group, not the matchin
 3. The train enters (for an inbound stop) or starts at the server (for an outbound stop), and walks to the door.
 4. The barrier drops. The dashed slot appears on that door's wall with the missing rule, and the ✕ appears by the door.
 
+**No security group to check** *(my call)*. The engine also stops a trip when a server has no security group attached, or when its only group isn't in the plan. The room still opens by itself:
+- The walls are bare and labelled "no security group attached" (or "aws_security_group.x isn't in this plan").
+- The dashed slot by the door reads "missing: a security group".
+- It never suggests a rule, so it teaches the right fix: attach a group.
+
 **Story beats (trip let through):** the train walks through the door, the turnstile spins, and the named plaque lights green with ✓.
 
 **Which servers a trip involves:**
@@ -121,10 +132,14 @@ The automatic zoom always goes to the server where the trip stopped. Opening the
 
 ## State
 
-- **New view state:** `View` gains `room: string | null`, the building id whose room is open.
-  - Picking a trip stopped at a security group sets it once that trip's map run finishes. With reduced motion, or on a redraw, it is set at once.
+- **New view state:** `View` gains:
+  - `room: string | null`, the building id whose room is open;
+  - `leftRoomFor: string | null`, the trip id whose room the student left.
+- **What opens and closes the room:**
+  - Picking a trip stopped at a security group sets `room` once that trip's map run finishes, unless `leftRoomFor` is that trip. With reduced motion, or on a redraw, it is set at once.
   - Clicking a turnstile sets it.
-  - "Back to the city", Escape, picking a different trip, and clearing the selection all close it.
+  - "Back to the city" and the first Escape close it and set `leftRoomFor`.
+  - Picking a different trip closes it and clears `leftRoomFor`, and so does clearing the selection.
 - **After an edit:** `reconcile` closes the room if its building is gone. If the selected trip no longer involves that server, the room stays open and shows just the rules.
 
 ## The city building itself
