@@ -13,7 +13,7 @@ import type { Car, EngineError, Probe, Scene } from "./types.js";
 import { versioned } from "./version.js";
 import { clickBuilding, clickStop, filterTrips, reconcile, selectTrip, type View } from "./view.js";
 
-const EXAMPLES = ["three-tier", "nacl-trap", "broken-net"];
+const EXAMPLES = ["three-tier", "guarded-db", "nacl-trap", "broken-net"];
 const EXAMPLES_PAGE = document.body.dataset.mode === "examples";
 const STARTER = "three-tier";
 const DEBOUNCE_MS = 300;

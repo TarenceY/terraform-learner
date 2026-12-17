@@ -14,7 +14,12 @@
    "label": "three-tier-public-subnet",
    "cidr": "10.0.1.0/24",
    "public": true,
-   "guard": null
+   "guard": null,
+   "exit": {
+    "kind": "two-way",
+    "via": "aws_internet_gateway.igw",
+    "route_table": "aws_route_table.public"
+   }
   },
   {
    "id": "aws_subnet.app",
@@ -22,7 +27,12 @@
    "label": "three-tier-app-subnet",
    "cidr": "10.0.2.0/24",
    "public": false,
-   "guard": null
+   "guard": null,
+   "exit": {
+    "kind": null,
+    "via": null,
+    "route_table": "aws_route_table.private"
+   }
   },
   {
    "id": "aws_subnet.db",
@@ -30,7 +40,12 @@
    "label": "three-tier-db-subnet",
    "cidr": "10.0.3.0/24",
    "public": false,
-   "guard": null
+   "guard": null,
+   "exit": {
+    "kind": null,
+    "via": null,
+    "route_table": "aws_route_table.private"
+   }
   }
  ],
  "buildings": [
@@ -40,7 +55,25 @@
    "label": "web",
    "doors": [
     "aws_security_group.web_sg"
-   ]
+   ],
+   "gate": {
+    "inbound": "nothing",
+    "outbound": "anything",
+    "groups": [
+     {
+      "id": "aws_security_group.web_sg",
+      "label": "web_sg",
+      "rules_in": [],
+      "rules_out": [
+       "all traffic to 0.0.0.0/0"
+      ],
+      "lines": [
+       85,
+       94
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "aws_instance.app",
@@ -48,7 +81,27 @@
    "label": "app",
    "doors": [
     "aws_security_group.app_sg"
-   ]
+   ],
+   "gate": {
+    "inbound": "some",
+    "outbound": "anything",
+    "groups": [
+     {
+      "id": "aws_security_group.app_sg",
+      "label": "app_sg",
+      "rules_in": [
+       "tcp 8080 from web_sg"
+      ],
+      "rules_out": [
+       "all traffic to 0.0.0.0/0"
+      ],
+      "lines": [
+       99,
+       114
+      ]
+     }
+    ]
+   }
   },
   {
    "id": "aws_instance.db",
@@ -56,9 +109,29 @@
    "label": "db",
    "doors": [
     "aws_security_group.db_sg"
-   ]
+   ],
+   "gate": {
+    "inbound": "some",
+    "outbound": "nothing",
+    "groups": [
+     {
+      "id": "aws_security_group.db_sg",
+      "label": "db_sg",
+      "rules_in": [
+       "tcp 5432 from app_sg"
+      ],
+      "rules_out": [],
+      "lines": [
+       118,
+       127
+      ]
+     }
+    ]
+   }
   }
  ],
+ "gateways": [],
+ "guard_rules": [],
  "cars": [
   {
    "id": "aws_instance.app>aws_instance.db:5432",
@@ -133,7 +206,7 @@
    "blocked": {
     "gate": "Default route",
     "subject": "aws_route_table.private",
-    "explanation": "The district's road map has no road leading out of the city (no 0.0.0.0/0 route), so a car heading for the internet has nowhere to go.",
+    "explanation": "The subnet's line map (its route table) has no line out of town (no 0.0.0.0/0 route), so a trip heading for the internet has no line to ride.",
     "detail": "no 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
     "lines": [
@@ -169,7 +242,7 @@
    "blocked": {
     "gate": "Default route",
     "subject": "aws_route_table.private",
-    "explanation": "The district's road map has no road leading out of the city (no 0.0.0.0/0 route), so a car heading for the internet has nowhere to go.",
+    "explanation": "The subnet's line map (its route table) has no line out of town (no 0.0.0.0/0 route), so a trip heading for the internet has no line to ride.",
     "detail": "no 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
     "lines": [
@@ -205,7 +278,7 @@
    "blocked": {
     "gate": "Default route",
     "subject": "aws_route_table.private",
-    "explanation": "The district's road map has no road leading out of the city (no 0.0.0.0/0 route), so a car heading for the internet has nowhere to go.",
+    "explanation": "The subnet's line map (its route table) has no line out of town (no 0.0.0.0/0 route), so a trip heading for the internet has no line to ride.",
     "detail": "no 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
     "lines": [
@@ -246,7 +319,7 @@
    "blocked": {
     "gate": "Security group",
     "subject": "aws_security_group.db_sg",
-    "explanation": "The building's own door (its security group) won't let this car out: no outbound rule allows this port to this destination. Doors remember who left, so once a car is let out its reply is let back in without a rule.",
+    "explanation": "The server's ticket gate (its security group) won't let this trip out: no outbound rule allows this port to this destination. A ticket gate remembers you, so once a trip is let out its reply comes back in without a rule.",
     "detail": "no egress rule on aws_security_group.db_sg allows tcp port 8080 to aws_instance.app",
     "fix": "Add an egress rule on aws_security_group.db_sg allowing tcp port 8080 to aws_instance.app's security group or its subnet CIDR 10.0.2.0/24.",
     "lines": [
@@ -282,7 +355,7 @@
    "blocked": {
     "gate": "Default route",
     "subject": "aws_route_table.private",
-    "explanation": "The district's road map has no road leading out of the city (no 0.0.0.0/0 route), so a car heading for the internet has nowhere to go.",
+    "explanation": "The subnet's line map (its route table) has no line out of town (no 0.0.0.0/0 route), so a trip heading for the internet has no line to ride.",
     "detail": "no 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
     "lines": [
@@ -318,7 +391,7 @@
    "blocked": {
     "gate": "Default route",
     "subject": "aws_route_table.private",
-    "explanation": "The district's road map has no road leading out of the city (no 0.0.0.0/0 route), so a car heading for the internet has nowhere to go.",
+    "explanation": "The subnet's line map (its route table) has no line out of town (no 0.0.0.0/0 route), so a trip heading for the internet has no line to ride.",
     "detail": "no 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
     "lines": [
@@ -354,7 +427,7 @@
    "blocked": {
     "gate": "Default route",
     "subject": "aws_route_table.private",
-    "explanation": "The district's road map has no road leading out of the city (no 0.0.0.0/0 route), so a car heading for the internet has nowhere to go.",
+    "explanation": "The subnet's line map (its route table) has no line out of town (no 0.0.0.0/0 route), so a trip heading for the internet has no line to ride.",
     "detail": "no 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
     "lines": [
@@ -456,7 +529,7 @@
    "blocked": {
     "gate": "Security group (destination)",
     "subject": "aws_security_group.db_sg",
-    "explanation": "The destination building's door (its security group) won't let this car in: no inbound rule allows this port from where the car came from. Doors remember who came in, so the reply would need no rule of its own.",
+    "explanation": "The destination's ticket gate (its security group) won't let this trip in: no inbound rule allows this port from where the trip started. A ticket gate remembers you, so the reply would need no rule of its own.",
     "detail": "no ingress rule on aws_security_group.db_sg allows tcp port 5432 from aws_instance.web",
     "fix": "Add an ingress rule on aws_security_group.db_sg allowing tcp port 5432 from aws_instance.web's security group or its subnet CIDR 10.0.1.0/24.",
     "lines": [

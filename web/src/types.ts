@@ -16,6 +16,43 @@ export interface District {
   cidr: string | null;
   public: boolean;
   guard: string | null; // the NACL address, or null for the VPC default NACL
+  exit: Exit;
+}
+
+export interface Exit {
+  kind: "two-way" | "outbound-only" | null;
+  via: string | null;
+  route_table: string | null;
+}
+
+export interface Gateway {
+  id: string;
+  kind: "nat";
+  district: string | null;
+}
+
+export type Light = "anything" | "some" | "nothing";
+
+export interface GroupRules {
+  id: string;
+  label: string;
+  rules_in: string[];
+  rules_out: string[];
+  lines: [number, number] | null;
+}
+
+export interface DoorSummary {
+  inbound: Light;
+  outbound: Light;
+  groups: GroupRules[];
+}
+
+export interface GuardRules {
+  id: string;
+  allows_all: boolean;
+  rules_in: string[];
+  rules_out: string[];
+  lines: [number, number] | null;
 }
 
 export interface Building {
@@ -23,6 +60,7 @@ export interface Building {
   district: string;
   label: string;
   doors: string[]; // security group addresses
+  gate: DoorSummary;
 }
 
 export interface Check {
@@ -60,6 +98,8 @@ export interface Scene {
   cities: City[];
   districts: District[];
   buildings: Building[];
+  gateways: Gateway[];
+  guard_rules: GuardRules[];
   cars: Car[];
   ignored: string[];
   truncated: Truncated | null;

@@ -11,8 +11,8 @@ const web = dirname(fileURLToPath(import.meta.url));
 const repo = join(web, "..");
 const dist = join(web, "dist");
 
-const PY_MODULES = ["__init__", "model", "gates", "rules", "reach", "hcl", "scene", "web"];
-const EXAMPLES = ["broken-net", "nacl-trap", "three-tier"];
+const PY_MODULES = ["__init__", "model", "gates", "rules", "reach", "hcl", "scene", "describe", "web"];
+const EXAMPLES = ["broken-net", "guarded-db", "nacl-trap", "three-tier"];
 
 function copy(from, to) {
   mkdirSync(dirname(to), { recursive: true });

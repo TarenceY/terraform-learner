@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from . import gates
+from . import describe, gates
 from .gates import Gate, Verdict
 from .hcl import HclResult
 from .model import Model, Resource
@@ -163,7 +163,7 @@ def build_scene(
 
     buildings = []
     for instance in model.of_type("aws_instance"):
-        building = _building(model, instance)
+        building = _building(model, result, instance)
         if building["district"] not in district_ids:
             building["district"] = _NO_DISTRICT
         buildings.append(building)
@@ -171,7 +171,8 @@ def build_scene(
     if any(b["district"] == _NO_DISTRICT for b in buildings):
         districts.append(
             {"id": _NO_DISTRICT, "city": _NO_CITY, "label": "no subnet", "cidr": None,
-             "public": False, "guard": None}
+             "public": False, "guard": None,
+             "exit": {"kind": None, "via": None, "route_table": None}}
         )
     if any(d["city"] == _NO_CITY for d in districts):
         cities.append({"id": _NO_CITY, "label": "no VPC", "cidr": None, "gate": None})
@@ -192,6 +193,8 @@ def build_scene(
         "cities": cities,
         "districts": districts,
         "buildings": buildings,
+        "gateways": _gateways(model, districts),
+        "guard_rules": _guard_rules(model, result, districts),
         "cars": cars,
         "ignored": list(result.ignored),
         "truncated": {"shown": len(cars), "total": total} if total > max_cars else None,
@@ -217,35 +220,99 @@ def _city(model: Model, vpc: Resource) -> dict[str, Any]:
 
 def _district(model: Model, subnet: Resource) -> dict[str, Any]:
     nacl = find_nacl(model, subnet)
+    exit_ = _exit(model, subnet)
     return {
         "id": subnet.address,
         "city": model.ref(subnet.address, "vpc_id"),
         "label": _label(subnet),
         "cidr": subnet.values.get("cidr_block"),
-        "public": _is_public(model, subnet),
+        "public": exit_["kind"] == "two-way",
         "guard": nacl.address if nacl else None,
+        "exit": exit_,
     }
 
 
-def _is_public(model: Model, subnet: Resource) -> bool:
-    """Public = its route table sends 0.0.0.0/0 to an internet gateway."""
+def _exit(model: Model, subnet: Resource) -> dict[str, Any]:
+    """The road out of a subnet: which gateway its 0.0.0.0/0 route reaches.
+
+    kind is "two-way" (internet gateway), "outbound-only" (public NAT gateway)
+    or None when there is no road to draw.
+    """
+    none: dict[str, Any] = {"kind": None, "via": None, "route_table": None}
     gate, route_table = gates.gate_route_table(model, subnet)
-    if not gate.passed:
-        return False
+    if not gate.passed or route_table is None:
+        return none
+    none["route_table"] = route_table.address
     gate, _ = gates.gate_default_route(model, route_table)
     if not gate.passed:
-        return False
+        return none
     gate, kind = gates.gate_gateway(model, route_table)
-    return gate.passed and kind == "two-way"
+    via = model.ref(route_table.address, "route")
+    if not gate.passed or kind is None or not via:
+        return none
+    if kind == "outbound-only" and model.get(via) is None:
+        return none  # a NAT gateway missing from the plan: no road to draw
+    return {"kind": kind, "via": via, "route_table": route_table.address}
 
 
-def _building(model: Model, instance: Resource) -> dict[str, Any]:
+def _gateways(model: Model, districts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    named = {d["exit"]["via"] for d in districts if d["exit"]["via"]}
+    out = []
+    for nat in model.of_type("aws_nat_gateway"):
+        if nat.address in named:
+            out.append({"id": nat.address, "kind": "nat", "district": model.ref(nat.address, "subnet_id")})
+    return out
+
+
+def _building(model: Model, result: HclResult, instance: Resource) -> dict[str, Any]:
+    addresses = list(instance.refs.get("vpc_security_group_ids", []))
+    sgs = [sg for sg in (model.get(a) for a in addresses) if sg is not None]
+    groups = [
+        {
+            "id": sg.address,
+            "label": sg.name,
+            "rules_in": describe.sg_rule_lines(model, sg, "ingress"),
+            "rules_out": describe.sg_rule_lines(model, sg, "egress"),
+            "lines": _lines(result, sg.address),
+        }
+        for sg in sgs
+    ]
     return {
         "id": instance.address,
         "district": model.ref(instance.address, "subnet_id"),
         "label": _label(instance),
-        "doors": list(instance.refs.get("vpc_security_group_ids", [])),
+        "doors": addresses,
+        "gate": {
+            "inbound": describe.sg_light(model, sgs, "ingress"),
+            "outbound": describe.sg_light(model, sgs, "egress"),
+            "groups": groups,
+        },
     }
+
+
+def _guard_rules(model: Model, result: HclResult, districts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out = []
+    seen: set[str] = set()
+    for d in districts:
+        nacl = model.get(d["guard"]) if d["guard"] else None
+        if nacl is None or nacl.address in seen:
+            continue
+        seen.add(nacl.address)
+        out.append(
+            {
+                "id": nacl.address,
+                "allows_all": describe.nacl_allows_all(model, nacl),
+                "rules_in": describe.nacl_rule_lines(model, nacl, "ingress"),
+                "rules_out": describe.nacl_rule_lines(model, nacl, "egress"),
+                "lines": _lines(result, nacl.address),
+            }
+        )
+    return out
+
+
+def _lines(result: HclResult, address: str) -> list[int] | None:
+    span = result.spans.get(address)
+    return list(span) if span else None
 
 
 def _car(model: Model, result: HclResult, source: str, destination: str, port: int) -> dict[str, Any]:
