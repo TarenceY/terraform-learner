@@ -51,6 +51,7 @@ const GAP_HALF = 12; // half a fence gap, where a road passes
 // the box keeps LABEL_ROOM for them, the longest being a road's label.
 const GATE_LABEL_DX = -16;
 const LABEL_ROOM = 250;
+const GATE_WORDS_DY = -42; // "internet gateway", above its tower's foot
 const CHEVRON_SPACING = 34;
 const ROAD_WIDTH: Record<Road["kind"], number> = { local: 6, igw: 5, nat: 5 };
 
@@ -221,6 +222,60 @@ export function cityServerBoxes(scene: Scene, lay: Layout): Record<string, Scree
   return out;
 }
 
+// The column left of a VPC's gateway where its words stand ("internet
+// gateway", "mainline interchange", and the road labels at their lanes):
+// LABEL_ROOM wide, from the gateway label's top to the internet gateway
+// road label's foot.
+export function cityGateColumn(lay: Layout, cityId: string): ScreenBox {
+  const g = cityPoint(lay.cityGates[cityId]);
+  const top = g.y + GATE_WORDS_DY - 13;
+  const bottom = g.y + 14 + 4;
+  return { what: "gateway words", x: g.x + GATE_LABEL_DX - LABEL_ROOM, y: top, w: LABEL_ROOM, h: bottom - top };
+}
+
+// Everything one VPC draws, in screen units: its floor, platforms, fences,
+// buildings and booths, its own words (VPC, subnets, servers) and its
+// gateway column.
+export function cityVpcBox(scene: Scene, lay: Layout, cityId: string): ScreenBox {
+  const boxes: ScreenBox[] = [cityGateColumn(lay, cityId)];
+  const pt = (p: Point, z: number): ScreenBox => ({ what: "", ...cityPoint(p, z), w: 0, h: 0 });
+  const rect = lay.cities.find((c) => c.id === cityId);
+  if (!rect) throw new Error(`no VPC ${cityId}`);
+  for (const p of corners(rect)) boxes.push(pt(p, -SLAB), pt(p, HEIGHT.platform));
+  const vpc = scene.cities.find((c) => c.id === cityId);
+  if (vpc) boxes.push(textBox("VPC", vpcLabelPoint(rect), vpcWords(vpc), 13, "middle"));
+  const subnets = new Set(scene.districts.filter((d) => d.city === cityId).map((d) => d.id));
+  for (const d of lay.districts.filter((r) => subnets.has(r.id))) {
+    for (const p of corners(d)) boxes.push(pt(p, HEIGHT.platform + HEIGHT.fenceMetal));
+    const corner = cityPoint({ x: d.x, y: d.y }, HEIGHT.platform + HEIGHT.fenceMetal);
+    const label = scene.districts.find((x) => x.id === d.id)?.label ?? "";
+    boxes.push(textBox("subnet", shift(corner, 4, -30), label, 13, "start"));
+  }
+  const servers = new Set(scene.buildings.filter((b) => subnets.has(b.district)).map((b) => b.id));
+  const serverBoxes = cityServerBoxes(scene, lay);
+  for (const r of lay.buildings.filter((b) => servers.has(b.id))) {
+    for (const p of corners(buildingFoot(r))) boxes.push(pt(p, HEIGHT.platform + HEIGHT.building + ROOF));
+    boxes.push(...serverBoxes[r.id]);
+  }
+  const booths = new Set(scene.gateways.filter((g) => g.district !== null && subnets.has(g.district)).map((g) => g.id));
+  for (const [id, p] of Object.entries(lay.natBooths)) if (booths.has(id)) boxes.push(pt(p, HEIGHT.platform + HEIGHT.booth));
+  const x = Math.min(...boxes.map((b) => b.x));
+  const y = Math.min(...boxes.map((b) => b.y));
+  return {
+    what: cityId,
+    x,
+    y,
+    w: Math.max(...boxes.map((b) => b.x + b.w)) - x,
+    h: Math.max(...boxes.map((b) => b.y + b.h)) - y,
+  };
+}
+
+// A VPC's name sits under its floor's front corner.
+function vpcLabelPoint(rect: Rect): Point {
+  return shift(cityPoint({ x: rect.x + rect.w, y: rect.y + rect.h }, -SLAB), 0, 22);
+}
+const vpcWords = (vpc: { label: string; cidr: string | null }) => `${vpc.label}${vpc.cidr ? "  " + vpc.cidr : ""}  VPC · metro`;
+
 // ---- SVG helpers ----
 
 function el<K extends keyof SVGElementTagNameMap>(
@@ -313,7 +368,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
     const g = box(L.floor, rect, -SLAB, SLAB, FLOOR);
     g.setAttribute("class", "city");
     title(g, `VPC (metro) ${vpc.id}`);
-    const label = text(L.labels, shift(cityPoint({ x: rect.x + rect.w, y: rect.y + rect.h }, -SLAB), 0, 22), `${vpc.label}${vpc.cidr ? "  " + vpc.cidr : ""}`, "city-label", "middle");
+    const label = text(L.labels, vpcLabelPoint(rect), `${vpc.label}${vpc.cidr ? "  " + vpc.cidr : ""}`, "city-label", "middle");
     el("tspan", { class: "aws" }, label).textContent = "  VPC";
     el("tspan", { class: "metro" }, label).textContent = " · metro";
   }
@@ -518,7 +573,7 @@ function drawBooth(L: Layers, id: string, at: Point): void {
 // the internet. With no gateway, a low grey wall.
 function drawGateway(L: Layers, gateId: string | null, gate: Point): void {
   const r = { x: gate.x - TOWER.halfW, y: gate.y - TOWER.halfD, w: 2 * TOWER.halfW, h: 2 * TOWER.halfD };
-  const at = shift(cityPoint(gate), GATE_LABEL_DX, -42);
+  const at = shift(cityPoint(gate), GATE_LABEL_DX, GATE_WORDS_DY);
   if (gateId) {
     const g = el("g", { class: "city-gate" }, L.buildings);
     box(g, r, 0, TOWER_H, IGW_TOWER);

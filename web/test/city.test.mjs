@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { HEIGHT, ISO_SCALE, cityBounds, cityPoint, cityServerBoxes, cityStopMarks } from "../dist/js/city.js";
+import { HEIGHT, ISO_SCALE, cityBounds, cityPoint, cityGateColumn, cityServerBoxes, cityStopMarks, cityVpcBox } from "../dist/js/city.js";
 import { layout, stopClusters } from "../dist/js/layout.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -101,5 +101,25 @@ test("the servers that share a subnet are what the overlap check is for", () => 
     const counts = {};
     for (const b of scenes[name].buildings) counts[b.district] = (counts[b.district] ?? 0) + 1;
     assert.ok(Object.values(counts).some((n) => n > 1), name);
+  }
+});
+
+test("twovpc: the second VPC's gateway words stay clear of the first VPC", () => {
+  const scene = scenes.twovpc;
+  const lay = layout(scene);
+  assert.equal(lay.cities.length, 2);
+  for (let n = 0; n + 1 < lay.cities.length; n++) {
+    const before = cityVpcBox(scene, lay, lay.cities[n].id);
+    const column = cityGateColumn(lay, lay.cities[n + 1].id);
+    assert.ok(!hit(column, before), `${JSON.stringify(column)} overlaps ${JSON.stringify(before)}`);
+  }
+});
+
+test("twovpc: each VPC's own gateway words sit inside its box", () => {
+  const lay = layout(scenes.twovpc);
+  for (const c of lay.cities) {
+    const box = cityVpcBox(scenes.twovpc, lay, c.id);
+    const column = cityGateColumn(lay, c.id);
+    assert.ok(box.x <= column.x && box.y <= column.y, c.id);
   }
 });

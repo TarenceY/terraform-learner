@@ -104,6 +104,11 @@ const TOP = 96; // room for the internet above the cities
 const CITY_PAD = 36; // inside a city, around its districts
 const CITY_LABEL = 28;
 const CITY_GAP = 90;
+// The next VPC's gateway sits at least this much further along x + y than
+// the previous VPC's front corner. The city view draws a point further
+// along x + y lower on screen, so this keeps a VPC's gateway words (in a
+// column to its gateway's left) below everything the VPC before it draws.
+const GATE_CLEAR = 310;
 const DISTRICT_W = 230;
 const DISTRICT_GAP = 30;
 const DISTRICT_LABEL = 54; // three lines: name, kind, CIDR
@@ -140,6 +145,7 @@ export function layout(scene: Scene): Layout {
 
   let x = MARGIN;
   let maxCityH = 0;
+  let frontCorner: number | null = null; // x + y of the previous VPC's front corner
   for (const city of scene.cities) {
     const own = scene.districts.filter((d) => d.city === city.id);
     const ordered = [...own.filter((d) => d.public), ...own.filter((d) => !d.public)];
@@ -167,7 +173,9 @@ export function layout(scene: Scene): Layout {
     const roadY = districtsTop + districtH + roadGap;
     const cityH = roadY - TOP + Math.max(CITY_PAD, igwRoads.length * LANE + LANE_CLEAR);
 
+    if (frontCorner !== null) x = Math.max(x, frontCorner + GATE_CLEAR - roadY);
     cities.push({ id: city.id, x, y: TOP, w: cityW, h: cityH });
+    frontCorner = x + cityW + TOP + cityH;
     cityGates[city.id] = { x, y: roadY };
     maxCityH = Math.max(maxCityH, cityH);
 
