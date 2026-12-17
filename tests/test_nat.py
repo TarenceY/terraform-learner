@@ -133,3 +133,14 @@ def test_examples_without_nat_unchanged():
     assert {c["id"] for c in cars} == set(fixture)
     for car in cars:
         assert (car["reachable"], gate_of(car)) == fixture[car["id"]]
+
+
+def test_dangling_nat_reference_stops_instead_of_crashing():
+    # a half-typed config: the route names a NAT gateway that isn't in the plan
+    typo = _swap("nat_gateway_id = aws_nat_gateway.nat.id", "nat_gateway_id = aws_nat_gateway.natt.id")
+    v = to_internet(typo, "aws_instance.app", 443)
+    assert not v.reachable
+    assert v.blocked_at.name == "NAT subnet route"
+    assert "aws_nat_gateway.natt" in v.blocked_at.detail
+    assert "not in this plan" in v.blocked_at.detail
+    assert v.blocked_at.subject == "aws_route_table.app_nat"
