@@ -76,12 +76,11 @@ let lastAnimated: string | null = null;
 let replayPressed = false;
 let stopTrain: (() => void) | null = null;
 let drawnRoute: string | null = null; // the trip the map shows now
-// The map's zoom and pan. It fits the whole drawing when a new scene
-// appears (page load, another example, the first good scene after an
-// error) and on the City | Plain switch; redraws from typing keep the view.
+// The map's zoom and pan. It fits the whole drawing on page load, on
+// picking an example and on the City | Plain switch (and on Fit); every
+// other redraw, typing included, keeps the view.
 let camera: Camera | null = null;
 let fitNext = true;
-let afterParseError = false; // the last run couldn't parse: the next good scene fits
 
 // The browser's storage, or null where it's blocked.
 function local(): Storage | null {
@@ -260,8 +259,6 @@ function runNow(): void {
   const text = source.value;
   const result = engine.run(text, extraProbes);
   if (result.ok) {
-    if (afterParseError) fitNext = true;
-    afterParseError = false;
     scene = result.scene;
     sceneText = text;
     view = reconcile(view, scene);
@@ -270,7 +267,6 @@ function runNow(): void {
     showNotes(scene);
     fillCustomForm(scene);
   } else {
-    if (result.error.kind === "parse") afterParseError = true;
     setBanner(errorMessage(result.error));
   }
   draw();
