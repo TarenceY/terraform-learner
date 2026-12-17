@@ -50,7 +50,7 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
-# ---------- app + db tiers: private subnets, no internet route ----------
+# ---------- app + db tiers: private subnets; app goes out through the NAT, db has no internet route ----------
 # Deliberately irrelevant to between(): server-to-server traffic within one
 # VPC uses the implicit local route, not these route tables.
 resource "aws_subnet" "app" {
@@ -155,7 +155,7 @@ resource "aws_instance" "db" {
   tags = { Name = "db" }
 }
 
-# ---------- MOCKUP VARIANT: a NAT gateway for the app tier, and a NACL with rules on the db subnet ----------
+# ---------- a NAT gateway for the app tier, and a NACL with rules on the db subnet ----------
 resource "aws_eip" "nat" {
   domain = "vpc"
 }
