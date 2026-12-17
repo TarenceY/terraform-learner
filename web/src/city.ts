@@ -642,7 +642,7 @@ function drawFence(
   if (named) {
     // On the platform's front face, left of the gap (and of any stop mark
     // there), clear of the buildings.
-    const at = shift(cityPoint({ x: gap.x - GAP_HALF - 48, y: rect.y + rect.h }), 0, -10);
+    const at = shift(cityPoint({ x: gap.x - GAP_HALF - 48, y: rect.y + rect.h }), 0, -4);
     awsThenMetro(L.labels, at, named.aws, named.metro, "fence-label", "end");
   }
 }

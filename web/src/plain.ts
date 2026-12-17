@@ -49,7 +49,7 @@ export type MapOptions = {
 
 const CHEVRON_SPACING = 34;
 const GAP_HALF = 12; // half the width of a fence gap, where a road passes
-const BOOTH_ROW_CLEAR = 30; // a NAT booth's row at the foot of its subnet
+const BOOTH_ROW_CLEAR = 36; // a NAT booth's row at the foot of its subnet, and its stop badge
 
 function el<K extends keyof SVGElementTagNameMap>(
   name: K,
