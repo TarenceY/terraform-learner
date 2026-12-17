@@ -165,9 +165,9 @@ function drawMap(): void {
     onInspect: () => {}, // the side panel learns to show it in a later task
   });
 
-  // The train runs only the selected trip (not one previewed by hovering a
-  // lane), and only when it's newly picked or Replay was pressed: a redraw
-  // from typing keeps the finished route.
+  // The train is on the selected trip only (not one previewed by hovering a
+  // lane). It runs only when the trip is newly picked or Replay was pressed:
+  // a redraw from typing shows the finished route with the train parked.
   if (view.selected === null) lastAnimated = null;
   if (hovered !== null && hovered !== view.selected) return;
   const replayNow = replayPressed;
@@ -175,11 +175,17 @@ function drawMap(): void {
   const animate = shouldAnimate(lastAnimated, view.selected, replayNow);
   lastAnimated = view.selected;
   const route = routeCar ? routeFor(lay, routeCar.id) : null;
-  if (!animate || !route) return;
+  if (!route) return;
+  const place =
+    mapMode === "city" ? cityTrain(svg, lay, route.reached, route.stopped) : plainTrain(svg, route.reached, route.stopped);
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const duration = trainDuration(route.reached, reduced);
-  if (duration === 0) return; // reduced motion: the route stays drawn complete
-  const place = mapMode === "city" ? cityTrain(svg, lay, route.reached) : plainTrain(svg, route.reached);
+  // Otherwise (a redraw, or reduced motion) the train is parked at its end
+  // and the route is drawn complete, just as a finished run leaves it.
+  if (!animate || duration === 0) {
+    place(1);
+    return;
+  }
   svg.classList.add("train-running");
   stopTrain = runTrain(duration, (t) => {
     place(t);

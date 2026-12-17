@@ -5,7 +5,7 @@
 // groups let through, and chevrons show which way a road runs.
 
 import type { Point, Road, Role } from "./layout.js";
-import type { Building, District, GuardRules, Light } from "./types.js";
+import type { Building, Car, District, GuardRules, Light, Scene } from "./types.js";
 
 // Text is never drawn smaller than this many screen pixels.
 export const MIN_FONT_PX = 11;
@@ -160,4 +160,49 @@ export function actionable(g: SVGGElement, label: string, action: () => void): v
       action();
     }
   });
+}
+
+// How a picked trip ends on the map, from the engine's verdict and the gate
+// it named: arrives (green trail, ✓), stopped at a server's security groups
+// (that turnstile turns red), stopped at a subnet's network ACL (that fence
+// and guard post turn red), or stopped somewhere with no light or post (a
+// route table, a gateway), which keeps just the ✕.
+export type TripEnd =
+  | { kind: "arrives" }
+  | { kind: "turnstile"; buildingId: string }
+  | { kind: "fence"; districtId: string }
+  | { kind: "stopped" };
+
+export function tripEnd(car: Car, scene: Scene): TripEnd {
+  if (!car.blocked) return { kind: "arrives" };
+  const subnetOf = (serverId: string) => scene.buildings.find((b) => b.id === serverId)?.district ?? null;
+  const fence = (districtId: string | null | undefined): TripEnd =>
+    districtId ? { kind: "fence", districtId } : { kind: "stopped" };
+  switch (car.blocked.gate) {
+    case "Security group":
+      return { kind: "turnstile", buildingId: car.source };
+    case "Security group (destination)":
+      return { kind: "turnstile", buildingId: car.destination };
+    case "NACL":
+      return fence(subnetOf(car.source));
+    case "NACL (destination)":
+      return fence(subnetOf(car.destination));
+    case "NAT subnet NACL": {
+      const via = scene.districts.find((d) => d.id === subnetOf(car.source))?.exit.via;
+      return fence(scene.gateways.find((g) => g.id === via)?.district);
+    }
+    default:
+      return { kind: "stopped" };
+  }
+}
+
+// Marks the turnstile or fence a picked trip stopped at, so it draws red.
+// The renderers tag each turnstile and fence with data-building or
+// data-district.
+export function markTripEnd(svg: SVGSVGElement, end: TripEnd): void {
+  const selector =
+    end.kind === "turnstile" ? `.turnstile[data-building="${CSS.escape(end.buildingId)}"]`
+    : end.kind === "fence" ? `.fence[data-district="${CSS.escape(end.districtId)}"]`
+    : null;
+  if (selector) svg.querySelectorAll(selector).forEach((g) => g.classList.add("trip-stop"));
 }

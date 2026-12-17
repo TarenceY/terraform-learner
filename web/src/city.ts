@@ -17,12 +17,14 @@ import {
   fenceAria,
   fenceStyle,
   fenceTitle,
+  markTripEnd,
   roadChevrons,
+  tripEnd,
   turnstileAria,
   turnstileTitle,
 } from "./look.js";
-import { cross, drawStopBadge, type MapOptions } from "./plain.js";
-import { trainAt } from "./train.js";
+import { arrivedMark, cross, drawStopBadge, type MapOptions } from "./plain.js";
+import { trainAt, trimEnd } from "./train.js";
 import type { Building, District, Scene } from "./types.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -314,6 +316,8 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
   const route = opts.route ? routeFor(lay, opts.route.carId) : null;
   if (route && opts.route) {
     drawRoute(L, lay, lay.paths[opts.route.carId].roles, route, opts.route.colour);
+    const car = scene.cars.find((c) => c.id === opts.route?.carId);
+    if (car) markTripEnd(svg, tripEnd(car, scene));
     return;
   }
   const labels: Record<string, string> = { internet: "internet" };
@@ -410,7 +414,7 @@ function drawBuilding(L: Layers, b: Building, foot: Rect, opts: MapOptions): voi
 // the right. Its security groups' names are a sign above them.
 function drawTurnstile(L: Layers, b: Building, door: Point, opts: MapOptions): void {
   // After the front fences, which would otherwise hide a light.
-  const g = el("g", { class: "turnstile" }, L.front);
+  const g = el("g", { class: "turnstile", "data-building": b.id }, L.front);
   const foot = cityPoint(door, HEIGHT.platform);
   const c = cityPoint(door, HEIGHT.platform + TURNSTILE_Z);
   el("line", { x1: foot.x.toFixed(1), y1: foot.y.toFixed(1), x2: c.x.toFixed(1), y2: c.y.toFixed(1), class: "turnstile-post" }, g);
@@ -498,7 +502,7 @@ function drawFence(
   const inspect = () => opts.onInspect({ kind: "fence", districtId: d.id });
 
   const draw = (parent: Element, edges: [Point, Point][]) => {
-    const g = el("g", { class: `guard fence ${style}` }, parent);
+    const g = el("g", { class: `guard fence ${style}`, "data-district": d.id }, parent);
     title(g, words);
     for (const [a, b] of edges) fenceEdge(g, a, b, h, metal);
     return g;
@@ -554,12 +558,13 @@ function drawRoute(
   colour: string,
 ): void {
   const up = (ps: Point[]) => lift(lay, ps).map(({ p, z }) => cityPoint(p, z + 2));
-  const g = el("g", { class: "route" }, L.trail);
+  const arrived = route.stopped ? "" : " arrived";
+  const g = el("g", { class: `route${arrived}` }, L.trail);
   if (route.rest.length > 1) el("path", { d: pathD(up(route.rest)), class: "route-rest", fill: "none" }, g);
   el("path", { d: pathD(up(route.reached)), class: "route-glow", stroke: colour, fill: "none" }, g);
   el("path", { d: pathD(up(route.reached)), class: "route-line", stroke: colour, fill: "none" }, g);
 
-  const marks = el("g", { class: "route" }, L.marks);
+  const marks = el("g", { class: `route${arrived}` }, L.marks);
   route.reached.slice(0, -1).forEach((p, i) => {
     if (roles[i] === "bend") return;
     const at = markAbove(roles[i], cityPoint(p, groundZ(lay, p) + 2));
@@ -572,32 +577,39 @@ function drawRoute(
     cross(el("g", { class: "stop-mark big" }, marks), end.x, end.y, STOP_MARK_R, 5);
   } else {
     const end = cityPoint(p, groundZ(lay, p) + 2);
-    el("circle", { cx: end.x.toFixed(1), cy: end.y.toFixed(1), r: 9, fill: colour, class: "route-end" }, marks);
+    arrivedMark(el("g", { class: "route-end" }, marks), end.x, end.y);
   }
 }
 
 const TRAIN = { long: 38, wide: 18 };
+const TRAIN_HALT = 44; // a stopped train halts this far short of its gate, leaving the gate in view
 const TRAIN_FACES: Faces = { top: "#93c5fd", left: "#1d4ed8", right: "#2563eb" };
 
 // Moves the train along a trip drawn by renderCity: returns a function that
 // puts it at time t (0..1), with the route's line drawn up to it. It runs
 // on the same lifted points as the route line, so it rides the ramps and
-// climbs to the internet just as the line does. At t = 1 the train has
-// pulled in and is gone; the stop mark or end dot shows where it ended.
-export function cityTrain(svg: SVGSVGElement, lay: Layout, points: Point[]): (t: number) => void {
+// climbs to the internet just as the line does. At t = 1 it stays parked
+// at the end, under the ✓, or (a stopped trip) just short of its gate, so
+// the gate and its ✕ stay in view.
+export function cityTrain(svg: SVGSVGElement, lay: Layout, points: Point[], stopped: boolean): (t: number) => void {
   const layer = svg.querySelector("#train");
   const trail = [...svg.querySelectorAll<SVGPathElement>(".layer-trail .route-glow, .layer-trail .route-line")];
   const lifted = lift(lay, points);
   const ground = lifted.map(({ p }) => p);
+  const track = stopped ? trimEnd(ground, TRAIN_HALT) : ground;
+  const full = pathD(lifted.map(({ p, z }) => cityPoint(p, z + 2)));
   return (t) => {
     if (!layer) return;
-    const { at, along, leg, f } = trainAt(ground, t);
-    const z = lifted.length > 1 ? lifted[leg].z + (lifted[leg + 1].z - lifted[leg].z) * f : lifted[0].z;
+    const { at, along, leg } = trainAt(track, t);
+    // The height under the train, along the lifted leg it's on.
+    const a = lifted[leg];
+    const b = lifted[Math.min(leg + 1, lifted.length - 1)];
+    const len = Math.hypot(b.p.x - a.p.x, b.p.y - a.p.y);
+    const z = len > 0 ? a.z + ((b.z - a.z) * Math.hypot(at.x - a.p.x, at.y - a.p.y)) / len : a.z;
     const behind = [...lifted.slice(0, leg + 1), { p: at, z }];
-    const d = pathD(behind.map(({ p, z: zz }) => cityPoint(p, zz + 2)));
+    const d = t >= 1 ? full : pathD(behind.map(({ p, z: zz }) => cityPoint(p, zz + 2)));
     for (const path of trail) path.setAttribute("d", d);
     layer.replaceChildren();
-    if (t >= 1) return; // pulled in: the stop mark or end dot takes over
     const [w, h] = along === "x" ? [TRAIN.long, TRAIN.wide] : [TRAIN.wide, TRAIN.long];
     const g = box(layer, { x: at.x - w / 2, y: at.y - h / 2, w, h }, z + 1, HEIGHT.train, TRAIN_FACES);
     g.setAttribute("class", "train");

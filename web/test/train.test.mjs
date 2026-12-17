@@ -42,3 +42,11 @@ test("only a newly picked trip, or Replay, runs the train", () => {
   assert.equal(shouldAnimate("a", "a", true), true);
   assert.equal(shouldAnimate("a", null, false), false);
 });
+
+test("a stopped train halts short of its gate: the path trimmed from the end", async () => {
+  const { trimEnd } = await import("../dist/js/train.js");
+  assert.deepEqual(trimEnd(L, 10), [{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 30 }]);
+  assert.deepEqual(trimEnd(L, 50), [{ x: 0, y: 0 }, { x: 20, y: 0 }]);
+  assert.deepEqual(trimEnd(L, 500), [{ x: 0, y: 0 }], "never past the start");
+  assert.deepEqual(trimEnd(L, 0), L);
+});

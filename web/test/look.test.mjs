@@ -140,3 +140,28 @@ test("the default NACL's fence title says it lets everything through", () => {
   );
 });
 
+
+// Where a picked trip ends, as the engine named it: which turnstile or
+// fence turns red for a stopped trip, or that it arrives.
+test("tripEnd follows the engine's blocking gate", async () => {
+  const { tripEnd } = await import("../dist/js/look.js");
+  const car = (id) => guarded.cars.find((c) => c.id === id);
+  assert.deepEqual(tripEnd(car("aws_instance.app>internet:443"), guarded), { kind: "arrives" });
+  assert.deepEqual(tripEnd(car("aws_instance.db>aws_instance.app:8080"), guarded), { kind: "turnstile", buildingId: "aws_instance.db" });
+  assert.deepEqual(tripEnd(car("aws_instance.web>aws_instance.db:5432"), guarded), { kind: "fence", districtId: "aws_subnet.db" });
+  assert.deepEqual(tripEnd(car("aws_instance.db>internet:443"), guarded), { kind: "stopped" }, "a route table stop has no light or post");
+});
+
+test("tripEnd: the destination's turnstile, and a NAT subnet's fence", async () => {
+  const { tripEnd } = await import("../dist/js/look.js");
+  const base = guarded.cars.find((c) => c.id === "aws_instance.web>aws_instance.db:5432");
+  const blocked = (gate) => ({ ...base, reachable: false, blocked: { ...base.blocked, gate } });
+  assert.deepEqual(tripEnd(blocked("Security group (destination)"), guarded), { kind: "turnstile", buildingId: "aws_instance.db" });
+  assert.deepEqual(tripEnd(blocked("NACL"), guarded), { kind: "fence", districtId: "aws_subnet.public" });
+  const app = guarded.cars.find((c) => c.id === "aws_instance.app>internet:443");
+  const nat = guarded.gateways.find((g) => g.id === guarded.districts.find((d) => d.id === "aws_subnet.app").exit.via);
+  assert.deepEqual(
+    tripEnd({ ...app, reachable: false, blocked: { ...base.blocked, gate: "NAT subnet NACL" } }, guarded),
+    { kind: "fence", districtId: nat.district },
+  );
+});

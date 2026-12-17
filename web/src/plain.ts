@@ -25,12 +25,14 @@ import {
   fenceStyle,
   fenceTitle,
   markAt,
+  markTripEnd,
   roadChevrons,
+  tripEnd,
   turnstileAria,
   turnstileTitle,
 } from "./look.js";
 import type { Building, Car, District, Scene } from "./types.js";
-import { trainAt } from "./train.js";
+import { trainAt, trimEnd } from "./train.js";
 import type { Inspect } from "./view.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -81,6 +83,16 @@ function pathD(points: Point[]): string {
   return points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 }
 
+// A green ✓ where an arriving trip ends, standing just above its end point
+// so the train parked there stays in view.
+const ARRIVED_LIFT = 24;
+export function arrivedMark(parent: Element, x: number, at: number): void {
+  const y = at - ARRIVED_LIFT;
+  el("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 12 }, parent);
+  const t = text(parent, x, y + 5, "✓", "arrived-symbol");
+  t.setAttribute("text-anchor", "middle");
+}
+
 export function cross(parent: Element, x: number, y: number, r: number, arm: number): void {
   el("circle", { cx: x, cy: y, r }, parent);
   el("path", { d: `M${x - arm},${y - arm} L${x + arm},${y + arm} M${x + arm},${y - arm} L${x - arm},${y + arm}`, fill: "none" }, parent);
@@ -93,7 +105,10 @@ export function renderPlain(svg: SVGSVGElement, scene: Scene, lay: Layout, opts:
   const route = opts.route ? routeFor(lay, opts.route.carId) : null;
   if (route && opts.route) {
     const roles = lay.paths[opts.route.carId].roles;
+    const car = scene.cars.find((c) => c.id === opts.route?.carId);
+    const end = car ? tripEnd(car, scene) : { kind: "stopped" as const };
     drawRoute(svg, route.reached, roles, route.rest, route.stopped, opts.route.colour);
+    markTripEnd(svg, end);
     return;
   }
   const labels: Record<string, string> = { internet: "internet" };
@@ -118,12 +133,13 @@ function drawRoute(
   stopped: boolean,
   colour: string,
 ): void {
-  const g = el("g", { class: "route" }, svg);
+  const g = el("g", { class: `route${stopped ? "" : " arrived"}` }, svg);
   if (rest.length > 1) el("path", { d: pathD(rest), class: "route-rest", fill: "none" }, g);
   // fill="none" here as well as in the CSS, so a missing stylesheet can never
   // paint the route as a solid shape.
   el("path", { d: pathD(reached), class: "route-glow", stroke: colour, fill: "none" }, g);
   el("path", { d: pathD(reached), class: "route-line", stroke: colour, fill: "none" }, g);
+  el("g", { class: "train" }, g); // the train runs here, under the stations and the end mark
   reached.slice(0, -1).forEach((p, i) => {
     const at = markAt(roles[i], p);
     el("circle", { cx: at.x, cy: at.y, r: 5.5, class: "route-station", stroke: colour }, g);
@@ -133,25 +149,26 @@ function drawRoute(
   if (stopped) {
     cross(el("g", { class: "stop-mark big" }, g), end.x, end.y, STOP_MARK_R, 5);
   } else {
-    el("circle", { cx: end.x, cy: end.y, r: 9, fill: colour, class: "route-end" }, g);
+    arrivedMark(el("g", { class: "route-end" }, g), end.x, end.y);
   }
 }
 
 const TRAIN = { long: 30, wide: 14 };
+const TRAIN_HALT = TRAIN.long / 2 + TURNSTILE.halfW + 4; // a stopped train halts this far short of its gate
 
 // Moves the train along a trip drawn by renderPlain: returns a function that
 // puts it at time t (0..1), above the route, with the route's line drawn up
-// to it. At t = 1 the train has pulled in and is gone; the stop mark or end
-// dot shows where it ended.
-export function plainTrain(svg: SVGSVGElement, points: Point[]): (t: number) => void {
+// to it. At t = 1 it stays parked at the end, under the ✓, or (a stopped
+// trip) just short of its gate, so the gate and its ✕ stay in view.
+export function plainTrain(svg: SVGSVGElement, points: Point[], stopped: boolean): (t: number) => void {
   const trail = [...svg.querySelectorAll<SVGPathElement>(".route .route-glow, .route .route-line")];
-  const layer = el("g", { class: "train" }, svg);
+  const layer = svg.querySelector(".route .train") ?? el("g", { class: "train" }, svg);
+  const track = stopped ? trimEnd(points, TRAIN_HALT) : points;
   return (t) => {
-    const { at, along, leg } = trainAt(points, t);
-    const d = pathD([...points.slice(0, leg + 1), at]);
+    const { at, along, leg } = trainAt(track, t);
+    const d = t >= 1 ? pathD(points) : pathD([...track.slice(0, leg + 1), at]);
     for (const path of trail) path.setAttribute("d", d);
     layer.replaceChildren();
-    if (t >= 1) return; // pulled in: the stop mark or end dot takes over
     const [w, h] = along === "x" ? [TRAIN.long, TRAIN.wide] : [TRAIN.wide, TRAIN.long];
     el("rect", { x: (at.x - w / 2).toFixed(1), y: (at.y - h / 2).toFixed(1), width: w, height: h, rx: 4, class: "train-car" }, layer);
   };
@@ -325,7 +342,7 @@ function drawFence(
   opts: MapOptions,
 ): void {
   const style = fenceStyle(d, scene.guard_rules);
-  const g = el("g", { class: `guard fence ${style}` }, parent);
+  const g = el("g", { class: `guard fence ${style}`, "data-district": d.id }, parent);
   const bottom = rect.y + rect.h;
   // Round the subnet from one side of the gap to the other.
   const line: Point[] = [
@@ -351,7 +368,7 @@ function drawFence(
 
 // Two lights at a server's door: trips in on the left, out on the right.
 function drawTurnstile(parent: Element, b: Building, door: Point, opts: MapOptions): void {
-  const g = el("g", { class: "turnstile" }, parent);
+  const g = el("g", { class: "turnstile", "data-building": b.id }, parent);
   const inn = LIGHT[b.gate.inbound];
   const out = LIGHT[b.gate.outbound];
   el("rect", {

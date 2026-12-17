@@ -238,7 +238,24 @@ svg.metro .route, svg.iso .route { pointer-events: none; } /* drawn on top, but 
 .route-line { fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
 .route-rest { fill: none; stroke: #64748b; stroke-width: 3; stroke-dasharray: 4 6; }
 .route-station { fill: var(--night); stroke-width: 3; }
-.route-end { stroke: #fff; stroke-width: 3; }
+/* an arriving trip: the trail turns green and a ✓ marks where it ends */
+.route-end circle { fill: #16a34a; stroke: #fff; stroke-width: 3; }
+.route-end .arrived-symbol { fill: #fff; stroke: none; font-size: 15px; font-weight: 800; }
+svg:not(.train-running) .route.arrived .route-line,
+svg:not(.train-running) .route.arrived .route-glow { stroke: #22c55e; }
+svg:not(.train-running) .route.arrived .route-station { stroke: #22c55e; }
+
+/* a stopped trip: the turnstile it stopped at turns red, or the fence and
+   its guard post */
+svg:not(.train-running) .turnstile.trip-stop .turnstile-box { fill: #ef4444; stroke: #fecaca; stroke-width: 2.5; filter: drop-shadow(0 0 6px rgba(239, 68, 68, .9)); }
+svg:not(.train-running) .turnstile.trip-stop .turnstile-post { stroke: #ef4444; }
+svg:not(.train-running) .fence.trip-stop .fence-line,
+svg:not(.train-running) .fence.trip-stop .fence-post,
+svg:not(.train-running) .fence.trip-stop .fence-rail { stroke: #ef4444; stroke-opacity: 1; }
+svg:not(.train-running) .fence.trip-stop .fence-wire { stroke: #f87171; }
+svg:not(.train-running) .fence.trip-stop .guard-post { fill: #ef4444; stroke: #fecaca; }
+svg:not(.train-running) .fence.trip-stop polygon:not(.fence-panel) { filter: drop-shadow(0 0 6px rgba(239, 68, 68, .9)); }
+svg:not(.train-running) .fence.trip-stop .fence-panel { fill: rgba(239, 68, 68, .18); }
 
 /* the train on the selected trip; while it runs, the stations, the end
    mark and the road past a stop wait until it pulls in */

@@ -41,6 +41,26 @@ function length(points: Point[]): number {
   return points.slice(1).reduce((sum, b, i) => sum + Math.hypot(b.x - points[i].x, b.y - points[i].y), 0);
 }
 
+// The path with its last `by` units cut off (never past its start), so a
+// stopped train can halt just short of its gate and leave it in view.
+export function trimEnd(points: Point[], by: number): Point[] {
+  const out = [...points];
+  let left = by;
+  while (left > 0 && out.length > 1) {
+    const b = out[out.length - 1];
+    const a = out[out.length - 2];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len > left) {
+      const f = (len - left) / len;
+      out[out.length - 1] = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+      return out;
+    }
+    out.pop();
+    left -= len;
+  }
+  return out;
+}
+
 // In ms: none with reduced motion, otherwise about 1–3 seconds.
 export function trainDuration(points: Point[], reduced: boolean): number {
   if (reduced) return 0;
