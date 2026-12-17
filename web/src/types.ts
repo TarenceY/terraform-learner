@@ -67,6 +67,12 @@ export interface Check {
   gate: string;
   passed: boolean;
   detail: string;
+  /** Address of the resource that decided this check; on a passing
+   * security group check, the group whose rule matched. */
+  subject: string | null;
+  /** On a passing security group check, the matching rule, exactly as the
+   * group's rules_in / rules_out line prints it. Otherwise null. */
+  rule: string | null;
 }
 
 export interface Blocked {

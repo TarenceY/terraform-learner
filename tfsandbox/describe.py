@@ -8,7 +8,7 @@ protocol is all and `0.0.0.0/0` is among its CIDR blocks.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from .model import Model, Resource
 from .rules import Direction, nacl_rules, sg_rules
@@ -40,16 +40,27 @@ def _what(protocol: str, from_port: int, to_port: int) -> str:
 
 
 def sg_rule_lines(model: Model, sg: Resource, direction: Direction) -> list[str]:
-    joiner = " from " if direction == "ingress" else " to "
     lines: list[str] = []
     for rule in sg_rules(model, sg, direction):
-        what = _what(rule["protocol"], rule["from_port"], rule["to_port"])
-        peers = list(rule["cidr_blocks"])
-        peers += [_name(model, address) for address in rule["security_groups"]]
+        peers = list(rule["cidr_blocks"]) + list(rule["security_groups"])
         if rule["self"]:
-            peers.append("itself")
-        lines += [what + joiner + peer for peer in peers]
+            peers.append("self")
+        lines += [sg_rule_line(model, rule, direction, peer) for peer in peers]
     return lines
+
+
+def sg_rule_line(model: Model, rule: dict[str, Any], direction: Direction, peer: str) -> str:
+    """One rule line for one peer, as `sg_rule_lines` prints it. `peer` is a
+    CIDR from the rule, a group address from it, or "self"."""
+    joiner = " from " if direction == "ingress" else " to "
+    what = _what(rule["protocol"], rule["from_port"], rule["to_port"])
+    if peer == "self":
+        label = "itself"
+    elif peer in rule["security_groups"]:
+        label = _name(model, peer)
+    else:
+        label = peer
+    return what + joiner + label
 
 
 def _name(model: Model, address: str) -> str:

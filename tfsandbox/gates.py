@@ -27,6 +27,7 @@ import ipaddress
 from dataclasses import dataclass, field
 from typing import Any
 
+from .describe import sg_rule_line
 from .model import Model, Resource
 from .rules import find_nacl, nacl_rules, normalize_protocol, sg_rules
 
@@ -48,6 +49,9 @@ class Gate:
     detail: str
     fix: str | None = None
     subject: str | None = None  # address of the resource that decided this gate
+    # On a passing security group check: the line (as describe.sg_rule_lines
+    # prints it) of the rule that let the trip through. None otherwise.
+    rule: str | None = None
 
 
 @dataclass
@@ -252,12 +256,14 @@ def gate_security_group(model: Model, instance: Resource, port: int, protocol: s
         if sg is None:
             continue
         for rule in sg_rules(model, sg, "egress"):
-            if _rule_allows(rule, port, protocol):
+            cidr = _rule_allows(rule, port, protocol)
+            if cidr is not None:
                 return Gate(
                     "Security group",
                     True,
                     f"{sg_address} allows egress on port {port} to {INTERNET}",
-                    subject=sg_addresses[0],
+                    subject=sg_address,
+                    rule=sg_rule_line(model, rule, "egress", cidr),
                 )
 
     return Gate(
@@ -272,18 +278,19 @@ def gate_security_group(model: Model, instance: Resource, port: int, protocol: s
     )
 
 
-def _rule_allows(rule: dict[str, Any], port: int, protocol: str) -> bool:
+def _rule_allows(rule: dict[str, Any], port: int, protocol: str) -> str | None:
     """Does one normalised egress rule (see rules.sg_rules) permit
     `port`/`protocol` to somewhere that counts as "the public internet"
-    under the gate-5 size heuristic?"""
+    under the gate-5 size heuristic? Returns the first such CIDR in the
+    rule, or None."""
     # "all" means all protocols, all ports.
     if rule["protocol"] != "all":
         if rule["protocol"] != normalize_protocol(protocol):
-            return False
+            return None
         if not (rule["from_port"] <= port <= rule["to_port"]):
-            return False
+            return None
 
-    return any(_reaches_internet(cidr) for cidr in rule["cidr_blocks"])
+    return next((cidr for cidr in rule["cidr_blocks"] if _reaches_internet(cidr)), None)
 
 
 def _reaches_internet(cidr: str) -> bool:
@@ -614,13 +621,15 @@ def _sg_gate(
         for rule in sg_rules(model, sg, direction):
             if not _rule_covers_port(rule, port, proto):
                 continue
-            how = _rule_matches_peer(rule, sg_address, peer_groups, peer_cidr)
-            if how:
+            match = _rule_matches_peer(rule, sg_address, peer_groups, peer_cidr)
+            if match:
+                how, token = match
                 return Gate(
                     name,
                     True,
                     f"{sg_address} allows {direction} on {proto} port {port} {towards} {peer.address} ({how})",
-                    subject=owner_groups[0],
+                    subject=sg_address,
+                    rule=sg_rule_line(model, rule, direction, token),
                 )
 
     cidr_note = "" if peer_cidr else f" ({peer.address}'s subnet CIDR is unknown, so only group references can match)"
@@ -646,17 +655,18 @@ def _rule_covers_port(rule: dict[str, Any], port: int, protocol: str) -> bool:
 
 def _rule_matches_peer(
     rule: dict[str, Any], sg_address: str, peer_groups: set[str], peer_cidr: str | None
-) -> str | None:
-    """How the rule reaches the peer, or None if it doesn't."""
+) -> tuple[str, str] | None:
+    """How the rule reaches the peer, and the matched peer token (the CIDR,
+    the group address, or "self"); None if it doesn't."""
     if peer_cidr is not None:
         for cidr in rule["cidr_blocks"]:
             if _cidr_contains(cidr, peer_cidr):
-                return f"CIDR {cidr} contains {peer_cidr}"
+                return f"CIDR {cidr} contains {peer_cidr}", cidr
     shared = sorted(peer_groups.intersection(rule["security_groups"]))
     if shared:
-        return f"by reference to {shared[0]}"
+        return f"by reference to {shared[0]}", shared[0]
     if rule["self"] and sg_address in peer_groups:
-        return "self: both use this group"
+        return "self: both use this group", "self"
     return None
 
 

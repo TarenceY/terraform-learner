@@ -306,32 +306,44 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.correct (eu-west-2b)"
+     "detail": "sits in aws_subnet.correct (eu-west-2b)",
+     "subject": "aws_instance.correct",
+     "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public"
+     "detail": "governed by aws_route_table.public",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Default route",
      "passed": true,
-     "detail": "aws_route_table.public routes 0.0.0.0/0"
+     "detail": "aws_route_table.public routes 0.0.0.0/0",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Security group",
      "passed": true,
-     "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0"
+     "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0",
+     "subject": "aws_security_group.open_egress",
+     "rule": "all traffic to 0.0.0.0/0"
     },
     {
      "gate": "NACL",
      "passed": true,
-     "detail": "aws_network_acl.correct allows the request on port 443 and the reply on 1024-65535"
+     "detail": "aws_network_acl.correct allows the request on port 443 and the reply on 1024-65535",
+     "subject": "aws_network_acl.correct",
+     "rule": null
     }
    ],
    "blocked": null
@@ -347,32 +359,44 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.correct (eu-west-2b)"
+     "detail": "sits in aws_subnet.correct (eu-west-2b)",
+     "subject": "aws_instance.correct",
+     "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public"
+     "detail": "governed by aws_route_table.public",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Default route",
      "passed": true,
-     "detail": "aws_route_table.public routes 0.0.0.0/0"
+     "detail": "aws_route_table.public routes 0.0.0.0/0",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Security group",
      "passed": true,
-     "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0"
+     "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0",
+     "subject": "aws_security_group.open_egress",
+     "rule": "all traffic to 0.0.0.0/0"
     },
     {
      "gate": "NACL",
      "passed": false,
-     "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)"
+     "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)",
+     "subject": "aws_network_acl.correct",
+     "rule": null
     }
    ],
    "blocked": {
@@ -398,32 +422,44 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.correct (eu-west-2b)"
+     "detail": "sits in aws_subnet.correct (eu-west-2b)",
+     "subject": "aws_instance.correct",
+     "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public"
+     "detail": "governed by aws_route_table.public",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Default route",
      "passed": true,
-     "detail": "aws_route_table.public routes 0.0.0.0/0"
+     "detail": "aws_route_table.public routes 0.0.0.0/0",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Security group",
      "passed": true,
-     "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0"
+     "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0",
+     "subject": "aws_security_group.open_egress",
+     "rule": "all traffic to 0.0.0.0/0"
     },
     {
      "gate": "NACL",
      "passed": false,
-     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)"
+     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)",
+     "subject": "aws_network_acl.correct",
+     "rule": null
     }
    ],
    "blocked": {
@@ -449,32 +485,44 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.egress_blocked (eu-west-2b)"
+     "detail": "sits in aws_subnet.egress_blocked (eu-west-2b)",
+     "subject": "aws_instance.egress_blocked",
+     "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public"
+     "detail": "governed by aws_route_table.public",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Default route",
      "passed": true,
-     "detail": "aws_route_table.public routes 0.0.0.0/0"
+     "detail": "aws_route_table.public routes 0.0.0.0/0",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Security group",
      "passed": true,
-     "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0"
+     "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0",
+     "subject": "aws_security_group.open_egress",
+     "rule": "all traffic to 0.0.0.0/0"
     },
     {
      "gate": "NACL",
      "passed": false,
-     "detail": "request blocked: no egress rule allows tcp port 443 to the internet (implicit deny)"
+     "detail": "request blocked: no egress rule allows tcp port 443 to the internet (implicit deny)",
+     "subject": "aws_network_acl.egress_blocked",
+     "rule": null
     }
    ],
    "blocked": {
@@ -500,32 +548,44 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.egress_blocked (eu-west-2b)"
+     "detail": "sits in aws_subnet.egress_blocked (eu-west-2b)",
+     "subject": "aws_instance.egress_blocked",
+     "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public"
+     "detail": "governed by aws_route_table.public",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Default route",
      "passed": true,
-     "detail": "aws_route_table.public routes 0.0.0.0/0"
+     "detail": "aws_route_table.public routes 0.0.0.0/0",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Security group",
      "passed": true,
-     "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0"
+     "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0",
+     "subject": "aws_security_group.open_egress",
+     "rule": "all traffic to 0.0.0.0/0"
     },
     {
      "gate": "NACL",
      "passed": true,
-     "detail": "aws_network_acl.egress_blocked allows the request on port 80 and the reply on 1024-65535"
+     "detail": "aws_network_acl.egress_blocked allows the request on port 80 and the reply on 1024-65535",
+     "subject": "aws_network_acl.egress_blocked",
+     "rule": null
     }
    ],
    "blocked": null
@@ -541,32 +601,44 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.egress_blocked (eu-west-2b)"
+     "detail": "sits in aws_subnet.egress_blocked (eu-west-2b)",
+     "subject": "aws_instance.egress_blocked",
+     "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public"
+     "detail": "governed by aws_route_table.public",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Default route",
      "passed": true,
-     "detail": "aws_route_table.public routes 0.0.0.0/0"
+     "detail": "aws_route_table.public routes 0.0.0.0/0",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Security group",
      "passed": true,
-     "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0"
+     "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0",
+     "subject": "aws_security_group.open_egress",
+     "rule": "all traffic to 0.0.0.0/0"
     },
     {
      "gate": "NACL",
      "passed": false,
-     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)"
+     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)",
+     "subject": "aws_network_acl.egress_blocked",
+     "rule": null
     }
    ],
    "blocked": {
@@ -592,32 +664,44 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.precedence (eu-west-2a)"
+     "detail": "sits in aws_subnet.precedence (eu-west-2a)",
+     "subject": "aws_instance.precedence",
+     "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public"
+     "detail": "governed by aws_route_table.public",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Default route",
      "passed": true,
-     "detail": "aws_route_table.public routes 0.0.0.0/0"
+     "detail": "aws_route_table.public routes 0.0.0.0/0",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Security group",
      "passed": true,
-     "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0"
+     "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0",
+     "subject": "aws_security_group.open_egress",
+     "rule": "all traffic to 0.0.0.0/0"
     },
     {
      "gate": "NACL",
      "passed": true,
-     "detail": "aws_network_acl.precedence allows the request on port 443 and the reply on 1024-65535"
+     "detail": "aws_network_acl.precedence allows the request on port 443 and the reply on 1024-65535",
+     "subject": "aws_network_acl.precedence",
+     "rule": null
     }
    ],
    "blocked": null
@@ -633,32 +717,44 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.precedence (eu-west-2a)"
+     "detail": "sits in aws_subnet.precedence (eu-west-2a)",
+     "subject": "aws_instance.precedence",
+     "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public"
+     "detail": "governed by aws_route_table.public",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Default route",
      "passed": true,
-     "detail": "aws_route_table.public routes 0.0.0.0/0"
+     "detail": "aws_route_table.public routes 0.0.0.0/0",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Security group",
      "passed": true,
-     "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0"
+     "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0",
+     "subject": "aws_security_group.open_egress",
+     "rule": "all traffic to 0.0.0.0/0"
     },
     {
      "gate": "NACL",
      "passed": false,
-     "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)"
+     "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)",
+     "subject": "aws_network_acl.precedence",
+     "rule": null
     }
    ],
    "blocked": {
@@ -684,32 +780,44 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.precedence (eu-west-2a)"
+     "detail": "sits in aws_subnet.precedence (eu-west-2a)",
+     "subject": "aws_instance.precedence",
+     "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public"
+     "detail": "governed by aws_route_table.public",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Default route",
      "passed": true,
-     "detail": "aws_route_table.public routes 0.0.0.0/0"
+     "detail": "aws_route_table.public routes 0.0.0.0/0",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Security group",
      "passed": true,
-     "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0"
+     "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0",
+     "subject": "aws_security_group.open_egress",
+     "rule": "all traffic to 0.0.0.0/0"
     },
     {
      "gate": "NACL",
      "passed": false,
-     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)"
+     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)",
+     "subject": "aws_network_acl.precedence",
+     "rule": null
     }
    ],
    "blocked": {
@@ -735,32 +843,44 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.shadowed (eu-west-2c)"
+     "detail": "sits in aws_subnet.shadowed (eu-west-2c)",
+     "subject": "aws_instance.shadowed",
+     "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public"
+     "detail": "governed by aws_route_table.public",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Default route",
      "passed": true,
-     "detail": "aws_route_table.public routes 0.0.0.0/0"
+     "detail": "aws_route_table.public routes 0.0.0.0/0",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Security group",
      "passed": true,
-     "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0"
+     "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0",
+     "subject": "aws_security_group.open_egress",
+     "rule": "all traffic to 0.0.0.0/0"
     },
     {
      "gate": "NACL",
      "passed": false,
-     "detail": "reply blocked: ingress rule 90 denies tcp ports 1024-65535 from the internet"
+     "detail": "reply blocked: ingress rule 90 denies tcp ports 1024-65535 from the internet",
+     "subject": "aws_network_acl.shadowed",
+     "rule": null
     }
    ],
    "blocked": {
@@ -786,32 +906,44 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.shadowed (eu-west-2c)"
+     "detail": "sits in aws_subnet.shadowed (eu-west-2c)",
+     "subject": "aws_instance.shadowed",
+     "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public"
+     "detail": "governed by aws_route_table.public",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Default route",
      "passed": true,
-     "detail": "aws_route_table.public routes 0.0.0.0/0"
+     "detail": "aws_route_table.public routes 0.0.0.0/0",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Security group",
      "passed": true,
-     "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0"
+     "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0",
+     "subject": "aws_security_group.open_egress",
+     "rule": "all traffic to 0.0.0.0/0"
     },
     {
      "gate": "NACL",
      "passed": false,
-     "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)"
+     "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)",
+     "subject": "aws_network_acl.shadowed",
+     "rule": null
     }
    ],
    "blocked": {
@@ -837,32 +969,44 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.shadowed (eu-west-2c)"
+     "detail": "sits in aws_subnet.shadowed (eu-west-2c)",
+     "subject": "aws_instance.shadowed",
+     "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public"
+     "detail": "governed by aws_route_table.public",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Default route",
      "passed": true,
-     "detail": "aws_route_table.public routes 0.0.0.0/0"
+     "detail": "aws_route_table.public routes 0.0.0.0/0",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Security group",
      "passed": true,
-     "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0"
+     "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0",
+     "subject": "aws_security_group.open_egress",
+     "rule": "all traffic to 0.0.0.0/0"
     },
     {
      "gate": "NACL",
      "passed": false,
-     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)"
+     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)",
+     "subject": "aws_network_acl.shadowed",
+     "rule": null
     }
    ],
    "blocked": {
@@ -888,32 +1032,44 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.trapped (eu-west-2a)"
+     "detail": "sits in aws_subnet.trapped (eu-west-2a)",
+     "subject": "aws_instance.trapped",
+     "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public"
+     "detail": "governed by aws_route_table.public",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Default route",
      "passed": true,
-     "detail": "aws_route_table.public routes 0.0.0.0/0"
+     "detail": "aws_route_table.public routes 0.0.0.0/0",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Security group",
      "passed": true,
-     "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0"
+     "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0",
+     "subject": "aws_security_group.open_egress",
+     "rule": "all traffic to 0.0.0.0/0"
     },
     {
      "gate": "NACL",
      "passed": false,
-     "detail": "reply blocked: no ingress rule allows tcp ports 1024-65535 from the internet (implicit deny)"
+     "detail": "reply blocked: no ingress rule allows tcp ports 1024-65535 from the internet (implicit deny)",
+     "subject": "aws_network_acl.trapped",
+     "rule": null
     }
    ],
    "blocked": {
@@ -939,32 +1095,44 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.trapped (eu-west-2a)"
+     "detail": "sits in aws_subnet.trapped (eu-west-2a)",
+     "subject": "aws_instance.trapped",
+     "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public"
+     "detail": "governed by aws_route_table.public",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Default route",
      "passed": true,
-     "detail": "aws_route_table.public routes 0.0.0.0/0"
+     "detail": "aws_route_table.public routes 0.0.0.0/0",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Security group",
      "passed": true,
-     "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0"
+     "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0",
+     "subject": "aws_security_group.open_egress",
+     "rule": "all traffic to 0.0.0.0/0"
     },
     {
      "gate": "NACL",
      "passed": false,
-     "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)"
+     "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)",
+     "subject": "aws_network_acl.trapped",
+     "rule": null
     }
    ],
    "blocked": {
@@ -990,32 +1158,44 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.trapped (eu-west-2a)"
+     "detail": "sits in aws_subnet.trapped (eu-west-2a)",
+     "subject": "aws_instance.trapped",
+     "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public"
+     "detail": "governed by aws_route_table.public",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Default route",
      "passed": true,
-     "detail": "aws_route_table.public routes 0.0.0.0/0"
+     "detail": "aws_route_table.public routes 0.0.0.0/0",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)"
+     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "subject": "aws_route_table.public",
+     "rule": null
     },
     {
      "gate": "Security group",
      "passed": true,
-     "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0"
+     "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0",
+     "subject": "aws_security_group.open_egress",
+     "rule": "all traffic to 0.0.0.0/0"
     },
     {
      "gate": "NACL",
      "passed": false,
-     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)"
+     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)",
+     "subject": "aws_network_acl.trapped",
+     "rule": null
     }
    ],
    "blocked": {

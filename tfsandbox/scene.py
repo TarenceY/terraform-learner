@@ -342,6 +342,9 @@ def _car(model: Model, result: HclResult, source: str, destination: str, port: i
         "port": port,
         "protocol": verdict.protocol,
         "reachable": verdict.reachable,
-        "checks": [{"gate": g.name, "passed": g.passed, "detail": g.detail} for g in verdict.gates],
+        "checks": [
+            {"gate": g.name, "passed": g.passed, "detail": g.detail, "subject": g.subject, "rule": g.rule}
+            for g in verdict.gates
+        ],
         "blocked": blocked,
     }
