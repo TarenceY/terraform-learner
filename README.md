@@ -1,0 +1,106 @@
+# tfsandbox
+
+tfsandbox reads Terraform and tells you whether your EC2 instances can reach
+the internet, or each other, and names the setting that blocks the traffic.
+It works from the config alone. It needs no AWS credentials and deploys
+nothing.
+
+It checks traffic the way AWS does, one gate at a time, and stops at the first
+gate that says no:
+
+| Question | Gates |
+|---|---|
+| Can this instance reach the internet? | subnet → route table → `0.0.0.0/0` route → gateway → security group → network ACL |
+| Can instance A reach instance B? | both subnets → same VPC → A's security group (out) → A's network ACL → B's network ACL → B's security group (in) |
+
+Network ACLs are checked both ways: the request must be allowed out, and the
+reply must be allowed back in on ports 1024-65535, because NACLs keep no
+record of the request.
+
+## The web visualiser
+
+A static web page where you paste Terraform and see where your traffic
+stops, drawn as a metro. Every trip is one connection attempt.
+
+- **The map** shows your network: VPCs, subnets and servers. A red ✕ marks
+  each place where trips stop, with a count when several stop there.
+- **The line board** under it gives each trip its own lane. The stations are
+  the checks the engine runs, in order: home station (subnet), line map
+  (route table), line out of town (0.0.0.0/0 route), mainline interchange
+  (internet gateway), ticket gate (security group) and zone barrier (network
+  ACL). The line stops at a red ✕ on the first "no".
+- **Click a trip** to draw its route on the map and see, in the panel, where
+  it stopped and why in one sentence. The fix, the Terraform lines
+  responsible and a longer explanation are in dropdowns.
+
+"Your Terraform" (`index.html`) redraws a moment after you stop typing, and
+keeps your text for the browser tab while you look at the read-only
+"Examples" page (`examples.html`).
+
+The Python engine runs in your browser through
+[Pyodide](https://pyodide.org). Your Terraform never leaves the page. The
+page downloads Pyodide from its CDN and the HCL parser from PyPI, and nothing
+else.
+
+Build it:
+
+```bash
+cd web && npm install && npm run build
+```
+
+Then serve `web/dist` with any static file server, for example:
+
+```bash
+python -m http.server 8000 -d web/dist
+```
+
+Open <http://localhost:8000>. The first load takes a few seconds while Python
+starts. To host it, put `web/dist` on any static host, such as GitHub Pages.
+
+Run the tests:
+
+```bash
+cd web && npm test
+```
+
+### What it understands
+
+`aws_vpc`, `aws_subnet`, `aws_internet_gateway`, `aws_nat_gateway`,
+`aws_eip`, `aws_route_table` and `aws_route_table_association`,
+`aws_security_group` with `aws_security_group_rule` and
+`aws_vpc_security_group_ingress_rule` / `_egress_rule`, `aws_network_acl`
+with `aws_network_acl_rule` and `aws_network_acl_association`, and
+`aws_instance`.
+
+It refuses, with a "not supported yet" message naming the construct and its
+line, anything it can't read truthfully: `count`, `for_each`, `dynamic`
+blocks, modules, data sources, variables, function calls, and resource types
+that change routing or filtering but aren't modelled (for example
+`aws_route`, `aws_default_network_acl` and VPC peering). Other resource types
+(an S3 bucket, say) are listed as not drawn and otherwise ignored.
+
+## The terminal CLI
+
+The original command line tool still works. It runs real `terraform plan`
+locally (Terraform must be installed) and reads the plan JSON:
+
+```bash
+pip install -e .
+tfsandbox check examples/broken-net
+tfsandbox check examples/three-tier --from aws_instance.web --to aws_instance.db --port 5432 -v
+tfsandbox watch examples/broken-net
+```
+
+It never runs `terraform apply` or `destroy`.
+
+## Tests
+
+```bash
+pip install -e .
+python -m pytest -q
+```
+
+## Honest limits
+
+It shows only what your Terraform can prove: whether traffic is allowed, and
+where it stops. It doesn't measure load, speed or cost.

@@ -17,3 +17,6 @@ dist/
 
 # Superpowers brainstorm server state (ports, tokens, pids)
 .superpowers/
+
+# web/ build: npm dependencies and compiled output (dist/ above covers web/dist)
+node_modules/

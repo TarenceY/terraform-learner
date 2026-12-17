@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{TITLE_PREFIX}}tfsandbox metro: see where your traffic stops</title>
+  <link rel="stylesheet" href="style.css?v={{VERSION}}">
+</head>
+<body data-mode="{{MODE}}">
+  <header>
+    <h1>tfsandbox <span>metro</span></h1>
+    <nav>
+      <a href="index.html"{{HERE_MAIN}}>Your Terraform</a>
+      <a href="examples.html"{{HERE_EXAMPLES}}>Examples</a>
+    </nav>
+    <p class="tagline">Every trip is a connection attempt. A red ✕ marks where it stops.</p>
+  </header>
+
+  <main>
+    <section class="editor" aria-label="Terraform">
+      <div class="editor-head">
+        <span>{{EDITOR_LABEL}}</span>
+        {{EXAMPLES_SELECT}}
+        <button type="button" id="toggle-code" title="Hide the code to give the map more room">Hide ◂</button>
+      </div>
+      <textarea id="source" spellcheck="false" wrap="off" disabled
+        placeholder="Paste your Terraform here"></textarea>
+      <details class="try">
+        <summary>Try your own trip</summary>
+        <form id="custom">
+          <label>From <select id="custom-source"></select></label>
+          <label>To <select id="custom-destination"></select></label>
+          <label>Port <input id="custom-port" type="number" min="1" max="65535" value="8080"></label>
+          <button type="submit">Add trip</button>
+        </form>
+      </details>
+    </section>
+
+    <section class="map" aria-label="Map and trips">
+      <button type="button" id="show-code" class="show-code" hidden>▸ Code</button>
+      <div id="status" class="status">Starting...</div>
+      <div id="banner" class="banner" role="alert" hidden></div>
+      <div id="notes" class="notes" hidden></div>
+      <div class="map-scroll">
+        <svg id="map" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Your network as a map"></svg>
+      </div>
+      <div id="board" class="board" aria-label="Trips"></div>
+    </section>
+
+    <aside id="panel" class="panel" aria-label="Selected trip"></aside>
+  </main>
+
+  <footer>Shows only what your Terraform can prove: whether traffic is allowed, and where it stops. It doesn't measure load, speed or cost.</footer>
+
+  <script type="module" src="js/main.js?v={{VERSION}}"></script>
+</body>
+</html>

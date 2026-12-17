@@ -1,7 +1,7 @@
 """The gate chain: can this EC2 instance reach the internet?
 
 AWS answers that question by checking a chain of gates, and every gate must
-say yes. `reach.to_internet()` walks gates 1-5 in order and stops at the
+say yes. `reach.to_internet()` walks gates 1-6 in order and stops at the
 first failure -- a Verdict holds only the gates actually reached. Each gate
 function here returns a `Gate` (the pass/fail verdict for that one hop) plus
 whatever downstream data the next gate needs, so `reach.py` can thread the
@@ -16,9 +16,9 @@ Two accepted week-1 simplifications, recorded here rather than hidden:
   intentionally the conservative call for week 1 and can be tightened later.
 * Gate 5 decides "this CIDR reaches the internet" with a size heuristic
   (`/1` or larger, i.e. at least half of all IPv4 addresses). Crude, but
-  adequate for now -- week 2's `between()` should replace it with a real
-  containment check once destination matching against a specific host
-  matters, rather than just "does this reach outward at all".
+  adequate for "does this reach outward at all". `between()` uses real
+  CIDR containment against the other host's subnet instead, while
+  `to_internet()` keeps the size heuristic.
 """
 
 from __future__ import annotations
@@ -28,8 +28,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .model import Model, Resource
+from .rules import find_nacl, nacl_rules, normalize_protocol, sg_rules
 
 INTERNET = "0.0.0.0/0"
+
+# The port range a reply comes back on. The real reply port is picked by the
+# client's operating system, so AWS recommends allowing all of 1024-65535.
+EPHEMERAL: tuple[int, int] = (1024, 65535)
 
 # /1 or larger (>= half of all IPv4 space) counts as "reaches the internet".
 # See the gate 5 simplification note in the module docstring.
@@ -42,6 +47,7 @@ class Gate:
     passed: bool
     detail: str
     fix: str | None = None
+    subject: str | None = None  # address of the resource that decided this gate
 
 
 @dataclass
@@ -76,6 +82,7 @@ def gate_subnet(model: Model, instance: Resource) -> tuple[Gate, Resource | None
                 False,
                 "instance has no subnet_id reference",
                 fix=f"Set subnet_id on {instance.address} to attach it to a subnet.",
+                subject=instance.address,
             ),
             None,
         )
@@ -88,12 +95,13 @@ def gate_subnet(model: Model, instance: Resource) -> tuple[Gate, Resource | None
                 False,
                 f"subnet_id references {subnet_address}, which is not in this plan",
                 fix=f"Fix the subnet_id reference on {instance.address}, or add the missing subnet.",
+                subject=instance.address,
             ),
             None,
         )
 
     az = subnet.values.get("availability_zone", "?")
-    return Gate("Subnet", True, f"sits in {subnet.address} ({az})"), subnet
+    return Gate("Subnet", True, f"sits in {subnet.address} ({az})", subject=instance.address), subnet
 
 
 # ---------------------------------------------------------------------------
@@ -117,6 +125,7 @@ def gate_route_table(model: Model, subnet: Resource) -> tuple[Gate, Resource | N
                     f"Add an aws_route_table_association linking {subnet.address} "
                     f"to a route table that has a 0.0.0.0/0 route."
                 ),
+                subject=subnet.address,
             ),
             None,
         )
@@ -130,11 +139,15 @@ def gate_route_table(model: Model, subnet: Resource) -> tuple[Gate, Resource | N
                 False,
                 f"{associations[0].address} does not reference a route_table_id",
                 fix=f"Set route_table_id on {associations[0].address}.",
+                subject=associations[0].address,
             ),
             None,
         )
 
-    return Gate("Route table", True, f"governed by {route_table.address}"), route_table
+    return (
+        Gate("Route table", True, f"governed by {route_table.address}", subject=route_table.address),
+        route_table,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -157,11 +170,15 @@ def gate_default_route(model: Model, route_table: Resource) -> tuple[Gate, dict[
                     f'Add a route in {route_table.address} with cidr_block = "0.0.0.0/0" '
                     f"pointing at an internet gateway or NAT gateway."
                 ),
+                subject=route_table.address,
             ),
             None,
         )
 
-    return Gate("Default route", True, f"{route_table.address} routes {INTERNET}"), default_route
+    return (
+        Gate("Default route", True, f"{route_table.address} routes {INTERNET}", subject=route_table.address),
+        default_route,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -174,7 +191,10 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
     target = model.ref(route_table.address, "route")
 
     if target and target.startswith("aws_internet_gateway."):
-        return Gate("Gateway", True, f"{target} -- internet gateway (two-way)"), "two-way"
+        return (
+            Gate("Gateway", True, f"{target} -- internet gateway (two-way)", subject=route_table.address),
+            "two-way",
+        )
 
     if target and target.startswith("aws_nat_gateway."):
         nat = model.get(target)
@@ -189,10 +209,14 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
                         f'Use connectivity_type = "public" on {target}, or route '
                         f"through an internet gateway instead."
                     ),
+                    subject=route_table.address,
                 ),
                 None,
             )
-        return Gate("Gateway", True, f"{target} -- NAT gateway (outbound only)"), "outbound-only"
+        return (
+            Gate("Gateway", True, f"{target} -- NAT gateway (outbound only)", subject=route_table.address),
+            "outbound-only",
+        )
 
     return (
         Gate(
@@ -200,6 +224,7 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
             False,
             f"default route does not point at a usable gateway ({target or 'nothing'})",
             fix=f"Point the 0.0.0.0/0 route on {route_table.address} at an aws_internet_gateway or aws_nat_gateway.",
+            subject=route_table.address,
         ),
         None,
     )
@@ -219,18 +244,20 @@ def gate_security_group(model: Model, instance: Resource, port: int, protocol: s
             False,
             "no security group attached",
             fix=f"Attach a security group to {instance.address} via vpc_security_group_ids.",
+            subject=instance.address,
         )
 
     for sg_address in sg_addresses:
         sg = model.get(sg_address)
         if sg is None:
             continue
-        for rule in sg.values.get("egress") or []:
+        for rule in sg_rules(model, sg, "egress"):
             if _rule_allows(rule, port, protocol):
                 return Gate(
                     "Security group",
                     True,
                     f"{sg_address} allows egress on port {port} to {INTERNET}",
+                    subject=sg_addresses[0],
                 )
 
     return Gate(
@@ -241,26 +268,22 @@ def gate_security_group(model: Model, instance: Resource, port: int, protocol: s
             f"Add an egress rule on {', '.join(sg_addresses)} allowing "
             f"{protocol} port {port} to 0.0.0.0/0."
         ),
+        subject=sg_addresses[0],
     )
 
 
 def _rule_allows(rule: dict[str, Any], port: int, protocol: str) -> bool:
-    """Does one egress rule permit `port`/`protocol` to somewhere that
-    counts as "the public internet" under the gate-5 size heuristic?"""
-    rule_protocol = rule.get("protocol")
-
-    # "-1" means all protocols, all ports.
-    if rule_protocol != "-1":
-        if rule_protocol != protocol:
+    """Does one normalised egress rule (see rules.sg_rules) permit
+    `port`/`protocol` to somewhere that counts as "the public internet"
+    under the gate-5 size heuristic?"""
+    # "all" means all protocols, all ports.
+    if rule["protocol"] != "all":
+        if rule["protocol"] != normalize_protocol(protocol):
             return False
-        lo, hi = rule.get("from_port", 0), rule.get("to_port", 0)
-        if not (lo <= port <= hi):
+        if not (rule["from_port"] <= port <= rule["to_port"]):
             return False
 
-    for cidr in rule.get("cidr_blocks") or []:
-        if _reaches_internet(cidr):
-            return True
-    return False
+    return any(_reaches_internet(cidr) for cidr in rule["cidr_blocks"])
 
 
 def _reaches_internet(cidr: str) -> bool:
@@ -269,3 +292,277 @@ def _reaches_internet(cidr: str) -> bool:
     except ValueError:
         return False
     return network.num_addresses >= _INTERNET_SCALE_THRESHOLD
+
+
+# ---------------------------------------------------------------------------
+# GATE 6 -- does the subnet's network ACL let the request out AND the reply
+# back in?
+#
+# NACLs are stateless: unlike a security group, they don't remember the
+# request, so the reply needs its own rule in the opposite direction, on the
+# ephemeral port range. Rules are checked lowest rule_no first; the first
+# rule that matches decides (allow or deny), and anything unmatched hits the
+# implicit final deny.
+# ---------------------------------------------------------------------------
+def gate_nacl(
+    model: Model,
+    subnet: Resource,
+    port: int,
+    protocol: str = "tcp",
+    peer: str | None = INTERNET,
+    *,
+    initiator: bool = True,
+    name: str = "NACL",
+) -> Gate:
+    """Check the NACL on `subnet` for one connection with `peer`.
+
+    `initiator=True`: this subnet sends the request -- egress must allow
+    `port` to `peer`, ingress must allow the reply on EPHEMERAL from `peer`.
+    `initiator=False`: this subnet receives it -- ingress must allow `port`
+    from `peer`, egress must allow the reply on EPHEMERAL to `peer`.
+
+    `peer` is INTERNET, a CIDR, or None when the other side's CIDR is
+    unknown (then only rules covering every address can match it).
+    """
+    nacl = find_nacl(model, subnet)
+    if nacl is None:
+        return Gate(name, True, f"{subnet.address} uses the VPC default NACL, which allows all traffic")
+
+    proto = normalize_protocol(protocol)
+    if initiator:
+        legs = [("egress", port, port, "request"), ("ingress", *EPHEMERAL, "reply")]
+    else:
+        legs = [("ingress", port, port, "request"), ("egress", *EPHEMERAL, "reply")]
+
+    peer_label = "the internet" if peer == INTERNET else (peer or "an unknown address")
+    for direction, lo, hi, leg in legs:
+        allowed, rule = _first_match_allows(nacl_rules(model, nacl, direction), proto, lo, hi, peer)
+        if allowed:
+            continue
+        ports = f"port {lo}" if lo == hi else f"ports {lo}-{hi}"
+        towards = "to" if direction == "egress" else "from"
+        if rule is not None:
+            why = f"{direction} rule {rule['rule_no']} denies {proto} {ports} {towards} {peer_label}"
+        else:
+            why = f"no {direction} rule allows {proto} {ports} {towards} {peer_label} (implicit deny)"
+        if leg == "reply":
+            fix = (
+                f"Add an {direction} rule to {nacl.address} allowing {proto} 1024-65535 "
+                f"{towards} {peer_label}, numbered below any deny that matches. NACLs are "
+                f"stateless, so the reply needs its own rule; AWS recommends the whole "
+                f"1024-65535 range because the reply port depends on the client's operating system."
+            )
+        else:
+            fix = (
+                f"Add an {direction} rule to {nacl.address} allowing {proto} {ports} "
+                f"{towards} {peer_label}, numbered below any deny that matches."
+            )
+        return Gate(name, False, f"{leg} blocked: {why}", fix=fix, subject=nacl.address)
+
+    return Gate(
+        name,
+        True,
+        f"{nacl.address} allows the request on port {port} and the reply on 1024-65535",
+        subject=nacl.address,
+    )
+
+
+def _first_match_allows(
+    rules: list[dict[str, Any]], protocol: str, lo: int, hi: int, peer: str | None
+) -> tuple[bool, dict[str, Any] | None]:
+    """First-match evaluation over a whole port range.
+
+    Every port in [lo, hi] must be allowed. Walk the rules in ascending
+    rule_no; a rule decides only the ports still undecided. Any deny that
+    touches an undecided port fails the range; once allows cover all of it,
+    the range passes.
+    """
+    undecided = [(lo, hi)]
+    for rule in rules:  # already ascending rule_no
+        if not (_protocol_matches(rule, protocol) and _peer_matches(rule, peer)):
+            continue
+        r_lo, r_hi = (0, 65535) if rule["protocol"] == "all" else (rule["from_port"], rule["to_port"])
+        if not any(a <= r_hi and r_lo <= b for a, b in undecided):
+            continue
+        if rule["action"] == "deny":
+            return False, rule
+        undecided = _subtract(undecided, (r_lo, r_hi))
+        if not undecided:
+            return True, rule
+    return False, None  # implicit final deny ("*")
+
+
+def _protocol_matches(rule: dict[str, Any], protocol: str) -> bool:
+    return rule["protocol"] == "all" or rule["protocol"] == protocol
+
+
+def _peer_matches(rule: dict[str, Any], peer: str | None) -> bool:
+    """Does the rule's cidr_block cover the peer?"""
+    try:
+        rule_net = ipaddress.ip_network(rule["cidr_block"], strict=False)
+    except ValueError:
+        return False
+    if peer is None:
+        # Unknown address: only a rule covering every address surely matches.
+        return rule_net.prefixlen == 0
+    if peer == INTERNET:
+        return _reaches_internet(rule["cidr_block"])
+    try:
+        peer_net = ipaddress.ip_network(peer, strict=False)
+    except ValueError:
+        return False
+    if peer_net.version != rule_net.version:
+        return False
+    return peer_net.subnet_of(rule_net)
+
+
+def _subtract(ranges: list[tuple[int, int]], cut: tuple[int, int]) -> list[tuple[int, int]]:
+    c_lo, c_hi = cut
+    out = []
+    for a, b in ranges:
+        if b < c_lo or a > c_hi:
+            out.append((a, b))
+            continue
+        if a < c_lo:
+            out.append((a, c_lo - 1))
+        if b > c_hi:
+            out.append((c_hi + 1, b))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Server-to-server gates, used by `reach.between()`.
+#
+# Traffic inside one VPC always has a route (the implicit "local" route), so
+# there are no route-table gates here: only "same VPC?", both security
+# groups and both NACLs.
+# ---------------------------------------------------------------------------
+def gate_same_vpc(model: Model, src_subnet: Resource, dst_subnet: Resource) -> Gate:
+    src_vpc = model.ref(src_subnet.address, "vpc_id")
+    dst_vpc = model.ref(dst_subnet.address, "vpc_id")
+    if src_vpc and src_vpc == dst_vpc:
+        return Gate(
+            "Same VPC",
+            True,
+            f"both subnets are in {src_vpc}; the VPC's local route connects them",
+            subject=dst_subnet.address,
+        )
+    if not src_vpc or not dst_vpc:
+        missing = src_subnet.address if not src_vpc else dst_subnet.address
+        return Gate(
+            "Same VPC",
+            False,
+            f"can't tell which VPC {missing} is in (no vpc_id reference)",
+            fix=f"Set vpc_id on {missing} to reference its aws_vpc.",
+            subject=dst_subnet.address,
+        )
+    return Gate(
+        "Same VPC",
+        False,
+        f"{src_subnet.address} is in {src_vpc} but {dst_subnet.address} is in {dst_vpc}",
+        fix=(
+            "Traffic between VPCs needs VPC peering or a transit gateway, "
+            "which tfsandbox does not support yet."
+        ),
+        subject=dst_subnet.address,
+    )
+
+
+def gate_sg_egress_to(
+    model: Model, src: Resource, dst: Resource, dst_cidr: str | None, port: int, protocol: str
+) -> Gate:
+    """Does one of src's security groups let the request out towards dst?"""
+    return _sg_gate(model, src, dst, dst_cidr, port, protocol, "egress", "Security group")
+
+
+def gate_sg_ingress_from(
+    model: Model, dst: Resource, src: Resource, src_cidr: str | None, port: int, protocol: str
+) -> Gate:
+    """Does one of dst's security groups let the request in from src?
+    Security groups are stateful, so the reply needs no rule."""
+    return _sg_gate(model, dst, src, src_cidr, port, protocol, "ingress", "Security group (destination)")
+
+
+def _sg_gate(
+    model: Model,
+    owner: Resource,
+    peer: Resource,
+    peer_cidr: str | None,
+    port: int,
+    protocol: str,
+    direction: str,
+    name: str,
+) -> Gate:
+    owner_groups = owner.refs.get("vpc_security_group_ids", [])
+    peer_groups = set(peer.refs.get("vpc_security_group_ids", []))
+    towards = "to" if direction == "egress" else "from"
+    if not owner_groups:
+        return Gate(
+            name,
+            False,
+            "no security group attached",
+            fix=f"Attach a security group to {owner.address} via vpc_security_group_ids.",
+            subject=owner.address,
+        )
+
+    proto = normalize_protocol(protocol)
+    for sg_address in owner_groups:
+        sg = model.get(sg_address)
+        if sg is None:
+            continue
+        for rule in sg_rules(model, sg, direction):
+            if not _rule_covers_port(rule, port, proto):
+                continue
+            how = _rule_matches_peer(rule, sg_address, peer_groups, peer_cidr)
+            if how:
+                return Gate(
+                    name,
+                    True,
+                    f"{sg_address} allows {direction} on {proto} port {port} {towards} {peer.address} ({how})",
+                    subject=owner_groups[0],
+                )
+
+    cidr_note = "" if peer_cidr else f" ({peer.address}'s subnet CIDR is unknown, so only group references can match)"
+    return Gate(
+        name,
+        False,
+        f"no {direction} rule on {', '.join(owner_groups)} allows {proto} port {port} "
+        f"{towards} {peer.address}{cidr_note}",
+        fix=(
+            f"Add an {direction} rule on {owner_groups[0]} allowing {proto} port {port} "
+            f"{towards} {peer.address}'s security group"
+            + (f" or its subnet CIDR {peer_cidr}." if peer_cidr else ".")
+        ),
+        subject=owner_groups[0],
+    )
+
+
+def _rule_covers_port(rule: dict[str, Any], port: int, protocol: str) -> bool:
+    if rule["protocol"] == "all":
+        return True
+    return rule["protocol"] == protocol and rule["from_port"] <= port <= rule["to_port"]
+
+
+def _rule_matches_peer(
+    rule: dict[str, Any], sg_address: str, peer_groups: set[str], peer_cidr: str | None
+) -> str | None:
+    """How the rule reaches the peer, or None if it doesn't."""
+    if peer_cidr is not None:
+        for cidr in rule["cidr_blocks"]:
+            if _cidr_contains(cidr, peer_cidr):
+                return f"CIDR {cidr} contains {peer_cidr}"
+    shared = sorted(peer_groups.intersection(rule["security_groups"]))
+    if shared:
+        return f"by reference to {shared[0]}"
+    if rule["self"] and sg_address in peer_groups:
+        return "self: both use this group"
+    return None
+
+
+def _cidr_contains(outer: str, inner: str) -> bool:
+    try:
+        outer_net = ipaddress.ip_network(outer, strict=False)
+        inner_net = ipaddress.ip_network(inner, strict=False)
+    except ValueError:
+        return False
+    return outer_net.version == inner_net.version and inner_net.subnet_of(outer_net)
