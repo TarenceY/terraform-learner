@@ -15,6 +15,8 @@ The owner also liked two smaller ideas, which are part of this design:
 - **The city builds itself** when a map first appears.
 - **Gates act** on the map: a turnstile spins as the train passes, and a barrier drops at the ✕.
 
+The owner then added a change that comes **first**: the map must not need scrollbars. It should open showing the whole diagram, with zoom in and zoom out to read details. See "Zoom and fit" below. This replaces the city view's rule "the map area scrolls both ways instead of shrinking".
+
 The owner chose the room over a cutaway in the side panel (mockup option A over B). Mockup: `docs/superpowers/specs/mockups/2026-12-17-server-room-mockup.html` and `.png`.
 
 ## Who it's for
@@ -23,6 +25,7 @@ Students learning Terraform and AWS networking, some studying for AWS certificat
 
 ## Goals
 
+0. **Zoom and fit (first).** The map opens fitted to show the whole diagram, with no scrollbars. Students zoom in and out to read it. See "Zoom and fit".
 1. **The room.** A server's room shows its security groups' rules: **In** rules on one wall, **Out** rules on the other, one plaque per rule, grouped by security group. Each wall has a turnstile door.
 2. **The story.**
    - **Stopped at a security group:** when the selected trip is stopped at a security group, the map train reaches the building, the view zooms into the room, and the train walks to the right door. The barrier drops, and a dashed empty slot on that wall glows with the missing rule.
@@ -54,7 +57,7 @@ Students learning Terraform and AWS networking, some studying for AWS certificat
 - **The room points at a rule the engine didn't name.** If the engine doesn't say which rule matched, nothing lights. TypeScript never decides which rule matched or whether a trip passes.
 - **The story delays the answer.** The side panel shows the verdict, the stopping gate and the fix as soon as a trip is picked, as it does now, while the animation plays.
 - **Typing replays the zoom or the train.** The page re-runs the engine on every keystroke. While the same trip stays selected, a redraw keeps the room open, in its finished state, without replaying anything. This is the same rule as `shouldAnimate` today.
-- **Text smaller than 11px, or text you can't read.** Plaque labels are upright text at 11px or more, like every map label. They are not slanted along the wall as in the mockup.
+- **Text you can't read.** Plaque labels are upright text, like every map label. They are not slanted along the wall as in the mockup. At 100% zoom, all text is 11px or more. When zoomed out, labels that would draw under 11px on screen fade out rather than shrink into smudges (see "Zoom and fit").
 - **Reduced motion is ignored.** With `prefers-reduced-motion`:
   - the zoom is a cut;
   - the room shows its finished state;
@@ -85,6 +88,35 @@ Rejected before that: **full 3D** (a camera students turn). It loses readability
 
 How A is drawn (my call): the zoom animates the map SVG's `viewBox` from the whole city to the building's bounds, about 600 ms. It then crossfades to the room, which is its own SVG scene in the same tilted style. The camera never turns, and the room never mixes with the city drawing.
 
+## Zoom and fit
+
+The owner's decision: no scrolling to see the diagram. The map opens showing all of it, and you zoom in to read. This replaces the city view's "scroll both ways instead of shrinking", and applies to City, Plain and the server room.
+
+**Fitting:**
+- The map area has a fixed height. Today's `max-height: 48vh` stays as a height, with no scrollbars.
+- The whole diagram fits inside it, centred with a small margin, when:
+  - a scene first appears (page load, a new example, or the first good scene after a parse error);
+  - you switch between City and Plain;
+  - you press **Fit**.
+- Redraws while typing keep your zoom and position, unless the network's outline changes so much that what you were looking at is gone; then it fits again. *(My call.)*
+
+**Zooming:**
+- There are controls in the map's corner: **+**, **−** and **Fit**. They are buttons with keyboard focus and labels.
+- Ctrl + scroll wheel zooms around the pointer. This is also what a trackpad pinch sends.
+- Two-finger pinch zooms on a touch screen.
+- A plain scroll wheel keeps scrolling the page, so the map never traps the mouse.
+- Zoom runs from "fitted" (the smallest) up to 4× the 100% size. *(My call.)*
+
+**Moving around:** drag the map with the mouse or one finger. A drag that moves less than a few pixels still counts as a click, so turnstiles, fences and ✕ marks stay clickable.
+
+**Text when zoomed out:**
+- Some labels always stay drawn, even if they come out under 11px when fitted: ✕ marks and their counts, subnet names, server names and the room's wall titles.
+- Every other label (road labels, metro words, CIDRs, security group names, plaque lines, "instance · server") fades out when its on-screen size would be under 11px, and fades back in as you zoom in.
+- Hover tooltips (`<title>`) still work at any zoom.
+- At 100% and above, everything shows, and the city view's 11px rules hold as before.
+
+**Implementation (my call):** zoom and pan by changing the SVG's `viewBox`. The SVG fills the map area at a fixed size. One small pure module works out fit, zoom-around-a-point and pan, and both renderers and the room share it. The city view's "overlap" tests stay valid, because they are measured at 100%.
+
 ## The engine change
 
 Today a passing security-group check names only the first group, not the matching rule, and the scene's checks list carries no subject at all. The change:
@@ -104,7 +136,7 @@ Today a passing security-group check names only the first group, not the matchin
 - Floor and two back walls, in the city's colours: In on the left wall, Out on the right.
 - Each wall lists its plaques in groups. Each group has a header strip with its name ("db_sg"), then one plaque per rule.
 - A wall with no rules for a direction shows "no inbound rules" or "no outbound rules".
-- The wall grows longer with more rules. The room scrolls, like the map, rather than shrinking text.
+- The wall grows longer with more rules. The room opens fitted and zooms like the map (see "Zoom and fit").
 - The server sits in the middle, with its name and "instance · server".
 
 **Doors:**
@@ -168,4 +200,4 @@ It is CSS transitions or SVG animation on the existing groups. City only; Plain 
 
 A project: an engine change, a new room scene, a zoom transition, two map animations and new view state. It's roughly the size of the city view's Tasks 6 to 8.
 
-The small fix for the City NAT label, parked from the city view work, goes first as its own task.
+Order: zoom and fit first, then the small fix for the City NAT label (parked from the city view work), then the room work.
