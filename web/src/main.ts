@@ -4,6 +4,7 @@
 // last good map stays on screen with a banner saying what's wrong.
 
 import { renderBoard } from "./board.js";
+import { BUTTON_STEP, attachCamera, overlaps, type Box, type Camera } from "./camera.js";
 import { portColours } from "./colours.js";
 import { loadEngine, type Engine } from "./engine.js";
 import { cityTrain, renderCity } from "./city.js";
@@ -57,6 +58,9 @@ const customDest = $<HTMLSelectElement>("custom-destination");
 const customPort = $<HTMLInputElement>("custom-port");
 const modeButtons: Record<MapMode, HTMLButtonElement> = { city: $("mode-city"), plain: $("mode-plain") };
 const replay = $<HTMLButtonElement>("replay");
+const zoomIn = $<HTMLButtonElement>("zoom-in");
+const zoomOut = $<HTMLButtonElement>("zoom-out");
+const zoomFit = $<HTMLButtonElement>("zoom-fit");
 
 let engine: Engine | null = null;
 let scene: Scene | null = null; // the last good scene
@@ -72,6 +76,12 @@ let lastAnimated: string | null = null;
 let replayPressed = false;
 let stopTrain: (() => void) | null = null;
 let drawnRoute: string | null = null; // the trip the map shows now
+// The map's zoom and pan. It fits the whole drawing when a new scene
+// appears (page load, another example, the first good scene after an
+// error) and on the City | Plain switch; redraws from typing keep the view.
+let camera: Camera | null = null;
+let fitNext = true;
+let afterParseError = false; // the last run couldn't parse: the next good scene fits
 
 // The browser's storage, or null where it's blocked.
 function local(): Storage | null {
@@ -152,7 +162,7 @@ function drawMap(): void {
   const routeCar = current.cars.find((c) => c.id === routeId);
   drawnRoute = routeCar?.id ?? null;
   const render = mapMode === "city" ? renderCity : renderPlain;
-  render(svg, current, lay, {
+  const drawn = render(svg, current, lay, {
     highlight: view.filter?.kind === "building" ? view.filter.buildingId : null,
     route: routeCar ? { carId: routeCar.id, colour: portColours(current)[routeCar.port] ?? "#2563eb" } : null,
     onBuildingClick: (id) => {
@@ -169,6 +179,7 @@ function drawMap(): void {
       draw();
     },
   });
+  frame(drawn);
 
   // The train is on the selected trip only (not one previewed by hovering a
   // lane). It runs only when the trip is newly picked or Replay was pressed:
@@ -196,6 +207,20 @@ function drawMap(): void {
     place(t);
     if (t >= 1) svg.classList.remove("train-running");
   });
+}
+
+// Points the camera at what was just drawn: fitted for a new scene, else
+// the kept view, unless the drawing moved away from it entirely.
+function frame(drawn: Box): void {
+  if (!camera) {
+    camera = attachCamera(svg, drawn, () => {});
+    fitNext = false;
+    return;
+  }
+  camera.setContent(drawn);
+  if (fitNext || !overlaps(camera.get(), drawn)) camera.fit();
+  else camera.set(camera.get());
+  fitNext = false;
 }
 
 function setMapMode(mode: MapMode): void {
@@ -235,6 +260,8 @@ function runNow(): void {
   const text = source.value;
   const result = engine.run(text, extraProbes);
   if (result.ok) {
+    if (afterParseError) fitNext = true;
+    afterParseError = false;
     scene = result.scene;
     sceneText = text;
     view = reconcile(view, scene);
@@ -243,6 +270,7 @@ function runNow(): void {
     showNotes(scene);
     fillCustomForm(scene);
   } else {
+    if (result.error.kind === "parse") afterParseError = true;
     setBanner(errorMessage(result.error));
   }
   draw();
@@ -276,6 +304,7 @@ async function loadExample(name: string): Promise<void> {
   extraProbes = [];
   view = { selected: null, filter: null, inspect: null };
   hovered = null;
+  fitNext = true;
   runNow();
 }
 
@@ -286,6 +315,7 @@ function init(): void {
     button.addEventListener("click", () => {
       if (m === mapMode) return;
       setMapMode(m);
+      fitNext = true;
       try {
         if (storage) saveMapMode(storage, m);
       } catch {
@@ -294,6 +324,9 @@ function init(): void {
       drawMap();
     });
   }
+  zoomIn.addEventListener("click", () => camera?.zoomBy(BUTTON_STEP));
+  zoomOut.addEventListener("click", () => camera?.zoomBy(1 / BUTTON_STEP));
+  zoomFit.addEventListener("click", () => camera?.fit());
   replay.addEventListener("click", () => {
     replayPressed = true;
     drawMap();

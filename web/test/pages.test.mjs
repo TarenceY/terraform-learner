@@ -63,6 +63,15 @@ test("the map's header row has the City | Plain switch, Replay and a five-row le
   }
 });
 
+test("the map has +, − and Fit buttons in its corner, each labelled", () => {
+  for (const page of [live, examples]) {
+    const area = page.slice(page.indexOf('<div class="map-scroll">'), page.indexOf('<div id="board"'));
+    assert.match(area, /<button type="button" id="zoom-in" aria-label="Zoom in"[^>]*>\+<\/button>/);
+    assert.match(area, /<button type="button" id="zoom-out" aria-label="Zoom out"[^>]*>−<\/button>/);
+    assert.match(area, /<button type="button" id="zoom-fit" aria-label="Fit the whole map"[^>]*>Fit<\/button>/);
+  }
+});
+
 test("the map is a group, so screen readers reach its buttons", () => {
   assert.match(live, /<svg id="map"[^>]*role="group"/);
 });

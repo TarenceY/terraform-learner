@@ -24,7 +24,8 @@ import {
   turnstileAria,
   turnstileTitle,
 } from "./look.js";
-import { arrivedMark, cross, drawStopBadge, type MapOptions } from "./plain.js";
+import type { Box } from "./camera.js";
+import { arrivedMark, cross, drawStopBadge, keep, type MapOptions } from "./plain.js";
 import { trainAt, trimEnd } from "./train.js";
 import type { Building, District, Scene } from "./types.js";
 
@@ -115,7 +116,7 @@ const BOOTH = { halfW: 11, halfD: 9 };
 export type CityBox = { x: number; y: number; width: number; height: number };
 
 // The box everything drawn fits in, with a 40-unit margin all round. The
-// SVG uses it as its viewBox and its size.
+// camera (camera.ts) fits and zooms within it.
 export function cityBounds(lay: Layout): CityBox {
   const pts: Point[] = [];
   const add = (ps: Point[], z: number) => ps.forEach((p) => pts.push(cityPoint(p, z)));
@@ -343,16 +344,15 @@ type Layers = Record<
   SVGGElement
 >;
 
-export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOptions): void {
+// Returns the box it drew in, for the camera (camera.ts) to fit and zoom.
+export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOptions): Box {
   svg.replaceChildren();
   svg.classList.remove("metro");
   svg.classList.add("iso");
   const bounds = cityBounds(lay);
+  const drawn: Box = { x: bounds.x, y: bounds.y, w: bounds.width, h: bounds.height };
+  // The whole city; the camera sets its own viewBox after the drawing.
   svg.setAttribute("viewBox", `${bounds.x.toFixed(1)} ${bounds.y.toFixed(1)} ${bounds.width.toFixed(1)} ${bounds.height.toFixed(1)}`);
-  // Drawn at its own size, never scaled down, so text keeps its size; the
-  // map pane scrolls instead.
-  svg.setAttribute("width", bounds.width.toFixed(1));
-  svg.setAttribute("height", bounds.height.toFixed(1));
 
   const names = ["floor", "ground", "platforms", "onPlatforms", "back", "buildings", "trail", "train", "front", "labels", "marks"] as const;
   const L = Object.fromEntries(names.map((n) => [n, el("g", { class: `layer-${n}` }, svg)])) as Layers;
@@ -394,7 +394,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
 
     // The subnet's name, kind and CIDR above its back corner.
     const corner = cityPoint({ x: rect.x, y: rect.y }, HEIGHT.platform + HEIGHT.fenceMetal);
-    text(L.labels, shift(corner, 4, -30), d.label, "district-label");
+    keep(text(L.labels, shift(corner, 4, -30), d.label, "district-label"));
     awsThenMetro(L.labels, shift(corner, 4, -16), `${d.public ? "public" : "private"} subnet`, "station zone", "district-kind");
     if (d.cidr) text(L.labels, shift(corner, 4, -2), d.cidr, "district-cidr");
   }
@@ -429,7 +429,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
     drawRoute(L, lay, lay.paths[opts.route.carId].roles, route, opts.route.colour);
     const car = scene.cars.find((c) => c.id === opts.route?.carId);
     if (car) markTripEnd(svg, tripEnd(car, scene));
-    return;
+    return drawn;
   }
   const labels: Record<string, string> = { internet: "internet" };
   for (const b of scene.buildings) labels[b.id] = b.label;
@@ -439,6 +439,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
     const role = path.roles[path.stopAt ?? 0];
     drawStopBadge(L.marks, { ...cluster, ...markAbove(role, cluster) }, carById, labels, opts.onStopClick);
   }
+  return drawn;
 }
 
 // Each road as a stroke along its lifted points: legs on the ground go
@@ -527,7 +528,7 @@ function drawBuilding(L: Layers, b: Building, foot: Rect, opts: MapOptions): voi
   box(g, { x: foot.x - 3, y: foot.y - 3, w: foot.w + 6, h: foot.h + 6 }, HEIGHT.platform + HEIGHT.building, ROOF, ROOF_FACES);
   title(g, `Instance (server) ${b.id}\nSecurity groups (ticket gates): ${b.doors.join(", ") || "none"}`);
   const roof = roofPoint(foot);
-  text(L.labels, shift(roof, 0, NAME_DY), b.label, "building-label", "middle");
+  keep(text(L.labels, shift(roof, 0, NAME_DY), b.label, "building-label", "middle"));
   awsThenMetro(L.labels, shift(roof, 0, KIND_DY), "instance", "server", "building-kind", "middle");
 }
 
@@ -551,7 +552,7 @@ function drawTurnstile(L: Layers, b: Building, door: Point, opts: MapOptions): v
   const out = LIGHT[b.gate.outbound];
   for (const [light, dx] of [[inn, -LIGHT_R - 1], [out, LIGHT_R + 1]] as const) {
     el("circle", { cx: (c.x + dx).toFixed(1), cy: c.y.toFixed(1), r: LIGHT_R, fill: light.colour, class: "light" }, g);
-    text(g, shift(c, dx, 4), light.symbol, "light-symbol", "middle");
+    keep(text(g, shift(c, dx, 4), light.symbol, "light-symbol", "middle"));
   }
   title(g, turnstileTitle(b));
   actionable(g, turnstileAria(b), () => opts.onInspect({ kind: "turnstile", buildingId: b.id }));

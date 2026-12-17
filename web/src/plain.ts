@@ -33,6 +33,7 @@ import {
   turnstileAria,
   turnstileTitle,
 } from "./look.js";
+import type { Box } from "./camera.js";
 import type { Building, Car, District, Scene } from "./types.js";
 import { trainAt, trimEnd } from "./train.js";
 import type { Inspect } from "./view.js";
@@ -76,6 +77,14 @@ function awsThenMetro(parent: Element, x: number, y: number, aws: string, metro:
   return t;
 }
 
+// Marks text that stays drawn however far out the map is zoomed (camera.ts
+// fades the rest when it would draw under 11px): server and subnet names,
+// ✕ badges and their counts, and the lights' symbols.
+export function keep<T extends Element>(t: T): T {
+  t.setAttribute("data-keep", "");
+  return t;
+}
+
 function title(parent: Element, value: string): void {
   const t = el("title", {}, parent);
   t.textContent = value;
@@ -91,7 +100,7 @@ const ARRIVED_LIFT = 24;
 export function arrivedMark(parent: Element, x: number, at: number): void {
   const y = at - ARRIVED_LIFT;
   el("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 12 }, parent);
-  const t = text(parent, x, y + 5, "✓", "arrived-symbol");
+  const t = keep(text(parent, x, y + 5, "✓", "arrived-symbol"));
   t.setAttribute("text-anchor", "middle");
 }
 
@@ -100,7 +109,9 @@ export function cross(parent: Element, x: number, y: number, r: number, arm: num
   el("path", { d: `M${x - arm},${y - arm} L${x + arm},${y + arm} M${x + arm},${y - arm} L${x - arm},${y + arm}`, fill: "none" }, parent);
 }
 
-export function renderPlain(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOptions): void {
+// Returns the box it drew in, for the camera (camera.ts) to fit and zoom.
+export function renderPlain(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOptions): Box {
+  const drawn: Box = { x: 0, y: 0, w: lay.width, h: lay.height };
   drawGround(svg, scene, lay, opts);
   svg.classList.remove("iso");
   svg.classList.add("metro");
@@ -111,7 +122,7 @@ export function renderPlain(svg: SVGSVGElement, scene: Scene, lay: Layout, opts:
     const end = car ? tripEnd(car, scene) : { kind: "stopped" as const };
     drawRoute(svg, route.reached, roles, route.rest, route.stopped, opts.route.colour);
     markTripEnd(svg, end);
-    return;
+    return drawn;
   }
   const labels: Record<string, string> = { internet: "internet" };
   for (const b of scene.buildings) labels[b.id] = b.label;
@@ -123,6 +134,7 @@ export function renderPlain(svg: SVGSVGElement, scene: Scene, lay: Layout, opts:
     const role = path.roles[path.stopAt ?? 0];
     drawStopBadge(marks, { ...cluster, ...markAt(role, cluster) }, carById, labels, opts.onStopClick);
   }
+  return drawn;
 }
 
 // Station dots and the stop mark go where markAt puts them, so none hides
@@ -178,14 +190,8 @@ export function plainTrain(svg: SVGSVGElement, points: Point[], stopped: boolean
 
 function drawGround(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOptions): void {
   svg.replaceChildren();
+  // The whole map; the camera sets its own viewBox after the drawing.
   svg.setAttribute("viewBox", `0 0 ${lay.width} ${lay.height}`);
-  // Drawn at its own size, never scaled down, so text keeps its size; the
-  // map pane scrolls instead.
-  svg.setAttribute("width", String(lay.width));
-  svg.setAttribute("height", String(lay.height));
-  svg.style.removeProperty("width");
-  svg.style.removeProperty("height");
-  svg.style.removeProperty("min-width");
 
   const ground = el("g", { class: "ground" }, svg);
 
@@ -210,7 +216,7 @@ function drawGround(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOpti
     const d = subnetById[rect.id];
     const g = el("g", { class: `district ${d.public ? "public" : "private"}` }, ground);
     el("rect", { x: rect.x, y: rect.y, width: rect.w, height: rect.h, rx: 4 }, g);
-    text(g, rect.x + 10, rect.y + 17, d.label, "district-label");
+    keep(text(g, rect.x + 10, rect.y + 17, d.label, "district-label"));
     awsThenMetro(g, rect.x + 10, rect.y + 31, `${d.public ? "public" : "private"} subnet`, "station zone");
     if (d.cidr) text(g, rect.x + 10, rect.y + 45, d.cidr, "district-cidr");
     title(g, `${d.public ? "Public" : "Private"} subnet (station zone) ${d.id}`);
@@ -244,7 +250,7 @@ function drawGround(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOpti
     const g = el("g", { class: `building clickable${b.id === opts.highlight ? " highlight" : ""}` }, ground);
     actionable(g, `Show trips from ${b.label}`, () => opts.onBuildingClick(b.id));
     el("rect", { x: rect.x, y: rect.y, width: rect.w, height: rect.h, rx: 4 }, g);
-    text(g, rect.x + 8, rect.y + 19, b.label, "building-label");
+    keep(text(g, rect.x + 8, rect.y + 19, b.label, "building-label"));
     awsThenMetro(g, rect.x + 8, rect.y + 35, "instance", "server");
     title(g, `Instance (server) ${b.id}\nSecurity groups (ticket gates): ${b.doors.join(", ") || "none"}`);
     const door = lay.doors[rect.id];
@@ -399,7 +405,7 @@ function drawTurnstile(parent: Element, b: Building, door: Point, opts: MapOptio
   }, g);
   for (const [light, dx] of [[inn, -LIGHT_R - 1], [out, LIGHT_R + 1]] as const) {
     el("circle", { cx: door.x + dx, cy: door.y, r: LIGHT_R, fill: light.colour, class: "light" }, g);
-    const t = text(g, door.x + dx, door.y + 4, light.symbol, "light-symbol");
+    const t = keep(text(g, door.x + dx, door.y + 4, light.symbol, "light-symbol"));
     t.setAttribute("text-anchor", "middle");
   }
   title(g, turnstileTitle(b));
@@ -429,6 +435,6 @@ export function drawStopBadge(
   cross(g, x, y, 12, 5);
   if (carIds.length > 1) {
     el("circle", { cx: x + 13, cy: y - 12, r: 9, class: "stop-count" }, g);
-    text(g, x + 13, y - 8.5, String(carIds.length), "stop-count-label");
+    keep(text(g, x + 13, y - 8.5, String(carIds.length), "stop-count-label"));
   }
 }

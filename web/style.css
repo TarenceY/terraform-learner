@@ -96,18 +96,41 @@ main.code-hidden .editor { display: none; }
 .legend-rows div { display: flex; gap: 10px; align-items: center; margin: 7px 0; }
 .legend-rows svg { width: 46px; height: 22px; flex: none; }
 
+/* The map's box: a fixed height and no scrollbars. The map opens fitted
+   inside it; +, −, Fit, Ctrl + wheel and pinch zoom, a drag pans
+   (camera.ts). A plain wheel scrolls the page. */
 .map-scroll {
+  position: relative;
   flex: 0 0 auto;
-  max-height: 48vh;
-  overflow: auto;
+  height: 48vh;
+  overflow: hidden;
   background: var(--night);
   border-radius: 14px;
   box-shadow: 0 10px 30px rgba(15, 23, 42, .18);
 }
+#map { width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+#map.panning { cursor: grabbing; }
+.zoom { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 4px; }
+.zoom button {
+  min-width: 32px; height: 32px; padding: 0 8px;
+  border: 1px solid #475569; border-radius: 8px;
+  background: rgba(15, 23, 42, .85); color: #f1f5f9;
+  font: inherit; font-size: .95rem; font-weight: 600; cursor: pointer;
+}
+.zoom button:hover { border-color: #facc15; }
+.zoom button:focus-visible { outline: 2px solid #facc15; outline-offset: 1px; }
+
+/* Zoomed out, a label that would draw under 11px fades out (camera.ts
+   marks it .faded) and comes back as you zoom in. Names, ✕ badges and
+   their counts and the lights' symbols carry data-keep and always stay. */
+svg text, svg tspan { transition: opacity 150ms, fill-opacity 150ms, stroke-opacity 150ms; }
+svg text.faded { opacity: 0; }
+svg tspan.faded { fill-opacity: 0; stroke-opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  svg text, svg tspan { transition: none; }
+}
 
 /* --- the map (dark) --- */
-/* The map is drawn at its own size (text never under 11px) and the box
-   scrolls both ways when it is bigger. */
 svg.metro { display: block; }
 svg.metro text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 svg.metro .internet ellipse { fill: #0c4a6e; stroke: #38bdf8; stroke-width: 2; }
