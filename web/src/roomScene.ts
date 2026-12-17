@@ -39,6 +39,7 @@ const CHAR = 12 * 0.6; // a 12px character, estimated
 const TITLE_CHAR = 13 * 0.62;
 const BACK = { w: 150, h: 28, words: "← Back to the city" };
 const MARGIN = 14;
+const SLOT_SHIFT = 13; // half a plaque pitch
 
 // Room ground (and height z) to the room's screen coordinates.
 export function roomPoint(p: Point, z = 0): Point {
@@ -74,6 +75,15 @@ function wallLabel(wall: Wall, at: Point, text: string, size = 12): Label {
     : { at: { x: p.x + 8, y: p.y + 3 }, text, anchor: "start", size };
 }
 
+// The glyphs of a label (cap tops to descenders, plus 1px), estimated:
+// what must not cross another label or the missing slot's box. Halos may
+// touch; they are the background's colour.
+export function inkBox(l: Label): Box {
+  const w = l.text.length * (l.size === 12 ? CHAR : l.size * 0.62);
+  const x = l.anchor === "end" ? l.at.x - w : l.anchor === "middle" ? l.at.x - w / 2 : l.at.x;
+  return { x: x - 1, y: l.at.y - l.size * 0.75 - 1, w: w + 2, h: l.size * 0.97 + 2 };
+}
+
 function labelBox(l: Label): Box {
   const w = l.text.length * (l.size === 12 ? CHAR : l.size * 0.62);
   const x = l.anchor === "end" ? l.at.x - w : l.anchor === "middle" ? l.at.x - w / 2 : l.at.x;
@@ -104,8 +114,17 @@ export function roomParts(model: RoomModel) {
     const yields = story?.missing != null && story.door === wall.dir;
     return words ? [{ wall, yields, label: wallLabel(wall, wall.slot, words) }] : [];
   });
-  const missing =
-    story?.missing != null ? { wall: model.walls[story.door], label: wallLabel(model.walls[story.door], model.walls[story.door].slot, story.missing) } : null;
+  // The dashed slot sits half a pitch further along the wall than room.ts's
+  // slot (still well short of the door), so its box clears the label
+  // before it: adjacent wall labels are only about 15px apart.
+  let missing: { wall: Wall; at: Point; label: Label; box: Box } | null = null;
+  if (story?.missing != null) {
+    const wall = model.walls[story.door];
+    const at = wall.dir === "in" ? { x: 0, y: wall.slot.y + SLOT_SHIFT } : { x: wall.slot.x + SLOT_SHIFT, y: 0 };
+    const label = wallLabel(wall, at, story.missing);
+    const ink = inkBox(label);
+    missing = { wall, at, label, box: { x: ink.x - 4, y: ink.y - 2, w: ink.w + 8, h: ink.h + 4 } };
+  }
   const doors = walls.map((wall) => {
     const light = LIGHT[wall.dir === "in" ? model.building.gate.inbound : model.building.gate.outbound];
     const foot = roomPoint(wall.door, 0);
@@ -148,7 +167,7 @@ export function roomBounds(model: RoomModel): Box {
     ...parts.headers.map((t) => labelBox(t.label)),
     ...parts.plaques.map((t) => labelBox(t.label)),
     ...parts.empties.map((t) => labelBox(t.label)),
-    ...(parts.missing ? [labelBox(parts.missing.label)] : []),
+    ...(parts.missing ? [labelBox(parts.missing.label), parts.missing.box] : []),
     ...parts.doors.flatMap((door) => [
       labelBox(door.label),
       { x: door.lamp.x - LIGHT_R - 2, y: door.lamp.y - LIGHT_R - 2, w: 2 * LIGHT_R + 4, h: 2 * LIGHT_R + 4 },
@@ -297,10 +316,11 @@ export function renderRoom(svg: SVGSVGElement, model: RoomModel, opts: { reduced
   }
   if (parts.missing) {
     const g = el("g", { class: "missing" }, labels);
-    const b = labelBox(parts.missing.label);
+    const b = parts.missing.box;
     el("rect", { x: b.x.toFixed(1), y: b.y.toFixed(1), width: b.w.toFixed(1), height: b.h.toFixed(1), rx: 4, class: "missing-slot" }, g);
-    text(g, parts.missing.label, "missing-text");
-    wallPatch(g, parts.missing.wall, parts.missing.wall.slot, 7, ROOM.plaqueZ - 3, ROOM.plaqueZ + 3, "missing-mark");
+    // The room's answer: it stays drawn at any zoom, like a ✕.
+    keep(text(g, parts.missing.label, "missing-text"));
+    wallPatch(g, parts.missing.wall, parts.missing.at, 7, ROOM.plaqueZ - 3, ROOM.plaqueZ + 3, "missing-mark");
   }
 
   // The server in the middle, with its name and kind on the roof.

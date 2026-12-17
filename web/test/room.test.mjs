@@ -196,7 +196,7 @@ test("the missing slot sits strictly between the last plaque and the door", () =
 import { HEIGHT, cityBuildingBox, cityPoint } from "../dist/js/city.js";
 import { plainBuildingBox } from "../dist/js/plain.js";
 import { layout } from "../dist/js/layout.js";
-import { ROOM, roomBounds, roomPoint, storyTrack } from "../dist/js/roomScene.js";
+import { ROOM, inkBox, roomBounds, roomParts, roomPoint, storyTrack } from "../dist/js/roomScene.js";
 
 const inside = (box, p, what) =>
   assert.ok(p.x >= box.x - 1e-9 && p.x <= box.x + box.w + 1e-9 && p.y >= box.y - 1e-9 && p.y <= box.y + box.h + 1e-9, `${what} ${JSON.stringify(p)} in ${JSON.stringify(box)}`);
@@ -254,4 +254,55 @@ test("storyTrack: a passing Out trip walks on through its door; a stop halts sho
   const c = { x: inn.size.w / 2, y: inn.size.d / 2 };
   assert.ok(Math.abs(end.x - c.x) > ROOM.server.half || Math.abs(end.y - c.y) > ROOM.server.half, "in front of the server, not inside it");
   assert.equal(storyTrack(roomModel(scene, DB, null)), null);
+});
+
+// Fix round 1: the missing slot's box clears the wall labels before it.
+const disjoint = (a, b) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+
+function stoppedVariants() {
+  const out = [["db out stop", roomModel(scene, DB, stopped)]];
+  const s = clone();
+  s.buildings.find((x) => x.id === DB).gate.groups[0].rules_in = Array.from({ length: 12 }, (_, i) => `tcp ${9000 + i} from 10.0.${i}.0/24`);
+  out.push(["db out stop, 12 in rules", roomModel(s, DB, s.cars.find((c) => c.id === stopped.id))]);
+  const t = clone();
+  const c = t.cars.find((x) => x.id === arrives.id);
+  c.reachable = false;
+  const k = c.checks.find((x) => x.gate === "Security group (destination)");
+  k.passed = false;
+  k.rule = null;
+  c.blocked = { gate: "Security group (destination)", subject: k.subject, explanation: "", detail: k.detail, fix: null, lines: null };
+  out.push(["db in stop", roomModel(t, DB, c)]);
+  return out;
+}
+
+test("the missing slot's box is disjoint from the group header (metro tail included) and every wall label", () => {
+  for (const [name, m] of stoppedVariants()) {
+    const parts = roomParts(m);
+    assert.ok(parts.missing, name);
+    const slot = parts.missing.box;
+    const header = parts.headers.find((h) => h.wall.dir === m.story.door);
+    assert.ok(header, `${name}: a header on that wall`);
+    assert.ok(header.label.text.includes("security group (ticket gate)"));
+    assert.ok(disjoint(inkBox(header.label), slot), `${name}: header vs slot`);
+    const others = [
+      ...parts.titles.map((t) => t.label),
+      ...parts.headers.map((h) => h.label),
+      ...parts.plaques.map((p) => p.label),
+      ...parts.empties.filter((e) => !e.yields).map((e) => e.label),
+      ...parts.doors.map((d) => d.label),
+    ];
+    for (const l of others) assert.ok(disjoint(inkBox(l), slot), `${name}: "${l.text}" vs slot`);
+    for (const d of parts.doors) assert.ok(disjoint({ x: d.lamp.x - 9, y: d.lamp.y - 9, w: 18, h: 18 }, slot), `${name}: lamp vs slot`);
+    assert.ok(disjoint(inkBox(parts.missing.label), inkBox(header.label)));
+    const along = (p) => (m.story.door === "in" ? p.y : p.x);
+    assert.ok(along(parts.missing.at) < along(m.walls[m.story.door].door) - ROOM.door.half, `${name}: slot before the door`);
+  }
+});
+
+test("wall labels never overlap each other", () => {
+  for (const [name, m] of stoppedVariants()) {
+    const parts = roomParts(m);
+    const ls = [...parts.titles.map((t) => t.label), ...parts.headers.map((h) => h.label), ...parts.plaques.map((p) => p.label), ...parts.empties.map((e) => e.label)];
+    for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) assert.ok(disjoint(inkBox(ls[i]), inkBox(ls[j])), `${name}: "${ls[i].text}" vs "${ls[j].text}"`);
+  }
 });

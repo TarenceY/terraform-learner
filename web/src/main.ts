@@ -221,7 +221,7 @@ function drawMap(): void {
   // A room to open: a turnstile was clicked, or a redraw cut a zoom short.
   if (view.room) {
     lastAnimated = view.selected;
-    enterRoom(lay, view.room, !wasZooming && !reducedMotion());
+    enterRoom(lay, view.room, !wasZooming && !reducedMotion(), true);
     return;
   }
 
@@ -241,9 +241,11 @@ function drawMap(): void {
   const duration = trainDuration(route.reached, reducedMotion());
   // Otherwise (a redraw, or reduced motion) the train is parked at its end
   // and the route is drawn complete, just as a finished run leaves it.
+  // A newly picked trip with reduced motion has run its course (started);
+  // a redraw that parked the train hasn't.
   if (!animate || duration === 0) {
     place(1);
-    afterRun(lay, false);
+    afterRun(lay, animate);
     return;
   }
   svg.classList.add("train-running");
@@ -257,21 +259,29 @@ function drawMap(): void {
   });
 }
 
-// The map run is over (or a redraw parked the train). A trip stopped at a
-// security group opens that server's room, zooming in after a run that
-// just played; one that arrives gets the "Look inside" hint instead.
-function afterRun(lay: ReturnType<typeof layout>, played: boolean): void {
+// The map run is over, or a redraw parked the train. Only a run the
+// person started (a pick or Replay) that ended in its own time opens a
+// room: a trip stopped at a security group zooms into that server. A
+// redraw (typing, hover, a run cut short) never opens one. A trip that
+// arrives gets the "Look inside" hint, pulsing only after a run.
+function afterRun(lay: ReturnType<typeof layout>, started: boolean): void {
   if (!scene) return;
   const car = selectedCar();
   const again = replayRoom && replayRoom.carId === view.selected ? replayRoom.room : null;
   replayRoom = null;
-  const target = again ?? shouldAutoZoom(view, car, scene);
+  const target = started ? (again ?? shouldAutoZoom(view, car, scene)) : null;
   if (target) {
     view = openRoom(view, target);
-    enterRoom(lay, target, played && !reducedMotion());
+    enterRoom(lay, target, !reducedMotion(), true);
     return;
   }
-  if (car) showHint(car, played);
+  if (car) showHint(car, started);
+}
+
+// Focus never leaves the editor (or any form field) by itself.
+function typing(): boolean {
+  const a = document.activeElement;
+  return a instanceof HTMLTextAreaElement || a instanceof HTMLInputElement || a instanceof HTMLSelectElement;
 }
 
 // The pulsing turnstile and its "Look inside" label. Only the run that
@@ -297,11 +307,12 @@ function showHint(car: Car, pulse: boolean): void {
 
 // Flies the map's camera into the server's building, lifting its roof (City),
 // then draws its room. Without animation, the room is drawn at once.
-function enterRoom(lay: ReturnType<typeof layout>, id: string, animate: boolean): void {
+// `focus`: the room opens from a person's action, so Back takes the focus.
+function enterRoom(lay: ReturnType<typeof layout>, id: string, animate: boolean, focus: boolean): void {
   if (!camera) return;
   zoomedFrom = { box: camera.get(), mode: mapMode };
   if (!animate) {
-    drawRoom(false);
+    drawRoom(false, focus);
     return;
   }
   const to = mapMode === "city" ? cityBuildingBox(lay, id) : plainBuildingBox(lay, id);
@@ -310,13 +321,14 @@ function enterRoom(lay: ReturnType<typeof layout>, id: string, animate: boolean)
   stopZoom = zoomInto(svg, camera.get(), to, ZOOM_MS, () => {
     stopZoom = null;
     svg.classList.remove("zooming");
-    drawRoom(true);
+    drawRoom(true, focus);
   });
 }
 
-// Draws the open room. A room that just opened fits and takes the focus,
-// and plays its story if `play`; a redraw lands finished and keeps the view.
-function drawRoom(play: boolean): void {
+// Draws the open room. A room that just opened fits, plays its story if
+// `play`, and takes the focus if `focus` (unless the person is typing); a
+// redraw lands finished and keeps the view.
+function drawRoom(play: boolean, focus = false): void {
   if (!scene || !view.room || !camera) return;
   const opened = roomShown !== view.room;
   const model = roomModel(scene, view.room, selectedCar());
@@ -325,7 +337,7 @@ function drawRoom(play: boolean): void {
   camera.setContent(bounds);
   if (opened) {
     camera.fit();
-    svg.querySelector<SVGGElement>(".room-back")?.focus();
+    if (focus && !typing()) svg.querySelector<SVGGElement>(".room-back")?.focus();
   } else {
     camera.set(camera.get());
   }
@@ -353,7 +365,7 @@ function backOut(lay: ReturnType<typeof layout>, id: string): void {
       camera?.set(to);
     });
   }
-  svg.querySelector<SVGGElement>(`.turnstile[data-building="${CSS.escape(id)}"]`)?.focus();
+  if (!typing()) svg.querySelector<SVGGElement>(`.turnstile[data-building="${CSS.escape(id)}"]`)?.focus();
 }
 
 // Points the camera at what was just drawn: fitted for a new scene, else
