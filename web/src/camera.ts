@@ -77,16 +77,26 @@ export function fades(fontPx: number, px: number): boolean {
 
 // Fades every label that would draw under 11px on screen, and brings it
 // back once it wouldn't. Text marked data-keep (and everything inside it)
-// always stays. Each text's font size is read once per drawing.
+// always stays. Each text's font size is read once per drawing. Zooming
+// fades smoothly (CSS); a fresh drawing lands already faded: reading its
+// font sizes forces a style pass at full opacity, so its transitions are
+// held off (.no-anim) until its faded style has been applied.
 export function fadeLabels(svg: SVGSVGElement, px: number): void {
+  let fresh = false;
   for (const node of svg.querySelectorAll<SVGTextElement | SVGTSpanElement>("text, tspan")) {
     if (node.closest("[data-keep]")) continue;
     let fs = Number(node.dataset.fs);
     if (!fs) {
+      if (!fresh) svg.classList.add("no-anim");
+      fresh = true;
       fs = parseFloat(getComputedStyle(node).fontSize) || MIN_FONT_PX;
       node.dataset.fs = String(fs);
     }
     node.classList.toggle("faded", fades(fs, px));
+  }
+  if (fresh) {
+    svg.getBoundingClientRect(); // apply the faded style with transitions off
+    svg.classList.remove("no-anim");
   }
 }
 

@@ -126,6 +126,7 @@ main.code-hidden .editor { display: none; }
 svg text, svg tspan { transition: opacity 150ms, fill-opacity 150ms, stroke-opacity 150ms; }
 svg text.faded { opacity: 0; }
 svg tspan.faded { fill-opacity: 0; stroke-opacity: 0; }
+svg.no-anim text, svg.no-anim tspan { transition: none; } /* a fresh drawing (camera.ts) */
 @media (prefers-reduced-motion: reduce) {
   svg text, svg tspan { transition: none; }
 }
