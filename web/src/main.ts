@@ -6,12 +6,24 @@
 import { renderBoard } from "./board.js";
 import { portColours } from "./colours.js";
 import { loadEngine, type Engine } from "./engine.js";
-import { layout } from "./layout.js";
-import { renderPlain } from "./plain.js";
+import { cityTrain, renderCity } from "./city.js";
+import { layout, routeFor } from "./layout.js";
+import { plainTrain, renderPlain } from "./plain.js";
 import { renderPanel } from "./panel.js";
 import type { Car, EngineError, Probe, Scene } from "./types.js";
+import { runTrain, shouldAnimate, trainDuration } from "./train.js";
 import { versioned } from "./version.js";
-import { clickBuilding, clickStop, filterTrips, reconcile, selectTrip, type View } from "./view.js";
+import {
+  clickBuilding,
+  clickStop,
+  filterTrips,
+  loadMapMode,
+  reconcile,
+  saveMapMode,
+  selectTrip,
+  type MapMode,
+  type View,
+} from "./view.js";
 
 const EXAMPLES = ["three-tier", "guarded-db", "nacl-trap", "broken-net"];
 const EXAMPLES_PAGE = document.body.dataset.mode === "examples";
@@ -42,6 +54,8 @@ const form = $<HTMLFormElement>("custom");
 const customSource = $<HTMLSelectElement>("custom-source");
 const customDest = $<HTMLSelectElement>("custom-destination");
 const customPort = $<HTMLInputElement>("custom-port");
+const modeButtons: Record<MapMode, HTMLButtonElement> = { city: $("mode-city"), plain: $("mode-plain") };
+const replay = $<HTMLButtonElement>("replay");
 
 let engine: Engine | null = null;
 let scene: Scene | null = null; // the last good scene
@@ -50,6 +64,22 @@ let view: View = { selected: null, filter: null };
 let hovered: string | null = null; // lane under the mouse or focus, previewed on the map
 let extraProbes: Probe[] = [];
 let timer: number | undefined;
+let mapMode: MapMode = "city";
+// The train: the selected trip it last ran for, whether Replay was pressed
+// since the last draw, and how to stop a run that's under way.
+let lastAnimated: string | null = null;
+let replayPressed = false;
+let stopTrain: (() => void) | null = null;
+let drawnRoute: string | null = null; // the trip the map shows now
+
+// The browser's storage, or null where it's blocked.
+function local(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
 
 function setBanner(message: string | null): void {
   banner.textContent = message ?? "";
@@ -77,6 +107,7 @@ function selectedCar(): Car | null {
 }
 
 function draw(): void {
+  replay.hidden = view.selected === null;
   if (!scene) {
     svg.replaceChildren();
     board.replaceChildren();
@@ -101,7 +132,9 @@ function draw(): void {
     },
     (id) => {
       hovered = id;
-      drawMap();
+      // Leaving the lane of the selected trip changes nothing on the map,
+      // so a train that's running keeps going.
+      if ((hovered ?? view.selected) !== drawnRoute) drawMap();
     },
   );
   renderPanel(panel, selectedCar(), sceneText);
@@ -109,10 +142,16 @@ function draw(): void {
 
 function drawMap(): void {
   if (!scene) return;
+  stopTrain?.();
+  stopTrain = null;
+  svg.classList.remove("train-running");
   const current = scene;
+  const lay = layout(current);
   const routeId = hovered ?? view.selected;
   const routeCar = current.cars.find((c) => c.id === routeId);
-  renderPlain(svg, current, layout(current), {
+  drawnRoute = routeCar?.id ?? null;
+  const render = mapMode === "city" ? renderCity : renderPlain;
+  render(svg, current, lay, {
     highlight: view.filter?.kind === "building" ? view.filter.buildingId : null,
     route: routeCar ? { carId: routeCar.id, colour: portColours(current)[routeCar.port] ?? "#2563eb" } : null,
     onBuildingClick: (id) => {
@@ -125,6 +164,32 @@ function drawMap(): void {
     },
     onInspect: () => {}, // the side panel learns to show it in a later task
   });
+
+  // The train runs only the selected trip (not one previewed by hovering a
+  // lane), and only when it's newly picked or Replay was pressed: a redraw
+  // from typing keeps the finished route.
+  if (view.selected === null) lastAnimated = null;
+  if (hovered !== null && hovered !== view.selected) return;
+  const replayNow = replayPressed;
+  replayPressed = false;
+  const animate = shouldAnimate(lastAnimated, view.selected, replayNow);
+  lastAnimated = view.selected;
+  const route = routeCar ? routeFor(lay, routeCar.id) : null;
+  if (!animate || !route) return;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const duration = trainDuration(route.reached, reduced);
+  if (duration === 0) return; // reduced motion: the route stays drawn complete
+  const place = mapMode === "city" ? cityTrain(svg, lay, route.reached) : plainTrain(svg, route.reached);
+  svg.classList.add("train-running");
+  stopTrain = runTrain(duration, (t) => {
+    place(t);
+    if (t >= 1) svg.classList.remove("train-running");
+  });
+}
+
+function setMapMode(mode: MapMode): void {
+  mapMode = mode;
+  for (const [m, button] of Object.entries(modeButtons)) button.setAttribute("aria-pressed", String(m === mode));
 }
 
 function fillCustomForm(current: Scene): void {
@@ -204,6 +269,24 @@ async function loadExample(name: string): Promise<void> {
 }
 
 function init(): void {
+  const storage = local();
+  setMapMode(storage ? loadMapMode(storage) : "city");
+  for (const [m, button] of Object.entries(modeButtons) as [MapMode, HTMLButtonElement][]) {
+    button.addEventListener("click", () => {
+      if (m === mapMode) return;
+      setMapMode(m);
+      try {
+        if (storage) saveMapMode(storage, m);
+      } catch {
+        // storage full or blocked: the pick lasts for this page only
+      }
+      drawMap();
+    });
+  }
+  replay.addEventListener("click", () => {
+    replayPressed = true;
+    drawMap();
+  });
   if (examples) {
     for (const name of EXAMPLES) examples.add(new Option(name, name));
     examples.addEventListener("change", () => void loadExample(examples.value));

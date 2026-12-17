@@ -54,3 +54,17 @@ export function clickStop(view: View, carIds: string[]): View {
 // A turnstile (a server's security groups) or a fence (a subnet's network
 // ACL) the person asked to look inside.
 export type Inspect = { kind: "turnstile"; buildingId: string } | { kind: "fence"; districtId: string };
+
+// Which view draws the map. City is the default; the person's pick is
+// remembered in the browser, and anything but a stored "plain" means City.
+export type MapMode = "city" | "plain";
+
+export const MAP_MODE_KEY = "tfsandbox-map-mode";
+
+export function loadMapMode(storage: Pick<Storage, "getItem">): MapMode {
+  return storage.getItem(MAP_MODE_KEY) === "plain" ? "plain" : "city";
+}
+
+export function saveMapMode(storage: Pick<Storage, "setItem">, mode: MapMode): void {
+  storage.setItem(MAP_MODE_KEY, mode);
+}

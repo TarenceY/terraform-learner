@@ -22,6 +22,7 @@ import {
   turnstileTitle,
 } from "./look.js";
 import { cross, drawStopBadge, type MapOptions } from "./plain.js";
+import { trainAt } from "./train.js";
 import type { Building, District, Scene } from "./types.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -242,7 +243,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
 
   const names = ["floor", "ground", "platforms", "onPlatforms", "back", "buildings", "trail", "train", "front", "labels", "marks"] as const;
   const L = Object.fromEntries(names.map((n) => [n, el("g", { class: `layer-${n}` }, svg)])) as Layers;
-  L.train.id = "train"; // the train runs here (Task 7)
+  L.train.id = "train"; // the train runs here (cityTrain)
 
   const vpcById = Object.fromEntries(scene.cities.map((c) => [c.id, c]));
   const subnetById = Object.fromEntries(scene.districts.map((d) => [d.id, d]));
@@ -573,4 +574,32 @@ function drawRoute(
     const end = cityPoint(p, groundZ(lay, p) + 2);
     el("circle", { cx: end.x.toFixed(1), cy: end.y.toFixed(1), r: 9, fill: colour, class: "route-end" }, marks);
   }
+}
+
+const TRAIN = { long: 38, wide: 18 };
+const TRAIN_FACES: Faces = { top: "#93c5fd", left: "#1d4ed8", right: "#2563eb" };
+
+// Moves the train along a trip drawn by renderCity: returns a function that
+// puts it at time t (0..1), with the route's line drawn up to it. It runs
+// on the same lifted points as the route line, so it rides the ramps and
+// climbs to the internet just as the line does. At t = 1 the train has
+// pulled in and is gone; the stop mark or end dot shows where it ended.
+export function cityTrain(svg: SVGSVGElement, lay: Layout, points: Point[]): (t: number) => void {
+  const layer = svg.querySelector("#train");
+  const trail = [...svg.querySelectorAll<SVGPathElement>(".layer-trail .route-glow, .layer-trail .route-line")];
+  const lifted = lift(lay, points);
+  const ground = lifted.map(({ p }) => p);
+  return (t) => {
+    if (!layer) return;
+    const { at, along, leg, f } = trainAt(ground, t);
+    const z = lifted.length > 1 ? lifted[leg].z + (lifted[leg + 1].z - lifted[leg].z) * f : lifted[0].z;
+    const behind = [...lifted.slice(0, leg + 1), { p: at, z }];
+    const d = pathD(behind.map(({ p, z: zz }) => cityPoint(p, zz + 2)));
+    for (const path of trail) path.setAttribute("d", d);
+    layer.replaceChildren();
+    if (t >= 1) return; // pulled in: the stop mark or end dot takes over
+    const [w, h] = along === "x" ? [TRAIN.long, TRAIN.wide] : [TRAIN.wide, TRAIN.long];
+    const g = box(layer, { x: at.x - w / 2, y: at.y - h / 2, w, h }, z + 1, HEIGHT.train, TRAIN_FACES);
+    g.setAttribute("class", "train");
+  };
 }

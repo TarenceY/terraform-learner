@@ -30,6 +30,7 @@ import {
   turnstileTitle,
 } from "./look.js";
 import type { Building, Car, District, Scene } from "./types.js";
+import { trainAt } from "./train.js";
 import type { Inspect } from "./view.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -134,6 +135,26 @@ function drawRoute(
   } else {
     el("circle", { cx: end.x, cy: end.y, r: 9, fill: colour, class: "route-end" }, g);
   }
+}
+
+const TRAIN = { long: 30, wide: 14 };
+
+// Moves the train along a trip drawn by renderPlain: returns a function that
+// puts it at time t (0..1), above the route, with the route's line drawn up
+// to it. At t = 1 the train has pulled in and is gone; the stop mark or end
+// dot shows where it ended.
+export function plainTrain(svg: SVGSVGElement, points: Point[]): (t: number) => void {
+  const trail = [...svg.querySelectorAll<SVGPathElement>(".route .route-glow, .route .route-line")];
+  const layer = el("g", { class: "train" }, svg);
+  return (t) => {
+    const { at, along, leg } = trainAt(points, t);
+    const d = pathD([...points.slice(0, leg + 1), at]);
+    for (const path of trail) path.setAttribute("d", d);
+    layer.replaceChildren();
+    if (t >= 1) return; // pulled in: the stop mark or end dot takes over
+    const [w, h] = along === "x" ? [TRAIN.long, TRAIN.wide] : [TRAIN.wide, TRAIN.long];
+    el("rect", { x: (at.x - w / 2).toFixed(1), y: (at.y - h / 2).toFixed(1), width: w, height: h, rx: 4, class: "train-car" }, layer);
+  };
 }
 
 function drawGround(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOptions): void {

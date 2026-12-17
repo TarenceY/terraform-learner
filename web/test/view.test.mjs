@@ -6,7 +6,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { clickBuilding, clickStop, filterTrips, reconcile, selectTrip } from "../dist/js/view.js";
+import {
+  MAP_MODE_KEY,
+  clickBuilding,
+  clickStop,
+  filterTrips,
+  loadMapMode,
+  reconcile,
+  saveMapMode,
+  selectTrip,
+} from "../dist/js/view.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const scene = JSON.parse(readFileSync(join(here, "three-tier.scene.json"), "utf8"));
@@ -52,4 +61,21 @@ test("clicking the selected trip again deselects it, so the stop badges come bac
   assert.equal(picked.selected, first);
   assert.equal(selectTrip(picked, first).selected, null);
   assert.equal(selectTrip(picked, "other").selected, "other");
+});
+
+// The City/Plain switch is remembered in the browser; City is the default,
+// so anything but a stored "plain" (nothing, junk, "city") means City.
+test("the map mode loads as city unless plain was stored", () => {
+  const stored = (value) => ({ getItem: (key) => (key === MAP_MODE_KEY ? value : null) });
+  assert.equal(MAP_MODE_KEY, "tfsandbox-map-mode");
+  assert.equal(loadMapMode(stored(null)), "city");
+  assert.equal(loadMapMode(stored("junk")), "city");
+  assert.equal(loadMapMode(stored("city")), "city");
+  assert.equal(loadMapMode(stored("plain")), "plain");
+});
+
+test("saving the map mode writes it under its key", () => {
+  const written = [];
+  saveMapMode({ setItem: (key, value) => written.push([key, value]) }, "plain");
+  assert.deepEqual(written, [[MAP_MODE_KEY, "plain"]]);
 });

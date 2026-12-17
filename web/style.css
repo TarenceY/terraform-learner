@@ -59,13 +59,42 @@ main.code-hidden .editor { display: none; }
 .try form { display: grid; gap: 6px; margin-top: 6px; }
 .try label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .try select, .try input { width: 62%; }
-.show-code { position: absolute; z-index: 2; top: 8px; left: 8px; margin: 0; color: #cbd5e1; }
+.map-head .show-code { margin: 0; }
 
 /* --- centre: map + board --- */
 .map { position: relative; display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
 .status { padding: 8px 12px; background: #fff7d6; border-radius: 8px; font-size: .9rem; }
 .status.error, .banner { background: #fde2e1; color: #7f1d1d; padding: 8px 12px; border-radius: 8px; font-size: .9rem; }
 .notes { background: #eef2ff; padding: 6px 12px; border-radius: 8px; font-size: .8rem; }
+
+/* the map's header row: City | Plain on the left, the legend on the right */
+.map-head { position: relative; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.map-mode { display: inline-flex; border: 1px solid var(--line-soft); border-radius: 999px; background: #fff; overflow: hidden; }
+.map-mode button { border: none; background: none; padding: 4px 14px; font: inherit; font-size: .85rem; color: var(--muted); cursor: pointer; }
+.map-mode button[aria-pressed="true"] { background: var(--night); color: #fff; font-weight: 600; }
+.replay { border: 1px solid var(--line-soft); background: #fff; border-radius: 999px; padding: 4px 12px; font: inherit; font-size: .85rem; cursor: pointer; }
+.replay:hover, .map-mode button:hover { color: var(--ink); }
+.map-mode button[aria-pressed="true"]:hover { color: #fff; }
+.legend { margin-left: auto; font-size: .85rem; }
+.legend summary { cursor: pointer; color: var(--muted); padding: 4px 2px; }
+.legend[open] summary { color: var(--ink); }
+/* Opens over the map's top right corner, so the map doesn't jump. */
+.legend-rows {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  top: calc(100% + 4px);
+  width: min(380px, 100%);
+  padding: 10px 14px;
+  background: #fff;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, .18);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.legend-rows div { display: flex; gap: 10px; align-items: center; margin: 7px 0; }
+.legend-rows svg { width: 46px; height: 22px; flex: none; }
 
 .map-scroll {
   flex: 0 0 auto;
@@ -210,6 +239,16 @@ svg.metro .route, svg.iso .route { pointer-events: none; } /* drawn on top, but 
 .route-rest { fill: none; stroke: #64748b; stroke-width: 3; stroke-dasharray: 4 6; }
 .route-station { fill: var(--night); stroke-width: 3; }
 .route-end { stroke: #fff; stroke-width: 3; }
+
+/* the train on the selected trip; while it runs, the stations, the end
+   mark and the road past a stop wait until it pulls in */
+svg.metro .train, svg.iso .train { pointer-events: none; }
+svg.metro .train-car { fill: #93c5fd; stroke: #1d4ed8; stroke-width: 2.5; }
+svg.iso .train .top { stroke: #1e3a8a; stroke-width: .8; }
+svg.train-running .route-station,
+svg.train-running .route-end,
+svg.train-running .route-rest,
+svg.train-running .route .stop-mark { visibility: hidden; }
 
 /* red stop badges */
 .stop-mark { cursor: pointer; }

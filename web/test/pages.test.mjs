@@ -35,8 +35,32 @@ test("both pages share the same body apart from the marked spots", () => {
   }
 });
 
-test("pages use no city words", () => {
-  for (const page of [live, examples]) assert.doesNotMatch(page.replace(/<[^>]+>/g, " "), CITY_WORDS);
+// The map's header row is the exception: the City | Plain switch and the
+// legend's words (two-way road, guard post) come from the city view's
+// design, so the check skips that row and still covers the rest.
+const withoutMapHead = (page) => {
+  const start = page.indexOf('<div class="map-head">');
+  const end = page.indexOf('<div class="map-scroll">');
+  assert.ok(start > 0 && end > start, "the map's header row sits just above the map");
+  return page.slice(0, start) + page.slice(end);
+};
+
+test("pages use no city words outside the map's header row", () => {
+  for (const page of [live, examples]) assert.doesNotMatch(withoutMapHead(page).replace(/<[^>]+>/g, " "), CITY_WORDS);
+});
+
+test("the map's header row has the City | Plain switch, Replay and a five-row legend", () => {
+  for (const page of [live, examples]) {
+    assert.match(page, /<button type="button" id="mode-city" aria-pressed="true">City<\/button>/);
+    assert.match(page, /<button type="button" id="mode-plain" aria-pressed="false">Plain<\/button>/);
+    assert.match(page, /<button type="button" id="replay"[^>]*hidden>/);
+    const legend = page.match(/<details class="legend">([\s\S]*?)<\/details>/);
+    assert.ok(legend, "a collapsible legend");
+    assert.equal(legend[1].match(/<div><svg /g).length, 5);
+    for (const words of ["Two-way road", "One-way road", "Low picket fence", "Metal fence + guard post", "Turnstile lights"]) {
+      assert.ok(legend[1].includes(`<b>${words}</b>`), words);
+    }
+  }
 });
 
 test("the map is a group, so screen readers reach its buttons", () => {
