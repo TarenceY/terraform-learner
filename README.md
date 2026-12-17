@@ -100,6 +100,8 @@ pip install -e .
 python -m pytest -q
 ```
 
+After pulling, re-run `pip install -e .` in the venv (`.venv\Scripts\pip` on Windows, `.venv/bin/pip` on Mac and Linux). Dependencies change, and the tests import them.
+
 ## Honest limits
 
 It shows only what your Terraform can prove: whether traffic is allowed, and
