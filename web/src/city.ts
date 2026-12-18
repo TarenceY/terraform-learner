@@ -52,6 +52,11 @@ const ROOF = 6; // the roof slab on top of a building
 const RAMP = 18; // a subnet's street ramps down to the ground over this length
 const INTERNET_Z = 135; // the internet floats above the city, clear of its highest words
 const GLOBE_R = 26; // the internet's globe, in screen pixels
+// The city draws the internet this far along the ground plan's -x/+y
+// diagonal from the layout's point: straight left on screen (about 100px),
+// so the globe floats beside the first subnet's name, not over it like a
+// caption. The plain view keeps the layout's point.
+const SKY_SHIFT = 90;
 const GLOBE_LABEL_DY = -GLOBE_R - 8; // "Internet", just above the globe
 const GLOBE_CLEAR = 8; // free room kept under the globe, above the town's highest words
 const TOWER_H = 56; // an internet gateway's tower
@@ -80,7 +85,8 @@ export function cityPoint(p: Point, z = 0): Point {
 // How high the ground is at a point: a subnet's platform inside it, the
 // ramp just outside its fence gap, the internet up in the sky, else 0.
 function groundZ(lay: Layout, p: Point): number {
-  if (p.x === lay.internet.x && p.y === lay.internet.y) return INTERNET_Z;
+  const sky = skyGround(lay);
+  if (p.x === sky.x && p.y === sky.y) return INTERNET_Z;
   if (lay.districts.some((d) => p.x >= d.x && p.x <= d.x + d.w && p.y >= d.y && p.y <= d.y + d.h)) return HEIGHT.platform;
   for (const gap of Object.values(lay.guards)) {
     const down = p.y - gap.y;
@@ -91,10 +97,25 @@ function groundZ(lay: Layout, p: Point): number {
 
 type Lifted = { p: Point; z: number };
 
+// Where the city puts the internet on the ground plan (see SKY_SHIFT).
+function skyGround(lay: Layout): Point {
+  return { x: lay.internet.x - SKY_SHIFT, y: lay.internet.y + SKY_SHIFT };
+}
+
+// A trip to the internet ends with a bend on the internet's row, then the
+// internet itself (layout.ts). The city moves both by SKY_SHIFT, so the
+// trip still climbs straight up into the globe.
+function toCitySky(lay: Layout, p: Point): Point {
+  if (p.x === lay.internet.x && p.y === lay.internet.y) return skyGround(lay);
+  if (p.y === lay.internet.y) return { x: p.x, y: p.y + SKY_SHIFT };
+  return p;
+}
+
 // A run of ground-plan points with the height of the ground under each.
 // Legs down a subnet's street get extra points where they cross its fence
 // gap and the foot of its ramp, so heights between points are straight.
-function lift(lay: Layout, points: Point[]): Lifted[] {
+function lift(lay: Layout, plan: Point[]): Lifted[] {
+  const points = plan.map((p) => toCitySky(lay, p));
   const out: Point[] = [];
   points.forEach((b, i) => {
     const a = points[i - 1];
@@ -252,9 +273,21 @@ export function cityServerBoxes(scene: Scene, lay: Layout): Record<string, Scree
 // GLOBE_CLEAR of room under the globe: the label is about 30px either side
 // of the middle and 14px tall.
 export function cityInternetBox(lay: Layout): ScreenBox {
-  const sky = cityPoint(lay.internet, INTERNET_Z);
+  const sky = cityPoint(skyGround(lay), INTERNET_Z);
   const top = sky.y + GLOBE_LABEL_DY - 14;
   return { what: "internet", x: sky.x - GLOBE_R - 6, y: top, w: 2 * (GLOBE_R + 6), h: sky.y + GLOBE_R + GLOBE_CLEAR - top };
+}
+
+// Each subnet's name, above its back corner (drawn by renderCity at the
+// same point), in screen units.
+export function citySubnetNameBoxes(scene: Scene, lay: Layout): Record<string, ScreenBox> {
+  const out: Record<string, ScreenBox> = {};
+  for (const d of lay.districts) {
+    const corner = cityPoint({ x: d.x, y: d.y }, HEIGHT.platform + HEIGHT.fenceMetal);
+    const label = scene.districts.find((x) => x.id === d.id)?.label ?? "";
+    out[d.id] = textBox("subnet", shift(corner, 4, -30), label, 13, "start");
+  }
+  return out;
 }
 
 // The column left of a VPC's gateway where its words stand ("internet
@@ -280,11 +313,10 @@ export function cityVpcBox(scene: Scene, lay: Layout, cityId: string): ScreenBox
   const vpc = scene.cities.find((c) => c.id === cityId);
   if (vpc) boxes.push(textBox("VPC", vpcLabelPoint(rect), vpcWords(vpc), 13, "middle"));
   const subnets = new Set(scene.districts.filter((d) => d.city === cityId).map((d) => d.id));
+  const names = citySubnetNameBoxes(scene, lay);
   for (const d of lay.districts.filter((r) => subnets.has(r.id))) {
     for (const p of corners(d)) boxes.push(pt(p, HEIGHT.platform + HEIGHT.fenceMetal));
-    const corner = cityPoint({ x: d.x, y: d.y }, HEIGHT.platform + HEIGHT.fenceMetal);
-    const label = scene.districts.find((x) => x.id === d.id)?.label ?? "";
-    boxes.push(textBox("subnet", shift(corner, 4, -30), label, 13, "start"));
+    boxes.push(names[d.id]);
   }
   const servers = new Set(scene.buildings.filter((b) => subnets.has(b.district)).map((b) => b.id));
   const serverBoxes = cityServerBoxes(scene, lay);
@@ -408,7 +440,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
     el("tspan", { class: "aws" }, label).textContent = "  VPC";
     el("tspan", { class: "analogy" }, label).textContent = " (town)";
   }
-  const sky = cityPoint(lay.internet, INTERNET_Z);
+  const sky = cityPoint(skyGround(lay), INTERNET_Z);
   const net = el("g", { class: "internet" }, L.buildings);
   setCard(net, internetCard());
   globe(net, sky, GLOBE_R);
