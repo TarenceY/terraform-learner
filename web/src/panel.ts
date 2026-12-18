@@ -155,8 +155,11 @@ const MARK = { passed: "✓ ", stopped: "✕ ", unreached: "not reached " } as c
 function checksList(scene: Scene, car: Car): HTMLOListElement {
   const lane = boardLanes(scene).find((l) => l.id === car.id);
   const list = node("ol", undefined, "checks");
+  // The two NAT-only gates show only for a trip that went through a NAT gateway.
+  const viaNat = car.checks.some((c) => c.gate.startsWith("NAT subnet"));
   for (const st of lane?.stations ?? []) {
     if (st.state === "skipped") continue;
+    if (st.gate.startsWith("NAT subnet") && !viaNat) continue;
     const item = node("li", undefined, st.state);
     item.append(node("span", MARK[st.state], "mark"), document.createTextNode(stationName(st.gate, lane!.kind)));
     if (st.detail) item.append(node("small", st.detail));

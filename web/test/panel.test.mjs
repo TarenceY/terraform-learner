@@ -183,3 +183,17 @@ test("checks after the stop are greyed 'not reached'; no pair-only stations on a
   assert.ok(items.slice(stopped + 1).every((li) => li.classList.contains("unreached") && li.textContent.startsWith("not reached ")));
   assert.ok(items.every((li) => !/destination/i.test(li.textContent)));
 });
+
+test("NAT checks list only for trips that went through a NAT gateway", () => {
+  const g = scenes["guarded-db"];
+  const early = [...panelFor(g, "aws_instance.db>internet:443").querySelectorAll("ol.checks li")];
+  assert.ok(early.every((li) => !/NAT/.test(li.textContent)));
+  const stopped = early.findIndex((li) => li.classList.contains("stopped"));
+  const after = early.slice(stopped + 1);
+  assert.ok(after.length > 0);
+  assert.ok(after.every((li) => li.classList.contains("unreached")));
+  const p = scenes["natpriv"];
+  const nat = [...panelFor(p, "aws_instance.app>internet:443").querySelectorAll("ol.checks li")].map((li) => li.textContent);
+  assert.ok(nat.some((t) => /NAT subnet route/i.test(t)));
+  assert.ok(nat.some((t) => /NAT subnet network ACL/i.test(t)));
+});
