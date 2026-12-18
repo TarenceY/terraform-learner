@@ -28,13 +28,13 @@ export function filterTrips(filter: Filter, scene: Scene): { title: string; ids:
     const building = scene.buildings.find((b) => b.id === filter.buildingId);
     if (!building) return null;
     return {
-      title: `Trips from ${building.label}`,
+      title: `Connections from ${building.label}`,
       ids: scene.cars.filter((c) => c.source === building.id).map((c) => c.id),
     };
   }
   const present = new Set(scene.cars.map((c) => c.id));
   const ids = filter.carIds.filter((id) => present.has(id));
-  return ids.length ? { title: "Trips stopped here", ids } : null;
+  return ids.length ? { title: "Connections stopped here", ids } : null;
 }
 
 // What a map is "of": the example's name plus its VPCs. A build runs when

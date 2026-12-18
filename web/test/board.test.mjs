@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { boardLanes, INTERNET_STATIONS, PAIR_STATIONS, stationFor } from "../dist/js/board.js";
+import { boardLanes, INTERNET_STATIONS, PAIR_STATIONS, stationFor, stationName } from "../dist/js/board.js";
 import { GATE_STOP } from "../dist/js/layout.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -105,4 +105,10 @@ test("the NAT stations are named", () => {
     ["Gateway", "NAT subnet route", "NAT subnet NACL", "Security group"]);
   assert.equal(GATE_STOP["NAT subnet route"], "natBooth");
   assert.equal(GATE_STOP["NAT subnet NACL"], "natBooth");
+});
+
+test("stationName: sentence-cased AWS term, analogy in brackets", () => {
+  assert.equal(stationName("Security group", "pair"), "Security group out (turnstile out)");
+  assert.equal(stationName("Default route", "internet"), "0.0.0.0/0 route (road out of town)");
+  assert.equal(stationName("Gateway", "internet"), "Internet gateway (town gate)");
 });

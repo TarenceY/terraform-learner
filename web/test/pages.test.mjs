@@ -1,43 +1,86 @@
-// Both pages come from one template, so they can't drift apart.
+// One page, Explore, filled in from page.html; the old addresses redirect to it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { renderPage } from "../pages.mjs";
+import { redirectPage, renderPage } from "../pages.mjs";
 import { STALE_WORDS } from "../dist/js/words.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
+const dist = join(here, "..", "dist");
 const template = readFileSync(join(here, "..", "page.html"), "utf8");
-const live = renderPage(template, "live");
-const examples = renderPage(template, "examples");
+const page = renderPage(template, "abc1234567");
 const FOOTER = "Shows only what your Terraform can prove: whether traffic is allowed, and where it stops. It doesn't measure load, speed or cost.";
-const TAGLINE = "Every trip is a connection attempt. A red ✕ marks where it stops.";
 
-test("main page is live and editable", () => {
-  assert.ok(live.includes('data-mode="live"'));
-  assert.ok(live.includes('<a href="index.html" class="here">Your Terraform</a>'));
-  assert.ok(!live.includes('id="examples"'));
+test("Explore is the one page, and it's marked here", () => {
+  assert.ok(page.includes('<a href="explore.html" class="here">Explore</a>'));
+  assert.ok(!page.includes('href="index.html"'));
+  assert.ok(!page.includes('href="examples.html"'));
+  assert.ok(!page.includes("<textarea"));
 });
 
-test("examples page has the menu and is marked examples", () => {
-  assert.ok(examples.includes('data-mode="examples"'));
-  assert.ok(examples.includes('<select id="examples"'));
-  assert.ok(examples.includes('<a href="examples.html" class="here">Examples</a>'));
-  assert.match(examples, /<title>Examples: /);
+test("the page fills every placeholder and keeps the footer", () => {
+  assert.ok(!page.includes("{{"));
+  assert.ok(page.includes(FOOTER));
+  assert.throws(() => renderPage("{{NOPE}}", "v"), /unknown placeholder/);
 });
 
-test("both pages share the same body apart from the marked spots", () => {
-  for (const page of [live, examples]) {
-    assert.ok(!page.includes("{{"));
-    assert.ok(page.includes(FOOTER));
-    assert.ok(page.includes(TAGLINE));
-  }
+test("the header holds the picker: Your Terraform, then the four examples", () => {
+  const header = page.match(/<header>([\s\S]*?)<\/header>/);
+  assert.ok(header, "a header");
+  const select = header[1].match(/<select id="source-pick"[^>]*>([\s\S]*?)<\/select>/);
+  assert.ok(select, "#source-pick in the header");
+  const options = [...select[1].matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(options, [
+    ["yours", "Your Terraform"],
+    ["three-tier", "three-tier"],
+    ["guarded-db", "guarded-db"],
+    ["nacl-trap", "nacl-trap"],
+    ["broken-net", "broken-net"],
+  ]);
 });
 
-test("pages use no leftover words", () => {
-  for (const page of [live, examples]) assert.doesNotMatch(page.replace(/<[^>]+>/g, " "), STALE_WORDS);
+test("the editor has a main.tf tab, Copy to edit (hidden) and Hide", () => {
+  assert.match(page, /<div id="editor"/);
+  assert.ok(page.includes("main.tf"));
+  assert.match(page, /<button type="button" id="copy-to-edit"[^>]*hidden>Copy to edit<\/button>/);
+  assert.match(page, /<button type="button" id="toggle-code"/);
+  assert.match(page, /<button type="button" id="show-code"[^>]*hidden>/);
+});
+
+test("the map toolbar reads 3D, 2D, −, +, Fit, Replay, Legend in that order", () => {
+  const marks = ['id="mode-city"', 'id="mode-plain"', 'id="zoom-out"', 'id="zoom-in"', 'id="zoom-fit"', 'id="replay"', 'class="legend"'];
+  const at = marks.map((m) => page.indexOf(m));
+  for (let i = 0; i < at.length; i++) assert.ok(at[i] > 0, marks[i]);
+  for (let i = 1; i < at.length; i++) assert.ok(at[i] > at[i - 1], `${marks[i - 1]} before ${marks[i]}`);
+  assert.match(page, /<button type="button" id="mode-city" aria-pressed="true">3D<\/button>/);
+  assert.match(page, /<button type="button" id="mode-plain" aria-pressed="false">2D<\/button>/);
+  assert.match(page, /<button type="button" id="zoom-out" aria-label="Zoom out"[^>]*>−<\/button>/);
+  assert.match(page, /<button type="button" id="zoom-in" aria-label="Zoom in"[^>]*>\+<\/button>/);
+  assert.match(page, /<button type="button" id="zoom-fit" aria-label="Fit the whole map"[^>]*>Fit<\/button>/);
+  assert.match(page, /<button type="button" id="replay"[^>]*hidden>/);
+});
+
+test("connections sit under the map and hold Add a connection", () => {
+  const scroll = page.indexOf('class="map-scroll"');
+  const connections = page.indexOf('id="connections"');
+  assert.ok(scroll > 0 && connections > scroll, "#connections after .map-scroll");
+  assert.ok(page.indexOf('class="connections-body"') > connections);
+  const add = page.indexOf('<details class="add">');
+  assert.ok(add > page.indexOf('class="connections-body"'), "Add a connection after the table");
+  assert.ok(page.indexOf('id="custom"') > connections);
+  assert.match(page, /<details class="add">\s*<summary>Add a connection<\/summary>/);
+  assert.match(page, /<button type="submit">Add connection<\/button>/);
+});
+
+test("the panel is the selected connection", () => {
+  assert.match(page, /<aside id="panel"[^>]*aria-label="Selected connection"/);
+});
+
+test("the page uses no leftover words", () => {
+  assert.doesNotMatch(page.replace(/<[^>]+>/g, " "), STALE_WORDS);
 });
 
 // Every string and template literal in the compiled scripts, comments left
@@ -55,7 +98,7 @@ function literals(code) {
 }
 
 test("compiled scripts use no leftover words in their strings", () => {
-  const dir = join(here, "..", "dist", "js");
+  const dir = join(dist, "js");
   const files = readdirSync(dir).filter((f) => f.endsWith(".js"));
   assert.ok(files.length > 5, "the scripts are built");
   for (const file of files) {
@@ -66,43 +109,52 @@ test("compiled scripts use no leftover words in their strings", () => {
 });
 
 test("the site is called CloudVane", () => {
-  for (const page of [live, examples]) {
-    assert.match(page, /<title>[^<]*CloudVane[^<]*<\/title>/);
-    assert.match(page, /<h1>CloudVane<\/h1>/);
-  }
+  assert.match(page, /<title>[^<]*CloudVane[^<]*<\/title>/);
+  assert.match(page, /<h1>CloudVane<\/h1>/);
 });
 
-test("the map's header row has the City | Plain switch, Replay and a five-row legend", () => {
-  for (const page of [live, examples]) {
-    assert.match(page, /<button type="button" id="mode-city" aria-pressed="true">City<\/button>/);
-    assert.match(page, /<button type="button" id="mode-plain" aria-pressed="false">Plain<\/button>/);
-    assert.match(page, /<button type="button" id="replay"[^>]*hidden>/);
-    const legend = page.match(/<details class="legend">([\s\S]*?)<\/details>/);
-    assert.ok(legend, "a collapsible legend");
-    assert.equal(legend[1].match(/<div><svg /g).length, 5);
-    for (const words of ["Two-way road", "One-way road (NAT gateway)", "Low fence", "Fence + guard", "Turnstile lights"]) {
-      assert.ok(legend[1].includes(`<b>${words}</b>`), words);
-    }
-    const fenceRow = legend[1].split("<div>").find((row) => row.includes("<b>Fence + guard</b>"));
-    assert.ok(fenceRow.includes("network ACL (fence)"), fenceRow);
+test("the legend keeps its five rows", () => {
+  const legend = page.match(/<details class="legend">([\s\S]*?)<\/details>/);
+  assert.ok(legend, "a collapsible legend");
+  assert.equal(legend[1].match(/<div><svg /g).length, 5);
+  for (const words of ["Two-way road", "One-way road (NAT gateway)", "Low fence", "Fence + guard", "Turnstile lights"]) {
+    assert.ok(legend[1].includes(`<b>${words}</b>`), words);
   }
-});
-
-test("the map has +, − and Fit buttons in its corner, each labelled", () => {
-  for (const page of [live, examples]) {
-    const area = page.slice(page.indexOf('<div class="map-scroll">'), page.indexOf('<div id="board"'));
-    assert.match(area, /<button type="button" id="zoom-in" aria-label="Zoom in"[^>]*>\+<\/button>/);
-    assert.match(area, /<button type="button" id="zoom-out" aria-label="Zoom out"[^>]*>−<\/button>/);
-    assert.match(area, /<button type="button" id="zoom-fit" aria-label="Fit the whole map"[^>]*>Fit<\/button>/);
-  }
+  const fenceRow = legend[1].split("<div>").find((row) => row.includes("<b>Fence + guard</b>"));
+  assert.ok(fenceRow.includes("network ACL (fence)"), fenceRow);
 });
 
 test("the map is a group, so screen readers reach its buttons", () => {
-  assert.match(live, /<svg id="map"[^>]*role="group"/);
+  assert.match(page, /<svg id="map"[^>]*role="group"/);
 });
 
 test("the page loads its styles and script with the build version", () => {
-  const page = renderPage(template, "live", "abc1234567");
   assert.ok(page.includes('href="style.css?v=abc1234567"'));
   assert.ok(page.includes('src="js/main.js?v=abc1234567"'));
+});
+
+test("the page loads nothing from other sites", () => {
+  assert.doesNotMatch(page, /src="http/);
+  assert.doesNotMatch(page, /href="http/);
+});
+
+test("old addresses go to Explore", () => {
+  const redirect = redirectPage("explore.html", "CloudVane");
+  assert.ok(redirect.includes('<meta http-equiv="refresh" content="0; url=explore.html">'));
+  assert.ok(redirect.includes('<a href="explore.html">'));
+  assert.match(redirect, /<title>CloudVane<\/title>/);
+  assert.ok(!redirect.includes("<script"));
+  const index = readFileSync(join(dist, "index.html"), "utf8");
+  assert.ok(index.includes('content="0; url=explore.html"'));
+  assert.ok(index.includes('<a href="explore.html">'));
+  const examples = readFileSync(join(dist, "examples.html"), "utf8");
+  assert.ok(examples.includes('content="0; url=explore.html#example=three-tier"'));
+  assert.ok(examples.includes('<a href="explore.html#example=three-tier">'));
+  for (const old of [index, examples]) assert.match(old, /<title>[^<]*CloudVane[^<]*<\/title>/);
+});
+
+test("the built Explore page is the template filled in", () => {
+  const built = readFileSync(join(dist, "explore.html"), "utf8");
+  assert.ok(built.includes('id="source-pick"'));
+  assert.doesNotMatch(built, /\{\{/);
 });

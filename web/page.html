@@ -3,48 +3,51 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{TITLE_PREFIX}}CloudVane: see where your traffic stops</title>
+  <title>Explore · CloudVane: see where your traffic stops</title>
   <link rel="stylesheet" href="style.css?v={{VERSION}}">
 </head>
-<body data-mode="{{MODE}}">
+<body>
   <header>
     <h1>CloudVane</h1>
-    <nav>
-      <a href="index.html"{{HERE_MAIN}}>Your Terraform</a>
-      <a href="examples.html"{{HERE_EXAMPLES}}>Examples</a>
+    <nav aria-label="Sections">
+      <a href="explore.html" class="here">Explore</a>
     </nav>
-    <p class="tagline">Every trip is a connection attempt. A red ✕ marks where it stops.</p>
+    <select id="source-pick" class="source-pick" aria-label="Terraform to show">
+      <option value="yours">Your Terraform</option>
+      <option value="three-tier">three-tier</option>
+      <option value="guarded-db">guarded-db</option>
+      <option value="nacl-trap">nacl-trap</option>
+      <option value="broken-net">broken-net</option>
+    </select>
   </header>
 
   <main>
     <section class="editor" aria-label="Terraform">
       <div class="editor-head">
-        <span>{{EDITOR_LABEL}}</span>
-        {{EXAMPLES_SELECT}}
-        <button type="button" id="toggle-code" title="Hide the code to give the map more room">Hide ◂</button>
+        <span class="editor-tab">main.tf</span>
+        <button type="button" id="toggle-code" class="hide-code" title="Hide the code to give the map more room">Hide ◂</button>
       </div>
-      <textarea id="source" spellcheck="false" wrap="off" disabled
-        placeholder="Paste your Terraform here"></textarea>
-      <details class="try">
-        <summary>Try your own trip</summary>
-        <form id="custom">
-          <label>From <select id="custom-source"></select></label>
-          <label>To <select id="custom-destination"></select></label>
-          <label>Port <input id="custom-port" type="number" min="1" max="65535" value="8080"></label>
-          <button type="submit">Add trip</button>
-        </form>
-      </details>
+      <div id="read-only-note" class="read-only-note" hidden>
+        <span>Read-only example</span>
+        <button type="button" id="copy-to-edit" class="copy-to-edit" hidden>Copy to edit</button>
+      </div>
+      <div id="editor" class="editor-body"></div>
     </section>
 
-    <section class="map" aria-label="Map and trips">
+    <section class="map" aria-label="Map and connections">
       <div id="status" class="status">Starting...</div>
       <div id="banner" class="banner" role="alert" hidden></div>
       <div id="notes" class="notes" hidden></div>
-      <div class="map-head">
+      <div class="map-toolbar">
         <button type="button" id="show-code" class="show-code" hidden>▸ Code</button>
         <div class="map-mode" role="group" aria-label="Map view">
-          <button type="button" id="mode-city" aria-pressed="true">City</button>
-          <button type="button" id="mode-plain" aria-pressed="false">Plain</button>
+          <button type="button" id="mode-city" aria-pressed="true">3D</button>
+          <button type="button" id="mode-plain" aria-pressed="false">2D</button>
+        </div>
+        <div class="zoom" role="group" aria-label="Zoom">
+          <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+          <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in (or Ctrl + scroll, or pinch)">+</button>
+          <button type="button" id="zoom-fit" aria-label="Fit the whole map" title="Show the whole map">Fit</button>
         </div>
         <button type="button" id="replay" class="replay" hidden>▶ Replay</button>
         <details class="legend">
@@ -60,16 +63,22 @@
       </div>
       <div class="map-scroll">
         <svg id="map" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Your network as a map"></svg>
-        <div class="zoom" role="group" aria-label="Zoom">
-          <button type="button" id="zoom-in" aria-label="Zoom in" title="Zoom in (or Ctrl + scroll, or pinch)">+</button>
-          <button type="button" id="zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
-          <button type="button" id="zoom-fit" aria-label="Fit the whole map" title="Show the whole map">Fit</button>
-        </div>
       </div>
-      <div id="board" class="board" aria-label="Trips"></div>
+      <section id="connections" class="connections" aria-label="Connections">
+        <div class="connections-body"></div>
+        <details class="add">
+          <summary>Add a connection</summary>
+          <form id="custom">
+            <label>From <select id="custom-source"></select></label>
+            <label>To <select id="custom-destination"></select></label>
+            <label>Port <input id="custom-port" type="number" min="1" max="65535" value="8080"></label>
+            <button type="submit">Add connection</button>
+          </form>
+        </details>
+      </section>
     </section>
 
-    <aside id="panel" class="panel" aria-label="Selected trip"></aside>
+    <aside id="panel" class="panel" aria-label="Selected connection"></aside>
   </main>
 
   <footer>Shows only what your Terraform can prove: whether traffic is allowed, and where it stops. It doesn't measure load, speed or cost.</footer>

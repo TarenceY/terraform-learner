@@ -1,10 +1,13 @@
-// Page wiring for both pages. "Your Terraform" (index.html) is live: the
-// engine re-runs 300 ms after the last keystroke. "Examples"
-// (examples.html) shows the built-in examples, read-only. On an error the
-// last good map stays on screen with a banner saying what's wrong.
+// Page wiring for the Explore page. The header's picker shows "Your
+// Terraform" (live: the engine re-runs 300 ms after the last keystroke, and
+// the text is kept as a draft in this tab) or a built-in example, read-only
+// until "Copy to edit" makes it the draft. On an error the last good map
+// stays on screen with a banner saying what's wrong.
 
-import { renderBoard } from "./board.js";
+import { renderConnections } from "./connections.js";
 import { attachHoverCard } from "./card.js";
+import { createEditor } from "./editor.js";
+import { highlightFor } from "./highlight.js";
 import { BUTTON_STEP, attachCamera, refitAfterRedraw, type Box, type Camera } from "./camera.js";
 import { portColours } from "./colours.js";
 import { loadEngine, type Engine } from "./engine.js";
@@ -12,6 +15,7 @@ import { TRAIN_HALT as CITY_HALT, cityBuildingBox, cityPoint, cityTrain, renderC
 import { layout, routeFor } from "./layout.js";
 import { TRAIN_HALT as PLAIN_HALT, plainBuildingBox, plainTrain, renderPlain } from "./plain.js";
 import { roomModel } from "./room.js";
+import { STARTER, copyNeedsConfirm, exampleFromHash, hashFor, loadDraft, saveDraft, type Choice } from "./sources.js";
 import { clearRoom, renderRoom, zoomInto } from "./roomScene.js";
 import { gateDetails, renderPanel } from "./panel.js";
 import { tripEnd, type TripEnd } from "./look.js";
@@ -38,13 +42,7 @@ import {
   type View,
 } from "./view.js";
 
-const EXAMPLES = ["three-tier", "guarded-db", "nacl-trap", "broken-net"];
-const EXAMPLES_PAGE = document.body.dataset.mode === "examples";
-const STARTER = "three-tier";
 const DEBOUNCE_MS = 300;
-// The live page keeps your Terraform for this browser tab only, so a look at
-// the Examples page doesn't throw it away. It never leaves the browser.
-const DRAFT_KEY = "tfsandbox-draft";
 
 function $<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -52,8 +50,9 @@ function $<T extends HTMLElement>(id: string): T {
   return found as T;
 }
 
-const source = $<HTMLTextAreaElement>("source");
-const examples = document.getElementById("examples") as HTMLSelectElement | null;
+const pick = $<HTMLSelectElement>("source-pick");
+const copyToEdit = $<HTMLButtonElement>("copy-to-edit");
+const readOnlyNote = $<HTMLElement>("read-only-note");
 const svg = document.getElementById("map") as unknown as SVGSVGElement;
 // One floating card for whatever the pointer or keyboard is on (card.ts);
 // it moves with the view, so the camera tells it.
@@ -64,7 +63,12 @@ const notes = $<HTMLDivElement>("notes");
 const toggleCode = $<HTMLButtonElement>("toggle-code");
 const showCode = $<HTMLButtonElement>("show-code");
 const mainEl = document.querySelector("main") as HTMLElement;
-const board = $<HTMLDivElement>("board");
+// The connections table under the map ("Add a connection" follows it in the page).
+const connectionsBody = ((): HTMLElement => {
+  const found = document.querySelector<HTMLElement>("#connections .connections-body");
+  if (!found) throw new Error("missing #connections .connections-body");
+  return found;
+})();
 const status = $<HTMLDivElement>("status");
 const form = $<HTMLFormElement>("custom");
 const customSource = $<HTMLSelectElement>("custom-source");
@@ -83,7 +87,12 @@ let view: View = { selected: null, filter: null, inspect: null, room: null, left
 let hovered: string | null = null; // lane under the mouse or focus, previewed on the map
 let extraProbes: Probe[] = [];
 let timer: number | undefined;
-let exampleName: string | null = null; // the picked example (null once the person types their own)
+let exampleName: string | null = null; // the example the map was built from (null for a draft of your own)
+// What the editor shows: your Terraform or an example. A pick waits for its
+// text to arrive; a later pick (or Copy to edit) wins over an earlier one.
+let choice: Choice = "yours";
+let openToken = 0;
+let textReady = false; // the editor holds the picked text, so the engine can run it
 let drawnKey: string | null = null; // networkKey of the last drawn map
 let buildTimer: number | undefined;
 let mapMode: MapMode = "city";
@@ -100,7 +109,7 @@ let drawnRoute: string | null = null; // the trip the map shows now
 // (typing) still opens the room when it draws that trip again.
 let storyPending: string | null = null;
 // The map's zoom and pan. It fits the whole drawing on page load, on
-// picking an example and on the City | Plain switch (and on Fit); every
+// picking an example and on the 3D | 2D switch (and on Fit); every
 // other redraw, typing included, keeps the view.
 let camera: Camera | null = null;
 let fitNext = true;
@@ -118,12 +127,32 @@ const ZOOM_MS = 600;
 const BUILD_MS = 1600; // the city's build-up (style.css) plus a margin
 const SVG_NS = "http://www.w3.org/2000/svg";
 
+// The Terraform editor (editor.ts). Typing keeps the draft (your Terraform
+// only; an example is read-only) and re-runs the engine after a pause.
+const editor = createEditor($("editor"), {
+  label: "Terraform",
+  onChange: (text) => {
+    editor.highlight(null); // the engine's lines belong to the old text
+    if (choice === "yours") saveDraft(session(), text);
+    schedule();
+  },
+});
+
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // The browser's storage, or null where it's blocked.
 function local(): Storage | null {
   try {
     return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+// The draft lives for this browser tab only. It never leaves the browser.
+function session(): Storage | null {
+  try {
+    return window.sessionStorage;
   } catch {
     return null;
   }
@@ -136,10 +165,10 @@ function setBanner(message: string | null): void {
 
 function errorMessage(error: EngineError): string {
   switch (error.kind) {
-    case "parse":
-      return error.line
-        ? `Can't read line ${error.line} yet, showing your last working map.`
-        : "Can't read this Terraform yet, showing your last working map.";
+    case "parse": {
+      const tail = scene ? ", showing your last working map." : ".";
+      return error.line ? `Can't read line ${error.line} yet${tail}` : `Can't read this Terraform yet${tail}`;
+    }
     case "unsupported":
       // The engine's message already names the construct and says "not supported yet".
       return `${error.message}${error.line ? ` (line ${error.line})` : ""}`;
@@ -155,19 +184,24 @@ function selectedCar(): Car | null {
 }
 
 function draw(): void {
+  drawAll();
+  editor.highlight(highlightFor(selectedCar(), sceneText, editor.getText()));
+}
+
+function drawAll(): void {
   replay.hidden = view.selected === null;
   if (!scene) {
     clearRoom(svg);
     roomShown = null;
     svg.replaceChildren();
-    board.replaceChildren();
-    renderPanel(panel, null, sceneText);
+    connectionsBody.replaceChildren();
+    renderPanel(panel, null, null, sceneText);
     return;
   }
   const current = scene;
   drawMap();
-  renderBoard(
-    board,
+  renderConnections(
+    connectionsBody,
     current,
     portColours(current),
     view.selected,
@@ -192,7 +226,7 @@ function draw(): void {
       if ((hovered ?? view.selected) !== drawnRoute) drawMap();
     },
   );
-  renderPanel(panel, selectedCar(), sceneText, view.inspect ? gateDetails(current, view.inspect) : null);
+  renderPanel(panel, selectedCar(), current, sceneText, view.inspect ? gateDetails(current, view.inspect) : null);
 }
 
 // Whether this draw builds the city: only when the network is new, in City,
@@ -228,7 +262,7 @@ function drawMap(): void {
   if (view.selected === null) lastAnimated = null;
   if (view.room) replayRoom = null;
   if (view.room || storyPending !== view.selected) storyPending = null;
-  // A redraw (typing, the City | Plain switch) keeps the room open, in its
+  // A redraw (typing, the 3D | 2D switch) keeps the room open, in its
   // finished state, with the camera where it was.
   if (view.room && roomShown === view.room) {
     drawRoom(false);
@@ -397,7 +431,12 @@ function afterRun(lay: ReturnType<typeof layout>, started: boolean): void {
 // Focus never leaves the editor (or any form field) by itself.
 function typing(): boolean {
   const a = document.activeElement;
-  return a instanceof HTMLTextAreaElement || a instanceof HTMLInputElement || a instanceof HTMLSelectElement;
+  return (
+    a instanceof HTMLTextAreaElement ||
+    a instanceof HTMLInputElement ||
+    a instanceof HTMLSelectElement ||
+    (a instanceof Element && a.closest(".cm-editor") !== null)
+  );
 }
 
 // The pulsing turnstile and its "Look inside" label. Only the run that
@@ -543,7 +582,7 @@ function showNotes(current: Scene): void {
 
 function runNow(): void {
   if (!engine) return;
-  const text = source.value;
+  const text = editor.getText();
   const result = engine.run(text, extraProbes);
   if (result.ok) {
     scene = result.scene;
@@ -559,37 +598,89 @@ function runNow(): void {
   draw();
 }
 
-function saveDraft(): void {
-  if (EXAMPLES_PAGE) return;
-  try {
-    sessionStorage.setItem(DRAFT_KEY, source.value);
-  } catch {
-    // storage blocked: the draft just isn't kept
-  }
-}
-
-function loadDraft(): string | null {
-  try {
-    return sessionStorage.getItem(DRAFT_KEY);
-  } catch {
-    return null;
-  }
-}
-
 function schedule(): void {
   window.clearTimeout(timer);
   timer = window.setTimeout(runNow, DEBOUNCE_MS);
 }
 
-async function loadExample(name: string): Promise<void> {
-  const response = await fetch(versioned(`examples/${name}.tf`));
-  exampleName = name;
-  source.value = await response.text();
+// Each example's text, fetched once.
+const exampleTexts = new Map<string, Promise<string>>();
+function exampleText(name: string): Promise<string> {
+  let text = exampleTexts.get(name);
+  if (!text) {
+    text = fetch(versioned(`examples/${name}.tf`)).then((response) => {
+      if (!response.ok) throw new Error(`examples/${name}.tf: ${response.status}`);
+      return response.text();
+    });
+    exampleTexts.set(name, text);
+    text.catch(() => exampleTexts.delete(name));
+  }
+  return text;
+}
+
+// The address says what's shown: #example=<name>, or nothing for your Terraform.
+function showHash(next: Choice): void {
+  history.replaceState(history.state, "", hashFor(next) || location.pathname + location.search);
+}
+
+// Shows your Terraform (the draft, or the starter example when there is
+// none), editable, or an example, read-only with Copy to edit. Like a new
+// network: the selection and added connections reset and the map fits.
+async function openChoice(next: Choice): Promise<void> {
+  const token = ++openToken;
+  pick.value = next;
+  showHash(next);
+  let text: string;
+  let built: string | null;
+  if (next === "yours") {
+    const draft = loadDraft(session());
+    text = draft ?? (await exampleText(STARTER));
+    built = draft === null ? STARTER : null;
+  } else {
+    text = await exampleText(next);
+    built = next;
+  }
+  if (token !== openToken) return;
+  window.clearTimeout(timer); // a run typing scheduled is for the old text
+  choice = next;
+  exampleName = built;
+  editor.setText(text);
+  editor.setReadOnly(next !== "yours");
+  copyToEdit.hidden = readOnlyNote.hidden = next === "yours";
   extraProbes = [];
+  scene = null; // the map belongs to this choice: a draft that builds none shows the empty state
+  sceneText = "";
   view = { selected: null, filter: null, inspect: null, room: null, leftRoomFor: null };
   hovered = null;
   fitNext = true;
+  textReady = true;
   runNow();
+}
+
+function openChoiceOrSay(next: Choice): void {
+  openChoice(next).catch((err: unknown) => {
+    setBanner(`Couldn't load the example: ${err instanceof Error ? err.message : String(err)}`);
+  });
+}
+
+// The shown example becomes your Terraform, editable. It asks first before
+// replacing a draft of your own. The map stays as it is: same text.
+async function copyExampleToEdit(): Promise<void> {
+  if (choice === "yours") return;
+  const token = openToken;
+  const example = editor.getText();
+  const storage = session();
+  const starter = await exampleText(STARTER);
+  if (token !== openToken) return; // another pick (or copy) came first
+  if (copyNeedsConfirm(loadDraft(storage), starter, example) && !window.confirm("Replace your Terraform with this example?")) return;
+  saveDraft(storage, example);
+  openToken++;
+  choice = "yours";
+  pick.value = "yours";
+  showHash("yours");
+  editor.setReadOnly(false);
+  copyToEdit.hidden = readOnlyNote.hidden = true;
+  editor.view.focus();
 }
 
 function init(): void {
@@ -623,13 +714,11 @@ function init(): void {
     }
     drawMap();
   });
-  if (examples) {
-    for (const name of EXAMPLES) examples.add(new Option(name, name));
-    examples.addEventListener("change", () => void loadExample(examples.value));
-  }
-  source.addEventListener("input", () => {
-    saveDraft();
-    schedule();
+  pick.addEventListener("change", () => openChoiceOrSay(pick.value as Choice));
+  copyToEdit.addEventListener("click", () => {
+    copyExampleToEdit().catch((err: unknown) => {
+      setBanner(`Couldn't load the starter example: ${err instanceof Error ? err.message : String(err)}`);
+    });
   });
   // Escape steps out one level: out of the room first, then it lets go of
   // the selected trip, so the map shows every stop again.
@@ -663,22 +752,16 @@ function init(): void {
     runNow();
   });
   draw();
+  // The text shows (and can be read, or typed) while the engine loads.
+  openChoiceOrSay(exampleFromHash(location.hash) ?? "yours");
 
   loadEngine((msg) => {
     status.textContent = msg;
   })
-    .then(async (ready) => {
+    .then((ready) => {
       engine = ready;
       status.hidden = true;
-      source.disabled = false;
-      source.readOnly = EXAMPLES_PAGE;
-      const draft = EXAMPLES_PAGE ? null : loadDraft();
-      if (draft !== null) {
-        source.value = draft;
-        runNow();
-      } else {
-        await loadExample(EXAMPLES_PAGE ? examples?.value || EXAMPLES[0] : STARTER);
-      }
+      if (textReady) runNow();
     })
     .catch((err: unknown) => {
       status.textContent = `Couldn't load the engine: ${err instanceof Error ? err.message : String(err)}`;

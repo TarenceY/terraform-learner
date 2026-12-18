@@ -26,9 +26,9 @@ test("the version changes when any file changes", () => {
 });
 
 test("the built page and every built module use one version", () => {
-  const page = readFileSync(join(dist, "index.html"), "utf8");
+  const page = readFileSync(join(dist, "explore.html"), "utf8");
   const version = page.match(/style\.css\?v=([0-9a-f]{10})"/)?.[1];
-  assert.ok(version, "index.html links a versioned style.css");
+  assert.ok(version, "explore.html links a versioned style.css");
   assert.ok(page.includes(`src="js/main.js?v=${version}"`));
   for (const file of readdirSync(join(dist, "js")).filter((f) => f.endsWith(".js"))) {
     const text = readFileSync(join(dist, "js", file), "utf8");

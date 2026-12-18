@@ -40,7 +40,7 @@ test("selection clears when the trip is gone", () => {
 test("server filter is recomputed, so new trips from it appear", () => {
   const trips = filterTrips({ kind: "building", buildingId: web }, extra);
   assert.ok(trips.ids.includes("new"));
-  assert.equal(trips.title, "Trips from web");
+  assert.equal(trips.title, "Connections from web");
 });
 
 test("server filter drops when the server is gone", () => {
@@ -214,4 +214,10 @@ test("networkKey: same network, new trips, same key; different network or exampl
   assert.equal(networkKey(guarded, "guarded-db"), networkKey(more, "guarded-db"));
   assert.notEqual(networkKey(read("three-tier"), "three-tier"), networkKey(guarded, "guarded-db"));
   assert.notEqual(networkKey(guarded, "a"), networkKey(guarded, "b"));
+});
+
+test("filter titles use the AWS term, not the analogy word", () => {
+  const ids = scene.cars.map((c) => c.id);
+  const t = filterTrips({ kind: "stop", carIds: ids }, scene);
+  assert.equal(t.title, "Connections stopped here");
 });

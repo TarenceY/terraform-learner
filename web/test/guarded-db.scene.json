@@ -462,7 +462,8 @@
    "blocked": {
     "gate": "Security group",
     "subject": "aws_security_group.db_sg",
-    "explanation": "The server's security group (its turnstile) won't let this trip out: no outbound rule allows this port to this destination. A turnstile remembers you, so once a trip is let out its reply comes back in without a rule.",
+    "explanation": "The server's security group won't let this traffic out: no outbound rule allows this port to this destination. Security groups are stateful, so an allowed request's reply needs no rule of its own.",
+    "analogy": "A security group is drawn as a turnstile because a turnstile remembers you: once it let you out, it lets you back in. Security groups are stateful the same way.",
     "detail": "no egress rule on aws_security_group.db_sg allows tcp port 8080 to aws_instance.app",
     "fix": "Add an egress rule on aws_security_group.db_sg allowing tcp port 8080 to aws_instance.app's security group or its subnet CIDR 10.0.2.0/24.",
     "lines": [
@@ -504,7 +505,8 @@
    "blocked": {
     "gate": "Default route",
     "subject": "aws_route_table.private",
-    "explanation": "The subnet's route table (its road signs) has no 0.0.0.0/0 route (no road out of town), so a trip heading for the internet has no road to take.",
+    "explanation": "The subnet's route table has no 0.0.0.0/0 route, so traffic heading for the internet has no next hop.",
+    "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
     "detail": "no 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
     "lines": [
@@ -546,7 +548,8 @@
    "blocked": {
     "gate": "Default route",
     "subject": "aws_route_table.private",
-    "explanation": "The subnet's route table (its road signs) has no 0.0.0.0/0 route (no road out of town), so a trip heading for the internet has no road to take.",
+    "explanation": "The subnet's route table has no 0.0.0.0/0 route, so traffic heading for the internet has no next hop.",
+    "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
     "detail": "no 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
     "lines": [
@@ -588,7 +591,8 @@
    "blocked": {
     "gate": "Default route",
     "subject": "aws_route_table.private",
-    "explanation": "The subnet's route table (its road signs) has no 0.0.0.0/0 route (no road out of town), so a trip heading for the internet has no road to take.",
+    "explanation": "The subnet's route table has no 0.0.0.0/0 route, so traffic heading for the internet has no next hop.",
+    "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
     "detail": "no 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
     "lines": [
@@ -711,7 +715,8 @@
    "blocked": {
     "gate": "NACL (destination)",
     "subject": "aws_network_acl.db",
-    "explanation": "The destination subnet's network ACL (its fence) stopped this trip. A fence has no memory: letting the request in does not mean it will let the reply back out. The reply needs its own rule, on the reply ports 1024-65535. This is where the town picture bends: in real AWS the reply is a separate stream of packets, not the same traveller coming home.",
+    "explanation": "The destination subnet's network ACL stopped this traffic. A network ACL is stateless, so the reply needs its own rule, on the reply ports 1024-65535.",
+    "analogy": "A network ACL is drawn as a fence because a fence has no memory: it checks you on the way in and again on the way back out, so the reply needs its own rule. This is where the town picture bends: in real AWS the reply is a separate stream of packets, not the same traveller coming home.",
     "detail": "request blocked: ingress rule 105 denies tcp port 5432 from 10.0.1.0/24",
     "fix": "Add an ingress rule to aws_network_acl.db allowing tcp port 5432 from 10.0.1.0/24, numbered below any deny that matches.",
     "lines": [

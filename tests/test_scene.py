@@ -147,22 +147,42 @@ def test_every_gate_has_an_explanation():
 
 
 def test_explanations_use_no_stale_words():
-    for gate, text in _EXPLANATIONS.items():
-        found = STALE.search(text)
-        assert not found, (gate, found and found.group())
+    for gate, texts in _EXPLANATIONS.items():
+        for text in texts:
+            found = STALE.search(text)
+            assert not found, (gate, found and found.group())
 
 
-def test_explanations_name_aws_term_then_analogy():
+ANALOGY_WORDS = re.compile(r"\b(towns?|neighbourhoods?|turnstiles?|fences?|roads?|booths?|buildings?|trips?|travellers?)\b", re.I)
+
+def test_reasons_use_aws_words_only():
+    for gate, (aws, _analogy) in AWS_THEN_ANALOGY.items():
+        reason = _EXPLANATIONS[gate][0]
+        assert aws.lower() in reason.lower(), gate
+        assert not ANALOGY_WORDS.search(reason), (gate, ANALOGY_WORDS.search(reason).group())
+        assert len(re.findall(r"[.!?](\s|$)", reason)) <= 2, gate
+
+def test_analogies_name_the_shape_and_the_aws_term():
     for gate, (aws, analogy) in AWS_THEN_ANALOGY.items():
-        low = _EXPLANATIONS[gate].lower()
-        assert aws.lower() in low and analogy in low, gate
-        assert low.index(aws.lower()) < low.index(analogy), gate
+        text = _EXPLANATIONS[gate][1].lower()
+        assert analogy in text and aws.lower() in text, gate
 
+def test_security_group_analogies_remember_and_nacl_analogies_dont():
+    for gate in ("Security group", "Security group (destination)"):
+        assert "remembers" in _EXPLANATIONS[gate][1]
+    for gate in ("NACL", "NACL (destination)", "NAT subnet NACL"):
+        assert "no memory" in _EXPLANATIONS[gate][1]
 
-def test_nacl_explanations_keep_the_reply_ports():
+def test_nacl_reasons_keep_the_reply_ports_and_analogies_bend():
     for gate in ("NACL", "NACL (destination)"):
-        text = _EXPLANATIONS[gate]
-        assert "1024-65535" in text and "picture bends" in text
+        assert "1024-65535" in _EXPLANATIONS[gate][0]
+        assert "picture bends" in _EXPLANATIONS[gate][1]
+
+def test_blocked_car_carries_reason_and_analogy():
+    s = build_scene(model_from_hcl(example_tf("nacl-trap")))
+    car = next(c for c in s["cars"] if c["id"] == "aws_instance.trapped>internet:443")
+    assert car["blocked"]["explanation"] == _EXPLANATIONS["NACL"][0]
+    assert car["blocked"]["analogy"] == _EXPLANATIONS["NACL"][1]
 
 
 @pytest.mark.parametrize("name", ["three-tier", "guarded-db", "broken-net", "nacl-trap"])
