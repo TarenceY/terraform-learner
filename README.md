@@ -20,9 +20,9 @@ record of the request.
 ## The web visualiser: CloudVane
 
 CloudVane is the website: a static page where you paste Terraform and see
-where your traffic stops, drawn as a small town. Every trip is one
-connection attempt. (The Python package and the `tfsandbox` CLI keep their
-name.)
+where your traffic stops, drawn as a small town. Every connection is one
+attempt to get traffic from one place to another. (The Python package and
+the `tfsandbox` CLI keep their name.)
 
 Every label leads with the AWS term and puts the analogy word in brackets,
 so the picture helps you remember the AWS name: VPC (town), public subnet
@@ -32,51 +32,65 @@ table (road signs), 0.0.0.0/0 route (road out of town), internet gateway
 (town gate), NAT gateway (exit booth). The internet is a globe whose label
 never fades.
 
+Everything is on one page, **Explore** (`explore.html`), with three columns:
+the Terraform on the left, the map and a connections table in the middle,
+and a panel on the right. (`index.html` and `examples.html` are small pages
+that send you on to it.)
+
+- **The Terraform** is a code editor with HCL colouring. The picker in the
+  header chooses what it shows: "Your Terraform" (editable; your text is
+  kept for the browser tab, and redraws a moment after you stop typing) or
+  one of the examples (three-tier, guarded-db, nacl-trap, broken-net).
+  Examples are read-only; **Copy to edit** turns one into your own draft,
+  and asks first if that would replace a draft you wrote. A link ending in
+  `#example=three-tier` (or another example's name) opens that example. The
+  **Hide** button gives the map the editor's room, and **Code** brings it
+  back.
 - **The map** shows your network: VPCs, subnets and servers. A red ✕ marks
-  each place where trips stop, with a count when several stop there.
-  Two views, switched by the City and Plain buttons above the map (your
-  choice is remembered): **City** (the default) draws an isometric town of
-  platforms, buildings, fences and roads, and **Plain** draws the same
-  network flat. Each label leads with the AWS name (subnet, security group,
-  network ACL), with the analogy word after it in brackets. A fold-out legend
-  explains the roads, fences and lights. Click a turnstile (security group)
-  to step inside that server's room and see its rules. If the trip you
-  picked starts or ends at that server, the side panel keeps showing the
-  trip; otherwise it shows the server's rules. Click a fence (network ACL)
-  to see its rules in the side panel.
+  each place where traffic stops, with a count when several connections
+  stop there. Two views, switched by the 3D and 2D buttons above the map
+  (your choice is remembered): **3D** (the default) draws an isometric town
+  of platforms, buildings, fences and roads, and **2D** draws the same
+  network flat. A fold-out legend explains the roads, fences and lights.
+  Click a turnstile (security group) to step inside that server's room and
+  see its rules. If the connection you picked starts or ends at that server,
+  the panel keeps showing the connection; otherwise it shows the server's
+  rules. Click a fence (network ACL) to see its rules in the panel.
   The map opens fitted, so you see the whole network with no scrolling. Use
   the **+**, **−** and **Fit** buttons in its corner to zoom in, zoom out and
   fit it again, or hold Ctrl and scroll (or pinch) over the map. Drag to move
   around. Small labels fade out when you zoom out and come back as you zoom in.
-  When a trip is stopped by a server's security group, the map zooms into
-  that server and lifts its roof. The server room shows the group's rules as
-  plaques on the walls, **In** on one side and **Out** on the other, and you
-  watch the train get turned away at the door. A dashed slot shows the rule
-  that is missing. When a trip gets through, the rule that let it in lights
-  up. Where a trip arrives, a pulsing "Look inside" label on the server's
-  turnstile means you can click it to open the room. "Back to the city" (or
-  Escape) takes you out.
-- **The line board** under it gives each trip its own lane. The stations are
-  the checks the engine runs, in order: subnet (neighbourhood), route table
-  (road signs), 0.0.0.0/0 route (road out of town), internet gateway (town
-  gate), then, for a trip out through a NAT gateway, the NAT subnet route and
+  When a connection is stopped by a server's security group, the map zooms
+  into that server and lifts its roof. The server room shows the group's
+  rules as plaques on the walls, **In** on one side and **Out** on the other,
+  and you watch the train get turned away at the door. A dashed slot shows
+  the rule that is missing. When a connection gets through, the rule that
+  let it in lights up. "Back to the city" (or Escape) takes you out.
+- **The connections table** under the map has one row per connection: from,
+  to, port and the verdict. Click a row, or reach it with Tab and press
+  Enter, to select it. Escape deselects. **Add a connection** below the table
+  lets you try any pair of servers and a port.
+- **The panel** shows the selected connection: the verdict, then the checks
+  the engine runs, in order: subnet (neighbourhood), route table (road
+  signs), 0.0.0.0/0 route (road out of town), internet gateway (town gate),
+  then, for a connection out through a NAT gateway, the NAT subnet route and
   NAT subnet NACL checks (the exit booth's own road out and fence), security
-  group (turnstile) and network ACL (fence). The line stops at a red ✕ on the
-  first "no".
-- **Click a trip** to draw its route on the map and see, in the panel, where
-  it stopped and why in one sentence. The fix, the Terraform lines
-  responsible and a longer explanation are in dropdowns.
-
-"Your Terraform" (`index.html`) redraws a moment after you stop typing, and
-keeps your text for the browser tab while you look at the read-only
-"Examples" page (`examples.html`).
+  group (turnstile) and network ACL (fence). The checks stop at the first
+  "no". **How to fix it** gives the change to make, and **Think of it
+  like...** gives the same reason as an analogy.
+- **The highlight**: when a connection is blocked by a resource in your
+  Terraform, that resource's block is highlighted in the editor and scrolled
+  into view. If you edit the text afterwards the highlight goes away until
+  the map redraws, and when there is no block to show (for example, a route
+  table that isn't in the Terraform) the panel says what is missing.
 
 The Python engine runs in your browser through
 [Pyodide](https://pyodide.org). Your Terraform never leaves the page. The
 page downloads Pyodide from its CDN and the HCL parser from PyPI, and nothing
 else.
 
-Build it:
+Build it (`npm install` fetches CodeMirror, which is bundled into the page,
+and esbuild, which bundles it):
 
 ```bash
 cd web && npm install && npm run build
