@@ -72,6 +72,7 @@ export function createEditor(parent: HTMLElement, options: { label: string; onCh
       ],
     }),
   });
+  let lastSpan: Span | null = null; // what highlight() last drew, to scroll only on a change
   return {
     view,
     getText: () => view.state.doc.toString(),
@@ -80,6 +81,7 @@ export function createEditor(parent: HTMLElement, options: { label: string; onCh
         changes: { from: 0, to: view.state.doc.length, insert: text },
         effects: [setSpan.of(null), undoHistory.reconfigure([])],
       });
+      lastSpan = null;
       view.dispatch({ effects: undoHistory.reconfigure(history()) });
     },
     setReadOnly(readOnly) {
@@ -87,9 +89,12 @@ export function createEditor(parent: HTMLElement, options: { label: string; onCh
     },
     highlight(span) {
       const lines = view.state.doc.lines;
-      const effects: StateEffect<unknown>[] = [setSpan.of(span && span[0] <= lines ? span : null)];
-      if (span && span[0] <= lines) {
-        effects.push(EditorView.scrollIntoView(view.state.doc.line(Math.max(1, span[0])).from, { y: "nearest" }));
+      const shown = span && span[0] <= lines ? span : null;
+      const changed = !shown !== !lastSpan || (shown !== null && lastSpan !== null && (shown[0] !== lastSpan[0] || shown[1] !== lastSpan[1]));
+      lastSpan = shown;
+      const effects: StateEffect<unknown>[] = [setSpan.of(shown)];
+      if (shown && changed) {
+        effects.push(EditorView.scrollIntoView(view.state.doc.line(Math.max(1, shown[0])).from, { y: "nearest" }));
       }
       view.dispatch({ effects });
     },

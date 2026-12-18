@@ -7,6 +7,7 @@
 import { renderConnections } from "./connections.js";
 import { attachHoverCard } from "./card.js";
 import { createEditor } from "./editor.js";
+import { highlightFor } from "./highlight.js";
 import { BUTTON_STEP, attachCamera, refitAfterRedraw, type Box, type Camera } from "./camera.js";
 import { portColours } from "./colours.js";
 import { loadEngine, type Engine } from "./engine.js";
@@ -131,6 +132,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const editor = createEditor($("editor"), {
   label: "Terraform",
   onChange: (text) => {
+    editor.highlight(null); // the engine's lines belong to the old text
     if (choice === "yours") saveDraft(session(), text);
     schedule();
   },
@@ -182,6 +184,11 @@ function selectedCar(): Car | null {
 }
 
 function draw(): void {
+  drawAll();
+  editor.highlight(highlightFor(selectedCar(), sceneText, editor.getText()));
+}
+
+function drawAll(): void {
   replay.hidden = view.selected === null;
   if (!scene) {
     clearRoom(svg);

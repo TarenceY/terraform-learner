@@ -91,3 +91,19 @@ test("the bundle is self-contained and makes no requests", () => {
   assert.doesNotMatch(src, /\bfrom\s*["'](\.|[a-z@])/, "no module specifier");
   assert.doesNotMatch(src, /\bfetch\s*\(/, "no fetch");
 });
+
+test("highlight scrolls only when the span changed since the last call", () => {
+  const { editor } = make(FIVE);
+  const scrolls = [];
+  const dispatch = editor.view.dispatch.bind(editor.view);
+  editor.view.dispatch = (...args) => {
+    const spec = args[0];
+    const n = (spec && spec.effects ? [].concat(spec.effects) : []).filter((e) => e.value && e.value.range && "yMargin" in e.value).length;
+    scrolls.push(n);
+    return dispatch(...args);
+  };
+  editor.highlight([2, 3]);
+  editor.highlight([2, 3]);
+  editor.highlight([3, 4]);
+  assert.deepEqual(scrolls, [1, 0, 1]);
+});
