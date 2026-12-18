@@ -73,74 +73,109 @@ def _open_ports(model: Model, instance: Resource) -> list[int]:
 # ---------------------------------------------------------------------------
 # plain-English explanations
 # ---------------------------------------------------------------------------
-_EXPLANATIONS = {
+_EXPLANATIONS: dict[str, tuple[str, str]] = {
     "Subnet": (
-        "This server isn't in any subnet (it has no neighbourhood), so no trip can "
-        "start from it."
+        "This server isn't in any subnet, so no traffic can start from it.",
+        "A subnet is drawn as a neighbourhood because every building (server) has to "
+        "stand in one before any trip can start. This server has no neighbourhood, "
+        "so the trip never leaves.",
     ),
     "Destination subnet": (
-        "The destination server isn't in any subnet (it has no neighbourhood), so no "
-        "trip can arrive there."
+        "The destination server isn't in any subnet, so no traffic can arrive there.",
+        "A subnet is drawn as a neighbourhood because every building (server) has to "
+        "stand in one to be reached. The destination has no neighbourhood, so the "
+        "trip has nowhere to arrive.",
     ),
     "Route table": (
-        "This subnet has no route table (road signs) of its own (no route table "
-        "association), so it uses the VPC's main route table, which has no road out "
-        "of town (no route to the internet)."
+        "This subnet has no route table association, so it uses the VPC's main route "
+        "table, which has no route to the internet.",
+        "A route table is drawn as road signs because it tells traffic which way to "
+        "go. This neighbourhood has no road signs of its own, and the town's shared "
+        "signs point nowhere useful.",
     ),
     "Default route": (
-        "The subnet's route table (its road signs) has no 0.0.0.0/0 route (no road "
-        "out of town), so a trip heading for the internet has no road to take."
+        "The subnet's route table has no 0.0.0.0/0 route, so traffic heading for the "
+        "internet has no next hop.",
+        "A 0.0.0.0/0 route is drawn as the road out of town because it is the one "
+        "that catches everything not found nearby. Without that route, a trip "
+        "heading for the internet has no road to take.",
     ),
     "Gateway": (
-        "The 0.0.0.0/0 route (the road out of town) doesn't reach a working internet "
-        "gateway (town gate) or public NAT gateway: it points at neither."
+        "The 0.0.0.0/0 route doesn't reach a working internet gateway or public NAT "
+        "gateway: it points at neither.",
+        "An internet gateway is drawn as the town gate because it is the one opening "
+        "in the town's wall. The road out of town has to end at a working gate, and "
+        "this one doesn't.",
     ),
     "NAT subnet route": (
-        "The NAT gateway (exit booth) sits inside another subnet. That subnet needs "
-        "its own road out of town (0.0.0.0/0 to an internet gateway), or the booth "
-        "leads nowhere."
+        "The NAT gateway sits inside another subnet. That subnet needs its own "
+        "0.0.0.0/0 route to an internet gateway, or the NAT gateway leads nowhere.",
+        "A NAT gateway is drawn as an exit booth because private traffic goes "
+        "through it to get out. The booth stands in another neighbourhood, and that "
+        "neighbourhood needs its own road out of town, or the booth leads nowhere.",
     ),
     "NAT subnet NACL": (
-        "The NAT gateway's subnet has a network ACL (its fence) that must let the "
-        "trip in from your subnet and out to the internet, and the reply back both "
-        "ways. A fence has no memory, so each of those needs its own rule."
+        "The NAT gateway's subnet has a network ACL that must allow traffic in from "
+        "your subnet and out to the internet, and the replies back both ways. Each "
+        "of those needs its own rule.",
+        "A network ACL is drawn as a fence because a fence has no memory: it checks "
+        "every traveller each time they pass. So the booth's neighbourhood needs a "
+        "rule for each direction, replies included.",
     ),
     "Same VPC": (
-        "The two servers are in different VPCs: two separate towns with no road "
-        "between them unless you link them (VPC peering or a transit gateway), and "
-        "tfsandbox can't check those links yet."
+        "The two servers are in different VPCs, which have no route between them "
+        "unless you link them (VPC peering or a transit gateway). tfsandbox can't "
+        "check those links yet.",
+        "A VPC is drawn as a town because it is a separate place with its own "
+        "roads. Two towns have no road between them unless you build one, and "
+        "tfsandbox can't see that road yet.",
     ),
     "Security group": (
-        "The server's security group (its turnstile) won't let this trip out: no "
-        "outbound rule allows this port to this destination. A turnstile remembers "
-        "you, so once a trip is let out its reply comes back in without a rule."
+        "The server's security group won't let this traffic out: no outbound rule "
+        "allows this port to this destination. Security groups are stateful, so an "
+        "allowed request's reply needs no rule of its own.",
+        "A security group is drawn as a turnstile because a turnstile remembers "
+        "you: once it let you out, it lets you back in. Security groups are "
+        "stateful the same way.",
     ),
     "Security group (destination)": (
-        "The destination's security group (its turnstile) won't let this trip in: "
-        "no inbound rule allows this port from where the trip started. A turnstile "
-        "remembers you, so the reply would need no rule of its own."
+        "The destination's security group won't let this traffic in: no inbound rule "
+        "allows this port from where it started. Security groups are stateful, so "
+        "the reply would need no rule of its own.",
+        "A security group is drawn as a turnstile because a turnstile remembers "
+        "you: once it let you in, it lets you back out. Security groups are "
+        "stateful the same way.",
     ),
     "NACL": (
-        "The subnet's network ACL (its fence) stopped this trip. A fence has no "
-        "memory: letting the request out does not mean it will let the reply back "
-        "in. The reply needs its own rule, on the reply ports 1024-65535. This is "
-        "where the town picture bends: in real AWS the reply is a separate stream of "
-        "packets, not the same traveller coming home."
+        "The subnet's network ACL stopped this traffic. A network ACL is stateless, "
+        "so the reply needs its own rule, on the reply ports 1024-65535.",
+        "A network ACL is drawn as a fence because a fence has no memory: it checks "
+        "you on the way out and again on the way back, so the reply needs its own "
+        "rule. This is where the town picture bends: in real AWS the reply is a "
+        "separate stream of packets, not the same traveller coming home.",
     ),
     "NACL (destination)": (
-        "The destination subnet's network ACL (its fence) stopped this trip. A fence "
-        "has no memory: letting the request in does not mean it will let the reply "
-        "back out. The reply needs its own rule, on the reply ports 1024-65535. This "
-        "is where the town picture bends: in real AWS the reply is a separate stream "
-        "of packets, not the same traveller coming home."
+        "The destination subnet's network ACL stopped this traffic. A network ACL is "
+        "stateless, so the reply needs its own rule, on the reply ports 1024-65535.",
+        "A network ACL is drawn as a fence because a fence has no memory: it checks "
+        "you on the way in and again on the way back out, so the reply needs its own "
+        "rule. This is where the town picture bends: in real AWS the reply is a "
+        "separate stream of packets, not the same traveller coming home.",
     ),
 }
 
 
 def explain(gate: Gate) -> str:
-    """The plain-English reason a gate stopped a trip: the AWS term first, the
-    town analogy in brackets."""
-    return _EXPLANATIONS.get(gate.name, gate.detail)
+    """The AWS reason a gate stopped a trip, in AWS words only (fallback: the
+    gate's own detail)."""
+    pair = _EXPLANATIONS.get(gate.name)
+    return pair[0] if pair else gate.detail
+
+
+def analogy_for(gate: Gate) -> str | None:
+    """Why the picture draws this gate the way it does, or None if unwritten."""
+    pair = _EXPLANATIONS.get(gate.name)
+    return pair[1] if pair else None
 
 
 # ---------------------------------------------------------------------------
@@ -337,6 +372,7 @@ def _car(model: Model, result: HclResult, source: str, destination: str, port: i
             "gate": gate.name,
             "subject": gate.subject,
             "explanation": explain(gate),
+            "analogy": analogy_for(gate),
             "detail": gate.detail,
             "fix": gate.fix,
             "lines": list(span) if span else None,

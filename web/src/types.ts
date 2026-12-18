@@ -80,6 +80,7 @@ export interface Blocked {
   gate: string;
   subject: string | null;
   explanation: string;
+  analogy: string | null;
   detail: string;
   fix: string | null;
   lines: [number, number] | null;
