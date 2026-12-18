@@ -9,6 +9,8 @@
   --line-soft: #e3e5e8;
   --block: #ef4444;
   --ok: #16a34a;
+  --ok-text: #166534; /* small text: 4.5:1 on white and on the selected row */
+  --block-text: #b91c1c;
   --night: #0f172a;
   --editor-bg: #282c34; /* CodeMirror's oneDark */
   --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
@@ -82,7 +84,7 @@ main.code-hidden .editor { display: none; }
 .read-only-note .copy-to-edit { border-color: #61afef; color: #e6e6e6; }
 .editor-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .editor-body .cm-editor { flex: 1; min-height: 0; font-size: 12px; }
-.editor-body .cm-editor.cm-focused { outline: none; }
+.editor-body .cm-editor.cm-focused { outline: 2px solid #61afef; outline-offset: -2px; }
 .editor-body .cm-scroller { font-family: var(--mono); line-height: 1.55; }
 /* the block that stops the selected connection: a red band, red left edge */
 .editor-body .cm-blocked { background: rgba(239, 68, 68, .18); box-shadow: inset 3px 0 0 var(--block); }
@@ -371,8 +373,8 @@ svg.train-running .route .stop-mark { visibility: hidden; }
 .connections-table td.conn-trip button { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 28px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .connections-table .swatch { width: 10px; height: 10px; border-radius: 50%; background: var(--line); flex: none; }
 .connections-table .conn-port { font-variant-numeric: tabular-nums; }
-.connections-table tr.ok .conn-result { color: var(--ok); font-weight: 600; }
-.connections-table tr.blocked .conn-result { color: var(--block); font-weight: 600; }
+.connections-table tr.ok .conn-result { color: var(--ok-text); font-weight: 600; }
+.connections-table tr.blocked .conn-result { color: var(--block-text); font-weight: 600; }
 .connections-table .conn-stop { color: var(--muted); }
 
 /* --- panel (right): short, details on demand --- */
@@ -396,21 +398,21 @@ details.more[open] summary { margin-bottom: 4px; }
 .code .line-no { color: #64748b; }
 .checks { list-style: none; padding: 0; margin: 0; font-size: .8rem; }
 .checks li { margin: 4px 0; line-height: 1.35; }
-.checks .passed .mark, .checks .pass .mark { color: var(--ok); }
-.checks .stopped, .checks .fail .mark { color: var(--block); }
+.checks .passed .mark, .checks .pass .mark { color: var(--ok-text); }
+.checks .stopped, .checks .fail .mark { color: var(--block-text); }
 .checks .stopped .mark { font-weight: 700; }
-.checks .unreached { color: #9ca3af; }
+.checks .unreached { color: #6b7280; }
 ol.checks small { display: block; color: var(--muted); font-size: .75rem; }
-ol.checks .unreached small { color: #9ca3af; }
+ol.checks .unreached small { color: #6b7280; }
 
 /* keyboard focus */
 .map-toolbar button:focus-visible,
 .map-toolbar summary:focus-visible,
 .source-pick:focus-visible,
+.connections-table button:focus-visible,
 .add :focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 .editor-head button:focus-visible,
 .read-only-note button:focus-visible { outline: 2px solid #61afef; outline-offset: 1px; }
-.connections-table button:focus-visible,
 svg.flat .stop-mark:focus-visible,
 svg.flat .building.clickable:focus-visible,
 svg.flat .turnstile:focus-visible,

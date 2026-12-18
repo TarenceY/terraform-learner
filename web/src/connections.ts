@@ -45,6 +45,9 @@ export function renderConnections(
   onShowAll: () => void,
   onHover: (id: string | null) => void,
 ): void {
+  // A redraw destroys the focused button; remember which row had focus.
+  const active = document.activeElement;
+  const focusedTrip = active instanceof HTMLElement && el.contains(active) ? (active.dataset.trip ?? null) : null;
   el.replaceChildren();
   const all = connectionRows(scene);
   const rows = filter ? all.filter((r) => filter.ids.includes(r.id)) : all;
@@ -80,12 +83,12 @@ export function renderConnections(
   const body = node("tbody");
   for (const row of rows) {
     const tr = node("tr", `${row.arrives ? "ok" : "blocked"}${row.id === selected ? " selected" : ""}`);
-    if (row.id === selected) tr.setAttribute("aria-selected", "true");
     tr.addEventListener("click", () => onSelect(row.id));
 
     const button = node("button");
     button.type = "button";
     button.dataset.trip = row.id;
+    button.setAttribute("aria-pressed", row.id === selected ? "true" : "false");
     button.style.setProperty("--line", colours[row.port] ?? "#57534e");
     button.append(node("span", "swatch"), `${row.from} → ${row.to}`);
     // Hovering or focusing a row previews its route on the map.
@@ -110,4 +113,7 @@ export function renderConnections(
   }
   table.append(body);
   el.append(table);
+  if (focusedTrip !== null) {
+    for (const b of table.querySelectorAll<HTMLElement>("button[data-trip]")) if (b.dataset.trip === focusedTrip) b.focus();
+  }
 }

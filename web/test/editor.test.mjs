@@ -62,6 +62,15 @@ test("typing calls onChange with the new text", () => {
   assert.deepEqual(seen, ["zold"]);
 });
 
+test("a change with no user event (comment toggle) calls onChange; setText doesn't", () => {
+  const seen = [];
+  const { editor } = make("old", (t) => seen.push(t));
+  editor.view.dispatch({ changes: { from: 0, insert: "# " } });
+  assert.deepEqual(seen, ["# old"]);
+  editor.setText("fresh");
+  assert.deepEqual(seen, ["# old"]);
+});
+
 test("read-only refuses typing", () => {
   const { div, editor } = make("a");
   editor.setReadOnly(true);

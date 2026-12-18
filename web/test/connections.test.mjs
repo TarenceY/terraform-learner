@@ -63,13 +63,28 @@ test("a click anywhere on the row selects", () => {
   assert.deepEqual(picked, [row.querySelector("button").dataset.trip]);
 });
 
-test("the selected row is marked", () => {
+test("the selected row is marked, and its button says so", () => {
   const id = scene.cars[1].id;
   const el = draw(id);
-  const marked = el.querySelectorAll('tr[aria-selected="true"]');
-  assert.equal(marked.length, 1);
-  assert.equal(marked[0].querySelector("button").dataset.trip, id);
-  assert.ok(marked[0].classList.contains("selected"));
+  const pressed = el.querySelectorAll('button[aria-pressed="true"]');
+  assert.equal(pressed.length, 1);
+  assert.equal(pressed[0].dataset.trip, id);
+  assert.ok(pressed[0].closest("tr").classList.contains("selected"));
+  assert.equal(el.querySelectorAll('button[aria-pressed="false"]').length, el.querySelectorAll("tbody tr").length - 1);
+  assert.equal(el.querySelectorAll("[aria-selected]").length, 0);
+});
+
+test("a redraw keeps the keyboard focus on the same row's button", () => {
+  const id = scene.cars[2].id;
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const render = () => renderConnections(host, scene, {}, id, null, noop, noop, noop);
+  render();
+  host.querySelector(`button[data-trip="${id}"]`).focus();
+  assert.equal(document.activeElement.dataset.trip, id);
+  render();
+  assert.equal(document.activeElement.dataset?.trip, id);
+  document.body.removeChild(host);
 });
 
 test("a filter shows its rows and a way back", () => {

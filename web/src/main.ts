@@ -165,10 +165,10 @@ function setBanner(message: string | null): void {
 
 function errorMessage(error: EngineError): string {
   switch (error.kind) {
-    case "parse":
-      return error.line
-        ? `Can't read line ${error.line} yet, showing your last working map.`
-        : "Can't read this Terraform yet, showing your last working map.";
+    case "parse": {
+      const tail = scene ? ", showing your last working map." : ".";
+      return error.line ? `Can't read line ${error.line} yet${tail}` : `Can't read this Terraform yet${tail}`;
+    }
     case "unsupported":
       // The engine's message already names the construct and says "not supported yet".
       return `${error.message}${error.line ? ` (line ${error.line})` : ""}`;
@@ -648,6 +648,8 @@ async function openChoice(next: Choice): Promise<void> {
   editor.setReadOnly(next !== "yours");
   copyToEdit.hidden = readOnlyNote.hidden = next === "yours";
   extraProbes = [];
+  scene = null; // the map belongs to this choice: a draft that builds none shows the empty state
+  sceneText = "";
   view = { selected: null, filter: null, inspect: null, room: null, leftRoomFor: null };
   hovered = null;
   fitNext = true;

@@ -1,6 +1,6 @@
 // The Terraform editor: CodeMirror 6 with HCL colouring and a red band over the
 // lines of the block that stops a connection. Bundled by esbuild (see build.mjs).
-import { Compartment, EditorSelection, EditorState, StateEffect, StateField } from "@codemirror/state";
+import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, StateField } from "@codemirror/state";
 import type { Extension } from "@codemirror/state";
 import { Decoration, EditorView, keymap, lineNumbers } from "@codemirror/view";
 import type { DecorationSet } from "@codemirror/view";
@@ -18,6 +18,7 @@ export interface CodeEditor {
   highlight(span: Span | null): void;
 }
 
+const fromSetText = Annotation.define<boolean>();
 const setSpan = StateEffect.define<Span | null>();
 const blockedLine = Decoration.line({ class: "cm-blocked" });
 
@@ -66,7 +67,8 @@ export function createEditor(parent: HTMLElement, options: { label: string; onCh
         accessibility.of(access(false)),
         blockedField,
         EditorView.updateListener.of((update) => {
-          if (update.docChanged && update.transactions.some((t) => t.isUserEvent("input") || t.isUserEvent("delete") || t.isUserEvent("undo") || t.isUserEvent("redo") || t.isUserEvent("move"))) {
+          // Every document change counts (typing, undo, comment toggle, re-indent...) except setText's own.
+          if (update.docChanged && update.transactions.some((t) => t.docChanged && !t.annotation(fromSetText))) {
             options.onChange(update.state.doc.toString());
           }
         }),
@@ -81,6 +83,7 @@ export function createEditor(parent: HTMLElement, options: { label: string; onCh
       view.dispatch({
         changes: { from: 0, to: view.state.doc.length, insert: text },
         effects: [setSpan.of(null), undoHistory.reconfigure([])],
+        annotations: fromSetText.of(true),
       });
       lastSpan = null;
       view.dispatch({ effects: undoHistory.reconfigure(history()) });
