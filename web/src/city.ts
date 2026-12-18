@@ -17,17 +17,27 @@ import {
   fenceAria,
   fenceAnalogy,
   fenceStyle,
-  fenceTitle,
   markTripEnd,
   roadChevrons,
   tripEnd,
   turnstileAria,
-  turnstileTitle,
 } from "./look.js";
+import {
+  fenceCard,
+  internetCard,
+  internetGatewayCard,
+  natGatewayCard,
+  noteCard,
+  serverCard,
+  setCard,
+  subnetCard,
+  turnstileCard,
+  vpcCard,
+} from "./card.js";
 import type { Box } from "./camera.js";
 import { arrivedMark, cross, drawStopBadge, globe, keep, type MapOptions } from "./plain.js";
 import { trainAt, trimEnd } from "./train.js";
-import type { Building, District, Scene } from "./types.js";
+import type { Building, City, District, Gateway, Scene } from "./types.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -318,10 +328,6 @@ function awsThenAnalogy(parent: Element, at: Point, aws: string, analogy: string
   el("tspan", { class: "analogy" }, t).textContent = ` (${analogy})`;
 }
 
-function title(parent: Element, value: string): void {
-  el("title", {}, parent).textContent = value;
-}
-
 const pts = (ps: Point[]) => ps.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 const pathD = (ps: Point[]) => ps.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 const shift = (p: Point, dx: number, dy: number): Point => ({ x: p.x + dx, y: p.y + dy });
@@ -388,13 +394,14 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
     const vpc = vpcById[rect.id];
     const g = box(L.floor, rect, -SLAB, SLAB, FLOOR);
     g.setAttribute("class", "city");
-    title(g, `VPC (town) ${vpc.id}`);
+    setCard(g, vpcCard(vpc));
     const label = text(L.labels, vpcLabelPoint(rect), `${vpc.label}${vpc.cidr ? "  " + vpc.cidr : ""}`, "city-label", "middle");
     el("tspan", { class: "aws" }, label).textContent = "  VPC";
     el("tspan", { class: "analogy" }, label).textContent = " (town)";
   }
   const sky = cityPoint(lay.internet, INTERNET_Z);
   const net = el("g", { class: "internet" }, L.buildings);
+  setCard(net, internetCard());
   globe(net, sky, GLOBE_R);
   // Above the globe, clear of the trip's end dot at its middle; kept, so the
   // zoomed-out label fading never hides it.
@@ -410,7 +417,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
     const g = box(L.platforms, rect, 0, HEIGHT.platform, d.public ? PUBLIC : PRIVATE);
     g.setAttribute("class", `district ${d.public ? "public" : "private"}`);
     if (opts.build) tag(g, "platform", ordered.indexOf(rect));
-    title(g, `${d.public ? "Public" : "Private"} subnet (neighbourhood) ${d.id}`);
+    setCard(g, subnetCard(d));
     const gap = lay.guards[rect.id];
     const street = lift(lay, [{ x: gap.x, y: rect.y + 8 }, gap, lay.cityGates[d.city] ? { x: gap.x, y: lay.cityGates[d.city].y } : gap]);
     el("path", { d: pathD(street.map(({ p, z }) => cityPoint(p, z))), class: "street", fill: "none" }, L.onPlatforms);
@@ -435,14 +442,14 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
   const items: { depth: number; draw: () => void }[] = [];
   for (const rect of lay.buildings) {
     const foot = buildingFoot(rect);
-    items.push({ depth: foot.x + foot.w + foot.y + foot.h, draw: () => drawBuilding(L, serverById[rect.id], foot, opts) });
+    items.push({ depth: foot.x + foot.w + foot.y + foot.h, draw: () => drawBuilding(L, scene, serverById[rect.id], foot, opts) });
   }
   for (const [id, at] of Object.entries(lay.natBooths)) {
-    items.push({ depth: at.x + at.y + BOOTH.halfW + BOOTH.halfD, draw: () => drawBooth(L, id, at) });
+    items.push({ depth: at.x + at.y + BOOTH.halfW + BOOTH.halfD, draw: () => drawBooth(L, scene.gateways.find((g) => g.id === id) ?? { id, kind: "nat", district: null }, at) });
   }
   for (const rect of lay.cities) {
     const gate = lay.cityGates[rect.id];
-    items.push({ depth: gate.x + gate.y + TOWER.halfW + TOWER.halfD, draw: () => drawGateway(L, vpcById[rect.id].gate, gate) });
+    items.push({ depth: gate.x + gate.y + TOWER.halfW + TOWER.halfD, draw: () => drawGateway(L, vpcById[rect.id], gate) });
   }
   items.sort((a, b) => a.depth - b.depth).forEach((item, i) => {
     const before = L.buildings.children.length;
@@ -476,8 +483,8 @@ function drawRoads(L: Layers, lay: Layout, build: boolean): void {
     const lifted = lift(lay, road.points);
     const low = el("g", { class: `road ${road.kind}` }, L.ground);
     const high = el("g", { class: `road ${road.kind}` }, L.onPlatforms);
-    title(low, ROAD_LABEL[road.kind]);
-    title(high, ROAD_LABEL[road.kind]);
+    setCard(low, noteCard(ROAD_LABEL[road.kind]));
+    setCard(high, noteCard(ROAD_LABEL[road.kind]));
     if (build) {
       tag(low, "road", ri);
       tag(high, "road", ri);
@@ -568,13 +575,13 @@ function gateFor(lay: Layout, r: Road): Point {
   return gates.reduce((best, g) => (g.x > best.x ? g : best), gates[0] ?? gateOf(r));
 }
 
-function drawBuilding(L: Layers, b: Building, foot: Rect, opts: MapOptions): void {
+function drawBuilding(L: Layers, scene: Scene, b: Building, foot: Rect, opts: MapOptions): void {
   const g = el("g", { class: `building clickable${b.id === opts.highlight ? " highlight" : ""}`, "data-building": b.id }, L.buildings);
   actionable(g, `Show trips from ${b.label}`, () => opts.onBuildingClick(b.id));
   box(g, foot, HEIGHT.platform, HEIGHT.building, WALLS);
   // The roof lifts off as the map zooms into the room (main.ts, CSS).
   box(g, { x: foot.x - 3, y: foot.y - 3, w: foot.w + 6, h: foot.h + 6 }, HEIGHT.platform + HEIGHT.building, ROOF, ROOF_FACES).setAttribute("class", "roof");
-  title(g, `EC2 instance (building) ${b.id}\nSecurity groups (turnstile): ${b.doors.join(", ") || "none"}`);
+  setCard(g, serverCard(scene, b));
   const roof = roofPoint(foot);
   keep(text(L.labels, shift(roof, 0, NAME_DY), b.label, "building-label", "middle"));
   awsThenAnalogy(L.labels, shift(roof, 0, KIND_DY), "EC2 instance", "building", "building-kind", "middle");
@@ -602,17 +609,17 @@ function drawTurnstile(L: Layers, b: Building, door: Point, opts: MapOptions): v
     el("circle", { cx: (c.x + dx).toFixed(1), cy: c.y.toFixed(1), r: LIGHT_R, fill: light.colour, class: "light" }, g);
     keep(text(g, shift(c, dx, 4), light.symbol, "light-symbol", "middle"));
   }
-  title(g, turnstileTitle(b));
+  setCard(g, turnstileCard(b));
   actionable(g, turnstileAria(b), () => opts.onInspect({ kind: "turnstile", buildingId: b.id }));
   // A sign over the door: the only clear spot, between the stop mark at
   // the fence gap below and the next subnet's building to the right.
   text(L.labels, shift(c, 0, SIGN_DY), signWords(b), "sg-label", "middle");
 }
 
-function drawBooth(L: Layers, id: string, at: Point): void {
+function drawBooth(L: Layers, nat: Gateway, at: Point): void {
   const g = el("g", { class: "nat-booth" }, L.buildings);
   box(g, { x: at.x - BOOTH.halfW, y: at.y - BOOTH.halfD, w: 2 * BOOTH.halfW, h: 2 * BOOTH.halfD }, HEIGHT.platform, HEIGHT.booth, NAT_BOOTH);
-  title(g, `NAT gateway (exit booth) ${id}\nServers routed here can start trips out; nobody outside can start one in.`);
+  setCard(g, natGatewayCard(nat));
   const top = cityPoint({ x: at.x - BOOTH.halfW, y: at.y + BOOTH.halfD }, HEIGHT.platform + HEIGHT.booth);
   text(L.labels, shift(top, -6, 0), "NAT gateway", "booth-label", "end");
   text(L.labels, shift(top, -6, 14), "(exit booth)", "analogy-label", "end");
@@ -620,19 +627,19 @@ function drawBooth(L: Layers, id: string, at: Point): void {
 
 // A VPC's internet gateway: a tower where its roads meet, with a beam up to
 // the internet. With no gateway, a low grey wall.
-function drawGateway(L: Layers, gateId: string | null, gate: Point): void {
+function drawGateway(L: Layers, vpc: City, gate: Point): void {
   const r = { x: gate.x - TOWER.halfW, y: gate.y - TOWER.halfD, w: 2 * TOWER.halfW, h: 2 * TOWER.halfD };
   const at = shift(cityPoint(gate), GATE_LABEL_DX, GATE_WORDS_DY);
-  if (gateId) {
+  if (vpc.gate) {
     const g = el("g", { class: "city-gate" }, L.buildings);
     box(g, r, 0, TOWER_H, IGW_TOWER);
-    title(g, `Internet gateway (town gate) ${gateId}`);
+    setCard(g, internetGatewayCard(vpc));
     text(L.labels, at, "internet gateway", "gate-label", "end");
     text(L.labels, shift(at, 0, 14), "(town gate)", "analogy-label", "end");
   } else {
     const g = el("g", { class: "city-wall" }, L.buildings);
     box(g, { ...r, x: gate.x - 3, w: 6 }, 0, 20, WALL);
-    title(g, "No internet gateway (town gate): no road out of this VPC");
+    setCard(g, internetGatewayCard(vpc));
     text(L.labels, at, "no internet gateway", "gate-label", "end");
     text(L.labels, shift(at, 0, 14), "(no town gate)", "analogy-label", "end");
   }
@@ -668,12 +675,12 @@ function drawFence(
     [{ x: x1, y: y1 }, { x: x1, y: y0 }],
   ];
 
-  const words = fenceTitle(d, scene.guard_rules);
+  const card = fenceCard(d, scene.guard_rules);
   const inspect = () => opts.onInspect({ kind: "fence", districtId: d.id });
 
   const draw = (parent: Element, edges: [Point, Point][]) => {
     const g = el("g", { class: `guard fence ${style}`, "data-district": d.id }, parent);
-    title(g, words);
+    setCard(g, card);
     if (opts.build) tag(g, "fence", index);
     for (const [a, b] of edges) fenceEdge(g, a, b, h, metal);
     return g;

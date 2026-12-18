@@ -4,6 +4,7 @@
 // last good map stays on screen with a banner saying what's wrong.
 
 import { renderBoard } from "./board.js";
+import { attachHoverCard } from "./card.js";
 import { BUTTON_STEP, attachCamera, refitAfterRedraw, type Box, type Camera } from "./camera.js";
 import { portColours } from "./colours.js";
 import { loadEngine, type Engine } from "./engine.js";
@@ -54,6 +55,8 @@ function $<T extends HTMLElement>(id: string): T {
 const source = $<HTMLTextAreaElement>("source");
 const examples = document.getElementById("examples") as HTMLSelectElement | null;
 const svg = document.getElementById("map") as unknown as SVGSVGElement;
+// One floating card for whatever the pointer or keyboard is on (card.ts).
+attachHoverCard(svg, svg.closest(".map-scroll") as HTMLElement);
 const panel = $<HTMLElement>("panel");
 const banner = $<HTMLDivElement>("banner");
 const notes = $<HTMLDivElement>("notes");

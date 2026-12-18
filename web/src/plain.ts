@@ -25,14 +25,24 @@ import {
   fenceLabelLines,
   fenceAnalogy,
   fenceStyle,
-  fenceTitle,
   markAt,
   markTripEnd,
   roadChevrons,
   tripEnd,
   turnstileAria,
-  turnstileTitle,
 } from "./look.js";
+import {
+  fenceCard,
+  internetCard,
+  internetGatewayCard,
+  natGatewayCard,
+  noteCard,
+  serverCard,
+  setCard,
+  subnetCard,
+  turnstileCard,
+  vpcCard,
+} from "./card.js";
 import type { Box } from "./camera.js";
 import type { Building, Car, District, Scene } from "./types.js";
 import { trainAt, trimEnd } from "./train.js";
@@ -94,11 +104,6 @@ export function globe(parent: Element, at: Point, r: number): void {
 export function keep<T extends Element>(t: T): T {
   t.setAttribute("data-keep", "");
   return t;
-}
-
-function title(parent: Element, value: string): void {
-  const t = el("title", {}, parent);
-  t.textContent = value;
 }
 
 function pathD(points: Point[]): string {
@@ -216,6 +221,7 @@ function drawGround(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOpti
 
   // The internet, beyond every VPC.
   const net = el("g", { class: "internet" }, ground);
+  setCard(net, internetCard());
   globe(net, lay.internet, GLOBE_R);
   // Above the globe, clear of the trip's end dot at its middle; kept, so the
   // zoomed-out label fading never hides it.
@@ -229,7 +235,7 @@ function drawGround(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOpti
     const label = text(g, rect.x + 14, rect.y + 22, `${vpc.label}${vpc.cidr ? "  " + vpc.cidr : ""}`, "city-label");
     el("tspan", { class: "aws" }, label).textContent = "  VPC";
     el("tspan", { class: "analogy" }, label).textContent = " (town)";
-    title(g, `VPC (town) ${vpc.id}`);
+    setCard(g, vpcCard(vpc));
   }
 
   const subnetById = Object.fromEntries(scene.districts.map((d) => [d.id, d]));
@@ -240,7 +246,7 @@ function drawGround(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOpti
     keep(text(g, rect.x + 10, rect.y + 17, d.label, "district-label"));
     awsThenAnalogy(g, rect.x + 10, rect.y + 31, `${d.public ? "public" : "private"} subnet`, "neighbourhood");
     if (d.cidr) text(g, rect.x + 10, rect.y + 45, d.cidr, "district-cidr");
-    title(g, `${d.public ? "Public" : "Private"} subnet (neighbourhood) ${d.id}`);
+    setCard(g, subnetCard(d));
 
     // The street down the subnet's right side, out through its fence gap to
     // the main road.
@@ -262,7 +268,7 @@ function drawGround(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOpti
     el("rect", { x: booth.x - 11, y: booth.y - 9, width: 22, height: 18, rx: 3 }, g);
     text(g, booth.x - 16, booth.y - 3, "NAT gateway", "booth-label");
     text(g, booth.x - 16, booth.y + 11, "(exit booth)", "analogy-label");
-    title(g, `NAT gateway (exit booth) ${id}\nServers routed here can start trips out; nobody outside can start one in.`);
+    setCard(g, natGatewayCard(scene.gateways.find((n) => n.id === id) ?? { id, kind: "nat", district: null }));
   }
 
   const serverById = Object.fromEntries(scene.buildings.map((b) => [b.id, b]));
@@ -273,7 +279,7 @@ function drawGround(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOpti
     el("rect", { x: rect.x, y: rect.y, width: rect.w, height: rect.h, rx: 4 }, g);
     keep(text(g, rect.x + 8, rect.y + 19, b.label, "building-label"));
     awsThenAnalogy(g, rect.x + 8, rect.y + 35, "EC2 instance", "building");
-    title(g, `EC2 instance (building) ${b.id}\nSecurity groups (turnstile): ${b.doors.join(", ") || "none"}`);
+    setCard(g, serverCard(scene, b));
     const door = lay.doors[rect.id];
     el("line", { x1: door.x, y1: door.y, x2: lay.guards[b.district]?.x ?? door.x, y2: door.y, class: "street" }, g);
     drawTurnstile(g, b, door, opts);
@@ -292,12 +298,12 @@ function drawGateways(parent: Element, scene: Scene, lay: Layout): void {
       const gg = el("g", { class: "city-gate" }, parent);
       el("rect", { x: gate.x - 12, y: gate.y - 14, width: 24, height: 28, rx: 4 }, gg);
       awsThenAnalogy(gg, gate.x - 12, under, "internet gateway", "town gate");
-      title(gg, `Internet gateway (town gate) ${vpc.gate}`);
+      setCard(gg, internetGatewayCard(vpc));
     } else {
       const gg = el("g", { class: "city-wall" }, parent);
       el("rect", { x: gate.x - 4, y: gate.y - 14, width: 8, height: 28 }, gg);
       awsThenAnalogy(gg, gate.x - 4, under, "no internet gateway", "no town gate");
-      title(gg, "No internet gateway (town gate): no road out of this VPC");
+      setCard(gg, internetGatewayCard(vpc));
     }
   }
 }
@@ -318,7 +324,7 @@ function drawRoads(parent: Element, roads: Road[], booths: Point[]): void {
       const r = { x: at.x - c.dir.x * s + c.dir.y * s, y: at.y - c.dir.y * s - c.dir.x * s };
       el("path", { d: pathD([l, tip, r]), class: "chevron", fill: "none" }, rg);
     }
-    title(rg, ROAD_LABEL[road.kind]);
+    setCard(rg, noteCard(ROAD_LABEL[road.kind]));
   }
   for (const label of roadLabels(roads, booths)) {
     const t = text(g, label.x, label.y, ROAD_LABEL[label.kind], `road-label ${label.kind}`);
@@ -407,7 +413,7 @@ function drawFence(
       if (line.analogy) el("tspan", { class: "analogy" }, t).textContent = line.aws ? ` (${line.analogy})` : `(${line.analogy})`;
     });
   }
-  title(g, fenceTitle(d, scene.guard_rules));
+  setCard(g, fenceCard(d, scene.guard_rules));
   actionable(g, fenceAria(d), () => opts.onInspect({ kind: "fence", districtId: d.id }));
 }
 
@@ -429,7 +435,7 @@ function drawTurnstile(parent: Element, b: Building, door: Point, opts: MapOptio
     const t = keep(text(g, door.x + dx, door.y + 4, light.symbol, "light-symbol"));
     t.setAttribute("text-anchor", "middle");
   }
-  title(g, turnstileTitle(b));
+  setCard(g, turnstileCard(b));
   actionable(g, turnstileAria(b), () => opts.onInspect({ kind: "turnstile", buildingId: b.id }));
 }
 
@@ -445,13 +451,15 @@ export function drawStopBadge(
   const g = el("g", { class: "stop-mark" }, parent);
   const count = carIds.length === 1 ? "1 trip stops here" : `${carIds.length} trips stop here`;
   actionable(g, count, () => onStopClick(carIds));
-  const lines = carIds.map((id) => {
+  const rows = carIds.map((id): [string, string] => {
     const car = carById[id];
     const stop = car.blocked ? stationFor(car.blocked.gate, car.destination === "internet" ? "internet" : "pair") : null;
-    return `${labels[car.source] ?? car.source} → ${labels[car.destination] ?? car.destination}:${car.port}` +
-      (stop ? ` (${stop.aws}, the ${stop.analogy})` : "");
+    return [
+      `${labels[car.source] ?? car.source} → ${labels[car.destination] ?? car.destination}:${car.port}`,
+      stop ? `${stop.aws} (${stop.analogy})` : "stopped",
+    ];
   });
-  title(g, `${count}:\n${lines.join("\n")}`);
+  setCard(g, noteCard(count, rows, "Click to see why"));
 
   cross(g, x, y, 12, 5);
   if (carIds.length > 1) {

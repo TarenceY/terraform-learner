@@ -14,6 +14,7 @@
 import type { Box } from "./camera.js";
 import type { Point } from "./layout.js";
 import { LIGHT, LIGHT_R, actionable } from "./look.js";
+import { noteCard, setCard } from "./card.js";
 import { cross, keep } from "./plain.js";
 import type { RoomModel, Wall } from "./room.js";
 import { runTrain, trainAt, trainDuration, trimEnd } from "./train.js";
@@ -279,7 +280,7 @@ export function renderRoom(svg: SVGSVGElement, model: RoomModel, opts: { reduced
     const node = el("text", { x: h.label.at.x.toFixed(1), y: h.label.at.y.toFixed(1), class: "room-header", "text-anchor": h.label.anchor }, labels);
     el("tspan", { class: "aws" }, node).textContent = h.g.label;
     el("tspan", { class: "analogy" }, node).textContent = HEADER_ANALOGY;
-    el("title", {}, node).textContent = h.g.id;
+    setCard(node, noteCard(h.g.id));
   }
   for (const pl of parts.plaques) {
     const g = el("g", { class: `plaque${pl.p.lit ? " lit" : ""}` }, labels);
@@ -302,7 +303,7 @@ export function renderRoom(svg: SVGSVGElement, model: RoomModel, opts: { reduced
     el("circle", { cx: door.lamp.x.toFixed(1), cy: door.lamp.y.toFixed(1), r: LIGHT_R, fill: door.light.colour, class: "light" }, g);
     keep(text(g, { at: { x: door.lamp.x, y: door.lamp.y + 4 }, text: door.light.symbol, anchor: "middle", size: 11 }, "light-symbol"));
     keep(text(labels, door.label, "door-label")).setAttribute("fill", door.light.colour);
-    el("title", {}, g).textContent = `${door.wall.dir === "in" ? "In" : "Out"} door: ${door.light.symbol} ${door.light.words}`;
+    setCard(g, noteCard(`${door.wall.dir === "in" ? "In" : "Out"} door: ${door.light.symbol} ${door.light.words}`));
   }
 
   // The story's marks: the barrier and the ✕ at the stopped door, and the
