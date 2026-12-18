@@ -1,4 +1,4 @@
-# Site redesign: a clean look, AWS terms with the analogy beside them
+# Site redesign: Skyroute, a clean look, AWS terms with the analogy beside them
 
 Date: 2026-12-18. Status: design agreed with the owner in conversation; this document is waiting for their approval.
 
@@ -55,6 +55,10 @@ Where space is tight (small map labels at low zoom), the bracket word may drop b
 
 The "Think of it like…" section of the panel explains **why** the analogy fits, for example: a turnstile remembers you went out, so you can come back in (a security group is stateful); a fence checks you both ways, so the reply needs its own rule (a network ACL is stateless).
 
+## The name
+
+The website is called **Skyroute** (owner's decision): "sky" for the public cloud, "route" for how traffic finds its way, a term students learn (route table, 0.0.0.0/0 route). Terraform is named in the headline and page text as what the site reads, not in the brand, which keeps clear of HashiCorp's trademark rules. The rename covers the website only: header, page titles, home page and the README's web section. The Python package, the `tfsandbox` command-line tool and the repository keep their names.
+
 ## The pages
 
 ### Home (`index.html`, new)
@@ -65,7 +69,7 @@ As the Home artboard: the header; a small "For students learning Terraform on AW
 
 As artboard D, left to right:
 
-- **Header:** "tfsandbox" (the word "metro" goes), section links (only sections that exist: today just Explore), and the example picker on the right.
+- **Header:** "Skyroute" (the site's new name; "tfsandbox metro" goes), section links (only sections that exist: today just Explore), and the example picker on the right.
 - **Editor (left, dark, hideable):** CodeMirror 6 with Terraform syntax colouring (`codemirror-lang-hcl`), line numbers, one `main.tf` tab. When a blocked connection is selected, the **resource block** responsible is highlighted (a red band with a red left edge) and scrolled into view. The engine reports block spans (`HclResult.spans`, first and last line of each resource), not single lines, so the whole block is highlighted. Pinpointing the exact attribute line is a later engine change, not part of this work.
 - **Map (middle):** a toolbar with **3D | 2D** (3D first and the default; the stored choice from the old City/Plain switch maps onto it), zoom −, +, Fit, Replay and Legend. The map is the existing renderer, with the changes under "The map".
 - **Connections table (under the map):** "Connections" with "N arrive" and "N blocked" counts, then one row per connection: From → To, Port, Result (✓ Arrives / ✕ Blocked), Stopped at (AWS term with analogy). Clicking a row selects it, as clicking a lane does today. "Add a connection" (today's "Try your own trip" form) sits at the bottom of the table.
