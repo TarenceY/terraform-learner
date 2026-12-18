@@ -14,8 +14,8 @@ const clone = () => JSON.parse(JSON.stringify(scene));
 
 test("titles and empty texts are the spec's", () => {
   const m = roomModel(scene, DB, null);
-  assert.equal(m.walls.in.title, "In rules · who may enter");
-  assert.equal(m.walls.out.title, "Out rules · where it may go");
+  assert.equal(m.walls.in.title, "Security group (turnstile): In");
+  assert.equal(m.walls.out.title, "Security group (turnstile): Out");
   assert.equal(m.walls.in.dir, "in");
   assert.equal(m.walls.out.dir, "out");
   assert.equal(m.walls.out.empty, "no outbound rules");
@@ -305,4 +305,10 @@ test("wall labels never overlap each other", () => {
     const ls = [...parts.titles.map((t) => t.label), ...parts.headers.map((h) => h.label), ...parts.plaques.map((p) => p.label), ...parts.empties.map((e) => e.label)];
     for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) assert.ok(disjoint(inkBox(ls[i]), inkBox(ls[j])), `${name}: "${ls[i].text}" vs "${ls[j].text}"`);
   }
+});
+
+test("the room's server reads AWS term first, analogy in brackets", () => {
+  const parts = roomParts(roomModel(scene, DB, null));
+  assert.equal(parts.server.kind.text, "EC2 instance (building)");
+  for (const t of parts.titles) assert.equal(t.label.text, `Security group (turnstile): ${t.wall.dir === "in" ? "In" : "Out"}`);
 });

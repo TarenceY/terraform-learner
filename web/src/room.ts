@@ -11,6 +11,7 @@
 
 import type { Building, Car, Check, GroupRules, Scene } from "./types.js";
 import type { Point } from "./layout.js";
+import { named } from "./words.js";
 
 /** Room units between plaques along a wall. */
 export const PLAQUE_PITCH = 26;
@@ -80,7 +81,7 @@ function buildWall(building: Building, dir: "in" | "out", length: number, passin
   const bare = building.gate.groups.length === 0; // noGroupText speaks for it
   return {
     dir,
-    title: dir === "in" ? "In rules · who may enter" : "Out rules · where it may go",
+    title: `${named("securityGroup")}: ${dir === "in" ? "In" : "Out"}`,
     groups,
     plaques,
     slot: at(slot),

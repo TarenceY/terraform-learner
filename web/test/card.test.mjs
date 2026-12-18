@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  fenceCard, internetCard, noteCard, internetGatewayCard, natGatewayCard, placeCard, serverCard, subnetCard, turnstileCard, vpcCard,
+  cardSpot, fenceCard, hoverController, internetCard, noteCard, internetGatewayCard, natGatewayCard, placeCard, serverCard, subnetCard, turnstileCard, vpcCard,
 } from "../dist/js/card.js";
 import { named } from "../dist/js/words.js";
 
@@ -103,4 +103,164 @@ test("a card flips below its target when there's no room above", () => {
 test("a card never leaves the map's box", () => {
   assert.equal(placeCard({ x: 780, y: 200, w: 40, h: 40 }, { w: 200, h: 80 }, { w: 800, h: 600 }).x, 600);
   assert.equal(placeCard({ x: -50, y: 200, w: 40, h: 40 }, { w: 200, h: 80 }, { w: 800, h: 600 }).x, 0);
+});
+
+// When the card shows and hides, on a fake clock: the browser wiring in
+// attachHoverCard only forwards events to this.
+function rig() {
+  const log = [];
+  let now = 0;
+  let timers = [];
+  let showable = () => true;
+  const ui = {
+    show: (t) => { const ok = showable(t); log.push(ok ? `show ${t}` : `miss ${t}`); return ok; },
+    hide: () => log.push("hide"),
+    later: (fn, ms) => { const timer = { at: now + ms, fn, live: true }; timers.push(timer); return () => { timer.live = false; }; },
+  };
+  const tick = (ms) => {
+    now += ms;
+    for (const timer of timers.filter((x) => x.live && x.at <= now)) { timer.live = false; timer.fn(); }
+    timers = timers.filter((x) => x.live);
+  };
+  const shown = () => log.filter((l) => l.startsWith("show ")).map((l) => l.slice(5));
+  // Targets are strings; "db#2" is db redrawn: a new element, the same card.
+  ui.same = (x, y) => x.split("#")[0] === y.split("#")[0];
+  return { c: hoverController(ui), tick, log, shown, setShowable: (f) => { showable = f; } };
+}
+
+test("hover: the card shows after 150 ms, not before", () => {
+  const { c, tick, shown } = rig();
+  c.over("db");
+  tick(149);
+  assert.deepEqual(shown(), []);
+  tick(1);
+  assert.deepEqual(shown(), ["db"]);
+});
+
+test("moving between a target's own shapes doesn't restart or close the card", () => {
+  const { c, tick, shown, log } = rig();
+  c.over("db"); tick(150);
+  c.out("db"); c.over("db"); tick(500);
+  assert.deepEqual(shown(), ["db"]);
+  assert.ok(!log.slice(log.indexOf("show db")).includes("hide"));
+});
+
+test("a press hides the card, and the focus it brings never shows it", () => {
+  const { c, tick, shown, log } = rig();
+  c.over("web"); tick(150);
+  c.down(); c.focusIn("web"); tick(500);
+  assert.deepEqual(shown(), ["web"]);
+  assert.equal(log.at(-1), "hide");
+});
+
+test("a drag-pan from a building leaves no card, while dragging or after", () => {
+  const { c, tick, shown } = rig();
+  c.over("web"); tick(150);
+  c.down(); c.focusIn("web");
+  c.viewChanged(); c.over("web"); tick(300); c.viewChanged();
+  c.up(); c.viewChanged(); tick(500);
+  assert.deepEqual(shown(), ["web"]);
+});
+
+test("after a click the card stays closed until the pointer leaves and comes back", () => {
+  const { c, tick, shown } = rig();
+  c.over("fence"); tick(150);
+  c.down(); c.up(); c.over("fence"); tick(500);
+  assert.deepEqual(shown(), ["fence"]);
+  c.out(null); c.over("fence"); tick(150);
+  assert.deepEqual(shown(), ["fence", "fence"]);
+});
+
+test("Escape closes the card until the pointer leaves the target", () => {
+  const { c, tick, shown } = rig();
+  c.over("app"); tick(150);
+  c.escape();
+  c.out("app"); c.over("app"); tick(500);
+  assert.deepEqual(shown(), ["app"]);
+  c.out("db"); c.over("db"); tick(150);
+  assert.deepEqual(shown(), ["app", "db"]);
+});
+
+test("a pending card is cancelled by a press, Escape or leaving", () => {
+  for (const act of [(c) => c.down(), (c) => c.escape(), (c) => { c.out(null); }]) {
+    const { c, tick, shown } = rig();
+    c.over("db"); tick(100);
+    act(c); tick(500);
+    assert.deepEqual(shown(), []);
+  }
+});
+
+test("keyboard focus shows the card; leaving focus hides it", () => {
+  const { c, tick, shown, log } = rig();
+  c.focusIn("turnstile"); tick(150);
+  assert.deepEqual(shown(), ["turnstile"]);
+  c.focusOut();
+  assert.equal(log.at(-1), "hide");
+});
+
+test("the card follows zoom and pan, and closes when its target leaves the view", () => {
+  const { c, tick, log, setShowable } = rig();
+  c.over("db"); tick(150);
+  c.viewChanged();
+  assert.deepEqual(log, ["hide", "show db", "show db"]);
+  setShowable(() => false);
+  c.viewChanged();
+  assert.deepEqual(log.slice(-2), ["miss db", "hide"]);
+  c.viewChanged(); tick(500);
+  assert.equal(log.filter((l) => l.includes("db")).length, 3, "nothing more once closed");
+});
+
+test("a view change before the card shows doesn't show it early", () => {
+  const { c, tick, shown } = rig();
+  c.over("db"); tick(50);
+  c.viewChanged();
+  assert.deepEqual(shown(), []);
+  tick(100);
+  assert.deepEqual(shown(), ["db"]);
+});
+
+// Where the card goes, from what the browser measures: only the map box's
+// visible area counts, never its scroll size (which grows with the card).
+const HOST = { left: 278, top: 87, clientLeft: 1, clientTop: 1, width: 804, height: 432, scrollLeft: 0, scrollTop: 0 };
+
+test("cardSpot measures from the map box's inner corner", () => {
+  const spot = cardSpot(HOST, { left: 279 + 300, top: 88 + 200, width: 40, height: 40 }, { w: 200, h: 80 });
+  assert.deepEqual(spot, { x: 220, y: 110, below: false });
+});
+
+test("cardSpot keeps a flipped card inside the visible box", () => {
+  const spot = cardSpot(HOST, { left: 279 + 300, top: 88 + 20, width: 40, height: 380 }, { w: 200, h: 150 });
+  assert.equal(spot.below, true);
+  assert.ok(spot.y + 150 <= HOST.height, JSON.stringify(spot));
+  assert.ok(spot.x >= 0 && spot.x + 200 <= HOST.width, JSON.stringify(spot));
+});
+
+test("cardSpot adds the box's scroll offset", () => {
+  const spot = cardSpot({ ...HOST, scrollLeft: 30, scrollTop: 50 }, { left: 279 + 300, top: 88 + 200, width: 40, height: 40 }, { w: 200, h: 80 });
+  assert.deepEqual(spot, { x: 250, y: 160, below: false });
+});
+
+test("cardSpot has no spot for a target outside the visible box", () => {
+  assert.equal(cardSpot(HOST, { left: 279 + 900, top: 88 + 200, width: 40, height: 40 }, { w: 200, h: 80 }), null);
+  assert.equal(cardSpot(HOST, { left: 279 + 300, top: 88 - 60, width: 40, height: 40 }, { w: 200, h: 80 }), null);
+});
+
+test("a drag holds the pointer: its seeming leave and return don't reopen the card", () => {
+  const { c, tick, shown } = rig();
+  c.over("web"); tick(150);
+  c.down();
+  c.out(null); c.over(null); tick(300); // the map captures the pointer
+  c.up();
+  c.out("web"); c.over("web"); tick(500); // capture released over the same building
+  assert.deepEqual(shown(), ["web"]);
+});
+
+test("a click that redraws the map doesn't reopen the card on the new element", () => {
+  const { c, tick, shown } = rig();
+  c.over("db"); tick(150);
+  c.down(); c.up(); c.focusOut();
+  c.over(null); c.out("db#2"); c.over("db#2"); tick(500);
+  assert.deepEqual(shown(), ["db"]);
+  c.out(null); c.over("db#2"); tick(150);
+  assert.deepEqual(shown(), ["db", "db#2"]);
 });

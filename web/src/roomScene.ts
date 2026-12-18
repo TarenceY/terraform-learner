@@ -15,6 +15,7 @@ import type { Box } from "./camera.js";
 import type { Point } from "./layout.js";
 import { LIGHT, LIGHT_R, actionable } from "./look.js";
 import { noteCard, setCard } from "./card.js";
+import { TERMS, named } from "./words.js";
 import { cross, keep } from "./plain.js";
 import type { RoomModel, Wall } from "./room.js";
 import { runTrain, trainAt, trainDuration, trimEnd } from "./train.js";
@@ -145,7 +146,7 @@ export function roomParts(model: RoomModel) {
   const server = {
     centre,
     name: { at: { x: roof.x, y: roof.y - 4 }, text: model.building.label, anchor: "middle", size: 13 } as Label,
-    kind: { at: { x: roof.x, y: roof.y + 12 }, text: "instance · server", anchor: "middle", size: 11 } as Label,
+    kind: { at: { x: roof.x, y: roof.y + 12 }, text: named("instance"), anchor: "middle", size: 11 } as Label,
   };
   const left = roomPoint({ x: 0, y: d });
   const bottom = roomPoint({ x: w, y: d });
@@ -334,8 +335,8 @@ export function renderRoom(svg: SVGSVGElement, model: RoomModel, opts: { reduced
   box(srv, { x: c.x - h - 3, y: c.y - h - 3, w: 2 * h + 6, h: 2 * h + 6 }, ROOM.server.h, 5, ROOF_FACES);
   keep(text(labels, parts.server.name, "building-label"));
   const kind = el("text", { x: parts.server.kind.at.x.toFixed(1), y: parts.server.kind.at.y.toFixed(1), class: "aws-analogy building-kind", "text-anchor": "middle" }, labels);
-  el("tspan", { class: "aws" }, kind).textContent = "instance";
-  el("tspan", { class: "analogy" }, kind).textContent = " · building";
+  el("tspan", { class: "aws" }, kind).textContent = TERMS.instance.aws;
+  el("tspan", { class: "analogy" }, kind).textContent = ` (${TERMS.instance.analogy})`;
 
   // Back to the city, in the floor's empty lower-left corner.
   const back = el("g", { class: "room-back" }, root);

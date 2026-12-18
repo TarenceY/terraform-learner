@@ -155,10 +155,129 @@ export function placeCard(
   return { x: clamp(target.x + target.w / 2 - card.w / 2, box.w - card.w), y: clamp(y, box.h - card.h), below };
 }
 
+// ---- when the card shows ----
+
+// The card's timing rules, apart from the DOM so they can be tested on a
+// fake clock. A target is whatever element carries a card. The card shows
+// SHOW_DELAY_MS after the pointer rests on a target, or keyboard focus
+// lands on it. A press (a click, or the start of a drag-pan) closes it, and
+// so does Escape; either way that target can't bring it back until the
+// pointer leaves it. The focus a press brings is ignored: only keyboard
+// focus shows the card. During a press nothing counts as leaving: a drag
+// captures the pointer, which seems to leave and come back. And a redraw
+// can put a new element under the pointer for the same thing, so targets
+// are compared with ui.same. When the view moves (zoom, pan), a showing card
+// moves with its target, and closes once the target is out of view.
+export type HoverUi<T> = {
+  show(target: T): boolean; // fills and places the card; false if it can't be shown
+  hide(): void;
+  later(fn: () => void, ms: number): () => void; // returns a cancel
+  same?(a: T, b: T): boolean; // the same thing on the map (default: ===)
+};
+
+export type HoverController<T> = {
+  over(target: T | null): void;
+  out(to: T | null): void;
+  focusIn(target: T | null): void;
+  focusOut(): void;
+  down(): void;
+  up(): void;
+  escape(): void;
+  viewChanged(): void;
+};
+
+const SHOW_DELAY_MS = 150;
+
+export function hoverController<T>(ui: HoverUi<T>): HoverController<T> {
+  let current: T | null = null; // pending or showing
+  let showing = false;
+  let pressed = false;
+  let dismissed: T | null = null;
+  let cancel: (() => void) | null = null;
+  const same = (a: T | null, b: T | null) => a === b || (a !== null && b !== null && (ui.same?.(a, b) ?? false));
+
+  const close = () => {
+    cancel?.();
+    cancel = null;
+    current = null;
+    showing = false;
+    ui.hide();
+  };
+  const open = (target: T) => {
+    if (same(target, current)) return;
+    close();
+    current = target;
+    cancel = ui.later(() => {
+      cancel = null;
+      showing = ui.show(target);
+      if (!showing) close();
+    }, SHOW_DELAY_MS);
+  };
+  const dismiss = () => {
+    if (current !== null) dismissed = current;
+    close();
+  };
+
+  return {
+    over(target) {
+      if (pressed || target === null || same(target, dismissed)) return;
+      open(target);
+    },
+    out(to) {
+      if (pressed) return;
+      if (!same(to, dismissed)) dismissed = null;
+      if (current !== null && !same(to, current)) close();
+    },
+    focusIn(target) {
+      if (pressed || target === null) return;
+      dismissed = null;
+      open(target);
+    },
+    focusOut: close,
+    down() {
+      dismiss();
+      pressed = true;
+    },
+    up() {
+      pressed = false;
+    },
+    escape: dismiss,
+    viewChanged() {
+      if (!showing || current === null) return;
+      showing = ui.show(current);
+      if (!showing) close();
+    },
+  };
+}
+
+// ---- where the card goes ----
+
+// The map box as the browser measures it: its border-box corner on the page
+// (left, top), its border (clientLeft, clientTop), its visible inner size
+// (width, height: clientWidth and clientHeight) and how far it is scrolled.
+export type HostMeasure = {
+  left: number; top: number; clientLeft: number; clientTop: number;
+  width: number; height: number; scrollLeft: number; scrollTop: number;
+};
+
+// The card's spot inside the map box, from page measurements: placed in
+// the visible area only (never the scroll size, which grows with the card
+// itself), then shifted by the scroll. Null when the target is out of view.
+export function cardSpot(
+  host: HostMeasure,
+  target: { left: number; top: number; width: number; height: number },
+  card: { w: number; h: number },
+): { x: number; y: number; below: boolean } | null {
+  const x = target.left - host.left - host.clientLeft;
+  const y = target.top - host.top - host.clientTop;
+  if (x + target.width <= 0 || x >= host.width || y + target.height <= 0 || y >= host.height) return null;
+  const at = placeCard({ x, y, w: target.width, h: target.height }, card, { w: host.width, h: host.height });
+  return { x: at.x + host.scrollLeft, y: at.y + host.scrollTop, below: at.below };
+}
+
 // ---- DOM ----
 
 const CARDS = new WeakMap<Element, CardContent>();
-const SHOW_DELAY_MS = 150;
 
 export function setCard(el: Element, content: CardContent): void {
   CARDS.set(el, content);
@@ -191,7 +310,8 @@ function fill(card: HTMLElement, content: CardContent): void {
 }
 
 // One card for the whole map, in `host` (the positioned box round the svg).
-export function attachHoverCard(svg: SVGSVGElement, host: HTMLElement): void {
+// Returns what to call when the view moves (the camera's onChange).
+export function attachHoverCard(svg: SVGSVGElement, host: HTMLElement): () => void {
   const card = document.createElement("div");
   card.className = "hover-card";
   card.setAttribute("role", "tooltip");
@@ -199,54 +319,67 @@ export function attachHoverCard(svg: SVGSVGElement, host: HTMLElement): void {
   card.hidden = true;
   host.append(card);
 
-  let current: Element | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-
-  const hide = () => {
-    clearTimeout(timer);
-    timer = undefined;
-    if (current) current.removeAttribute("aria-describedby");
-    current = null;
-    card.hidden = true;
+  let described: Element | null = null;
+  const undescribe = () => {
+    described?.removeAttribute("aria-describedby");
+    described = null;
   };
 
-  const show = (target: Element) => {
-    const content = CARDS.get(target);
-    if (!content || !target.isConnected) return hide();
-    fill(card, content);
-    card.hidden = false;
-    const h = host.getBoundingClientRect();
-    const t = target.getBoundingClientRect();
-    const at = placeCard(
-      { x: t.left - h.left + host.scrollLeft, y: t.top - h.top + host.scrollTop, w: t.width, h: t.height },
-      { w: card.offsetWidth, h: card.offsetHeight },
-      { w: host.scrollWidth, h: host.scrollHeight },
-    );
-    card.style.left = `${at.x}px`;
-    card.style.top = `${at.y}px`;
-    card.classList.toggle("below", at.below);
-    target.setAttribute("aria-describedby", card.id);
-  };
-
-  const enter = (target: Element | null) => {
-    if (target === current) return;
-    hide();
-    if (!target) return;
-    current = target;
-    timer = setTimeout(() => show(target), SHOW_DELAY_MS);
-  };
-
-  const owner = (e: Event) => (e.target instanceof Element ? e.target.closest("[data-card]") : null);
-  svg.addEventListener("pointerover", (e) => enter(owner(e)));
-  svg.addEventListener("pointerout", (e) => {
-    const to = e.relatedTarget instanceof Element ? e.relatedTarget.closest("[data-card]") : null;
-    if (to !== current) enter(to);
+  const control = hoverController<Element>({
+    show(target) {
+      const content = CARDS.get(target);
+      if (!content || !target.isConnected) return false;
+      fill(card, content);
+      // Measured at the box's corner, so its width never depends on where
+      // the last card stood.
+      card.style.left = "0px";
+      card.style.top = "0px";
+      card.hidden = false;
+      const h = host.getBoundingClientRect();
+      const spot = cardSpot(
+        {
+          left: h.left, top: h.top, clientLeft: host.clientLeft, clientTop: host.clientTop,
+          width: host.clientWidth, height: host.clientHeight, scrollLeft: host.scrollLeft, scrollTop: host.scrollTop,
+        },
+        target.getBoundingClientRect(),
+        { w: card.offsetWidth, h: card.offsetHeight },
+      );
+      if (!spot) return false;
+      card.style.left = `${spot.x}px`;
+      card.style.top = `${spot.y}px`;
+      card.classList.toggle("below", spot.below);
+      undescribe();
+      target.setAttribute("aria-describedby", card.id);
+      described = target;
+      return true;
+    },
+    hide() {
+      card.hidden = true;
+      undescribe();
+    },
+    later(fn, ms) {
+      const timer = setTimeout(fn, ms);
+      return () => clearTimeout(timer);
+    },
+    // A redraw makes new elements for the same things: same card, same thing.
+    same: (a, b) => {
+      const x = CARDS.get(a);
+      const y = CARDS.get(b);
+      return x !== undefined && y !== undefined && x.title === y.title;
+    },
   });
-  svg.addEventListener("focusin", (e) => enter(owner(e)));
-  svg.addEventListener("focusout", hide);
-  svg.addEventListener("pointerdown", hide);
-  svg.addEventListener("wheel", hide, { passive: true });
+
+  const owner = (node: EventTarget | null) => (node instanceof Element ? node.closest("[data-card]") : null);
+  svg.addEventListener("pointerover", (e) => control.over(owner(e.target)));
+  svg.addEventListener("pointerout", (e) => control.out(owner(e.relatedTarget)));
+  svg.addEventListener("focusin", (e) => control.focusIn(owner(e.target)));
+  svg.addEventListener("focusout", () => control.focusOut());
+  svg.addEventListener("pointerdown", () => control.down());
+  // A drag can end anywhere on the page.
+  window.addEventListener("pointerup", () => control.up());
+  window.addEventListener("pointercancel", () => control.up());
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") hide();
+    if (e.key === "Escape") control.escape();
   });
+  return () => control.viewChanged();
 }
