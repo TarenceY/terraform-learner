@@ -50,9 +50,10 @@ const MARGIN = 40;
 const SLAB = 14; // a VPC floor's thickness, below ground level
 const ROOF = 6; // the roof slab on top of a building
 const RAMP = 18; // a subnet's street ramps down to the ground over this length
-const INTERNET_Z = 110; // the internet floats above the city
+const INTERNET_Z = 135; // the internet floats above the city, clear of its highest words
 const GLOBE_R = 26; // the internet's globe, in screen pixels
 const GLOBE_LABEL_DY = -GLOBE_R - 8; // "Internet", just above the globe
+const GLOBE_CLEAR = 8; // free room kept under the globe, above the town's highest words
 const TOWER_H = 56; // an internet gateway's tower
 const TURNSTILE_Z = 16; // the turnstile's lights, above its platform
 const SIGN_GAP = 5; // from the turnstile's top to its sign's baseline
@@ -165,9 +166,8 @@ export function cityBounds(lay: Layout): CityBox {
   add(loose, 0);
   add(loose, HEIGHT.platform);
   for (const path of Object.values(lay.paths)) for (const { p, z } of lift(lay, path.points)) pts.push(cityPoint(p, z));
-  const sky = cityPoint(lay.internet, INTERNET_Z);
-  // The globe, and its label above it (about 30px wide either side, 14px tall).
-  pts.push({ x: sky.x - GLOBE_R - 6, y: sky.y + GLOBE_LABEL_DY - 14 }, { x: sky.x + GLOBE_R + 6, y: sky.y + GLOBE_R });
+  const globe = cityInternetBox(lay);
+  pts.push({ x: globe.x, y: globe.y }, { x: globe.x + globe.w, y: globe.y + globe.h });
 
   const xs = pts.map((p) => p.x);
   const ys = pts.map((p) => p.y);
@@ -246,6 +246,15 @@ export function cityServerBoxes(scene: Scene, lay: Layout): Record<string, Scree
     ];
   }
   return out;
+}
+
+// The globe and its "Internet" label above it, in screen units, with
+// GLOBE_CLEAR of room under the globe: the label is about 30px either side
+// of the middle and 14px tall.
+export function cityInternetBox(lay: Layout): ScreenBox {
+  const sky = cityPoint(lay.internet, INTERNET_Z);
+  const top = sky.y + GLOBE_LABEL_DY - 14;
+  return { what: "internet", x: sky.x - GLOBE_R - 6, y: top, w: 2 * (GLOBE_R + 6), h: sky.y + GLOBE_R + GLOBE_CLEAR - top };
 }
 
 // The column left of a VPC's gateway where its words stand ("internet
