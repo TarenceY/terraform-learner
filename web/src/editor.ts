@@ -1,6 +1,6 @@
 // The Terraform editor: CodeMirror 6 with HCL colouring and a red band over the
 // lines of the block that stops a connection. Bundled by esbuild (see build.mjs).
-import { Compartment, EditorState, StateEffect, StateField } from "@codemirror/state";
+import { Compartment, EditorSelection, EditorState, StateEffect, StateField } from "@codemirror/state";
 import type { Extension } from "@codemirror/state";
 import { Decoration, EditorView, keymap, lineNumbers } from "@codemirror/view";
 import type { DecorationSet } from "@codemirror/view";
@@ -45,7 +45,8 @@ const blockedField = StateField.define<DecorationSet>({
 });
 
 function access(readOnly: boolean): Extension {
-  return [EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)];
+  // A read-only editor is still a tab stop, so the code can be read and scrolled by keyboard.
+  return [EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly), EditorView.contentAttributes.of(readOnly ? { tabindex: "0" } : {})];
 }
 
 export function createEditor(parent: HTMLElement, options: { label: string; onChange: (text: string) => void }): CodeEditor {
@@ -94,7 +95,13 @@ export function createEditor(parent: HTMLElement, options: { label: string; onCh
       lastSpan = shown;
       const effects: StateEffect<unknown>[] = [setSpan.of(shown)];
       if (shown && changed) {
-        effects.push(EditorView.scrollIntoView(view.state.doc.line(Math.max(1, shown[0])).from, { y: "nearest" }));
+        // The whole block: centred when it fits, else its first line at the top.
+        const doc = view.state.doc;
+        const from = doc.line(Math.max(1, shown[0])).from;
+        const to = doc.line(Math.min(lines, shown[1])).to;
+        const height = view.lineBlockAt(to).bottom - view.lineBlockAt(from).top;
+        const fits = height <= view.scrollDOM.clientHeight;
+        effects.push(EditorView.scrollIntoView(EditorSelection.range(from, to), fits ? { y: "center" } : { y: "start", yMargin: 8 }));
       }
       view.dispatch({ effects });
     },

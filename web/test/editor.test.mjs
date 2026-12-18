@@ -107,3 +107,34 @@ test("highlight scrolls only when the span changed since the last call", () => {
   editor.highlight([3, 4]);
   assert.deepEqual(scrolls, [1, 0, 1]);
 });
+
+test("highlight brings the whole block into view, centred when it fits", () => {
+  const { editor } = make(FIVE);
+  const seen = [];
+  const dispatch = editor.view.dispatch.bind(editor.view);
+  editor.view.dispatch = (...args) => {
+    seen.push(...(args[0] && args[0].effects ? [].concat(args[0].effects) : []).filter((e) => e.value && e.value.range && "yMargin" in e.value).map((e) => e.value));
+    return dispatch(...args);
+  };
+  Object.defineProperty(editor.view.scrollDOM, "clientHeight", { value: 100000, configurable: true }); // jsdom has no layout
+  editor.highlight([2, 4]);
+  const doc = editor.view.state.doc;
+  assert.equal(seen[0].range.from, doc.line(2).from);
+  assert.equal(seen[0].range.to, doc.line(4).to);
+  assert.equal(seen[0].y, "center");
+  Object.defineProperty(editor.view.scrollDOM, "clientHeight", { value: 1, configurable: true });
+  editor.highlight([1, 5]);
+  assert.equal(seen[1].y, "start");
+  assert.ok(seen[1].yMargin > 0);
+});
+
+test("a read-only editor is a tab stop", () => {
+  const { div, editor } = make("a");
+  const content = div.querySelector(".cm-content");
+  editor.setReadOnly(true);
+  assert.equal(content.getAttribute("tabindex"), "0");
+  assert.equal(content.getAttribute("contenteditable"), "false");
+  assert.ok(content.getAttribute("aria-label"));
+  editor.setReadOnly(false);
+  assert.equal(content.getAttribute("contenteditable"), "true");
+});
