@@ -15,7 +15,7 @@ import {
   TURNSTILE,
   actionable,
   fenceAria,
-  fenceMetro,
+  fenceAnalogy,
   fenceStyle,
   fenceTitle,
   markTripEnd,
@@ -25,7 +25,7 @@ import {
   turnstileTitle,
 } from "./look.js";
 import type { Box } from "./camera.js";
-import { arrivedMark, cross, drawStopBadge, keep, type MapOptions } from "./plain.js";
+import { arrivedMark, cross, drawStopBadge, globe, keep, type MapOptions } from "./plain.js";
 import { trainAt, trimEnd } from "./train.js";
 import type { Building, District, Scene } from "./types.js";
 
@@ -41,7 +41,8 @@ const SLAB = 14; // a VPC floor's thickness, below ground level
 const ROOF = 6; // the roof slab on top of a building
 const RAMP = 18; // a subnet's street ramps down to the ground over this length
 const INTERNET_Z = 110; // the internet floats above the city
-const INTERNET_R = { x: 48, y: 26 }; // its ellipse, in screen pixels
+const GLOBE_R = 26; // the internet's globe, in screen pixels
+const GLOBE_LABEL_DY = -GLOBE_R - 8; // "Internet", just above the globe
 const TOWER_H = 56; // an internet gateway's tower
 const TURNSTILE_Z = 16; // the turnstile's lights, above its platform
 const SIGN_GAP = 5; // from the turnstile's top to its sign's baseline
@@ -155,7 +156,8 @@ export function cityBounds(lay: Layout): CityBox {
   add(loose, HEIGHT.platform);
   for (const path of Object.values(lay.paths)) for (const { p, z } of lift(lay, path.points)) pts.push(cityPoint(p, z));
   const sky = cityPoint(lay.internet, INTERNET_Z);
-  pts.push({ x: sky.x - INTERNET_R.x, y: sky.y - INTERNET_R.y }, { x: sky.x + INTERNET_R.x, y: sky.y + INTERNET_R.y });
+  // The globe, and its label above it (about 30px wide either side, 14px tall).
+  pts.push({ x: sky.x - GLOBE_R - 6, y: sky.y + GLOBE_LABEL_DY - 14 }, { x: sky.x + GLOBE_R + 6, y: sky.y + GLOBE_R });
 
   const xs = pts.map((p) => p.x);
   const ys = pts.map((p) => p.y);
@@ -185,7 +187,7 @@ function markAbove(role: Role, at: Point): Point {
 
 // ---- where a server's words, lights and stop mark go ----
 
-// The roof's middle, where the server's name and "instance · server" stand.
+// The roof's middle, where the server's name and "EC2 instance (building)" stand.
 function roofPoint(foot: Rect): Point {
   return cityPoint({ x: foot.x + foot.w / 2, y: foot.y + foot.h / 2 }, HEIGHT.platform + HEIGHT.building + ROOF);
 }
@@ -196,8 +198,8 @@ function turnstilePoint(door: Point): Point {
 }
 
 const NAME_DY = -3; // the server's name, above the roof's middle
-const KIND_DY = 12; // "instance · server", below it
-const KIND_WORDS = "instance · server";
+const KIND_DY = 12; // "EC2 instance (building)", below it
+const KIND_WORDS = "EC2 instance (building)";
 const SIGN_DY = -TURNSTILE.halfH - SIGN_GAP; // the security-group sign's baseline
 const signWords = (b: Building) => b.gate.groups.map((grp) => grp.label).join(", ") || "no security group";
 
@@ -237,7 +239,7 @@ export function cityServerBoxes(scene: Scene, lay: Layout): Record<string, Scree
 }
 
 // The column left of a VPC's gateway where its words stand ("internet
-// gateway", "mainline interchange", and the road labels at their lanes):
+// gateway", "(town gate)", and the road labels at their lanes):
 // LABEL_ROOM wide, from the gateway label's top to the internet gateway
 // road label's foot.
 export function cityGateColumn(lay: Layout, cityId: string): ScreenBox {
@@ -288,7 +290,7 @@ export function cityVpcBox(scene: Scene, lay: Layout, cityId: string): ScreenBox
 function vpcLabelPoint(rect: Rect): Point {
   return shift(cityPoint({ x: rect.x + rect.w, y: rect.y + rect.h }, -SLAB), 0, 22);
 }
-const vpcWords = (vpc: { label: string; cidr: string | null }) => `${vpc.label}${vpc.cidr ? "  " + vpc.cidr : ""}  VPC · metro`;
+const vpcWords = (vpc: { label: string; cidr: string | null }) => `${vpc.label}${vpc.cidr ? "  " + vpc.cidr : ""}  VPC (town)`;
 
 // ---- SVG helpers ----
 
@@ -309,11 +311,11 @@ function text(parent: Element, at: Point, value: string, cls: string, anchor = "
   return t;
 }
 
-// The AWS words first, then the metro word, smaller and muted.
-function awsThenMetro(parent: Element, at: Point, aws: string, metro: string, cls: string, anchor = "start"): void {
-  const t = el("text", { x: at.x.toFixed(1), y: at.y.toFixed(1), class: `aws-metro ${cls}`, "text-anchor": anchor }, parent);
+// The AWS words first, then the analogy word in brackets, smaller and muted.
+function awsThenAnalogy(parent: Element, at: Point, aws: string, analogy: string, cls: string, anchor = "start"): void {
+  const t = el("text", { x: at.x.toFixed(1), y: at.y.toFixed(1), class: `aws-analogy ${cls}`, "text-anchor": anchor }, parent);
   el("tspan", { class: "aws" }, t).textContent = aws;
-  el("tspan", { class: "metro" }, t).textContent = ` · ${metro}`;
+  el("tspan", { class: "analogy" }, t).textContent = ` (${analogy})`;
 }
 
 function title(parent: Element, value: string): void {
@@ -366,7 +368,7 @@ type Layers = Record<
 // Returns the box it drew in, for the camera (camera.ts) to fit and zoom.
 export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOptions): Box {
   svg.replaceChildren();
-  svg.classList.remove("metro");
+  svg.classList.remove("flat");
   svg.classList.add("iso");
   const bounds = cityBounds(lay);
   const drawn: Box = { x: bounds.x, y: bounds.y, w: bounds.width, h: bounds.height };
@@ -386,16 +388,17 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
     const vpc = vpcById[rect.id];
     const g = box(L.floor, rect, -SLAB, SLAB, FLOOR);
     g.setAttribute("class", "city");
-    title(g, `VPC (metro) ${vpc.id}`);
+    title(g, `VPC (town) ${vpc.id}`);
     const label = text(L.labels, vpcLabelPoint(rect), `${vpc.label}${vpc.cidr ? "  " + vpc.cidr : ""}`, "city-label", "middle");
     el("tspan", { class: "aws" }, label).textContent = "  VPC";
-    el("tspan", { class: "metro" }, label).textContent = " · metro";
+    el("tspan", { class: "analogy" }, label).textContent = " (town)";
   }
   const sky = cityPoint(lay.internet, INTERNET_Z);
   const net = el("g", { class: "internet" }, L.buildings);
-  el("ellipse", { cx: sky.x.toFixed(1), cy: sky.y.toFixed(1), rx: INTERNET_R.x, ry: INTERNET_R.y }, net);
-  // Above the middle, where a trip's end dot lands.
-  text(L.labels, shift(sky, 0, -10), "internet", "internet-label", "middle");
+  globe(net, sky, GLOBE_R);
+  // Above the globe, clear of the trip's end dot at its middle; kept, so the
+  // zoomed-out label fading never hides it.
+  keep(text(L.labels, shift(sky, 0, GLOBE_LABEL_DY), "Internet", "internet-label", "middle"));
 
   drawRoads(L, lay, opts.build === true);
   drawRoadLabels(L.labels, lay);
@@ -407,7 +410,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
     const g = box(L.platforms, rect, 0, HEIGHT.platform, d.public ? PUBLIC : PRIVATE);
     g.setAttribute("class", `district ${d.public ? "public" : "private"}`);
     if (opts.build) tag(g, "platform", ordered.indexOf(rect));
-    title(g, `${d.public ? "Public" : "Private"} subnet (station zone) ${d.id}`);
+    title(g, `${d.public ? "Public" : "Private"} subnet (neighbourhood) ${d.id}`);
     const gap = lay.guards[rect.id];
     const street = lift(lay, [{ x: gap.x, y: rect.y + 8 }, gap, lay.cityGates[d.city] ? { x: gap.x, y: lay.cityGates[d.city].y } : gap]);
     el("path", { d: pathD(street.map(({ p, z }) => cityPoint(p, z))), class: "street", fill: "none" }, L.onPlatforms);
@@ -415,7 +418,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
     // The subnet's name, kind and CIDR above its back corner.
     const corner = cityPoint({ x: rect.x, y: rect.y }, HEIGHT.platform + HEIGHT.fenceMetal);
     keep(text(L.labels, shift(corner, 4, -30), d.label, "district-label"));
-    awsThenMetro(L.labels, shift(corner, 4, -16), `${d.public ? "public" : "private"} subnet`, "station zone", "district-kind");
+    awsThenAnalogy(L.labels, shift(corner, 4, -16), `${d.public ? "public" : "private"} subnet`, "neighbourhood", "district-kind");
     if (d.cidr) text(L.labels, shift(corner, 4, -2), d.cidr, "district-cidr");
   }
   for (const rect of lay.buildings) {
@@ -571,10 +574,10 @@ function drawBuilding(L: Layers, b: Building, foot: Rect, opts: MapOptions): voi
   box(g, foot, HEIGHT.platform, HEIGHT.building, WALLS);
   // The roof lifts off as the map zooms into the room (main.ts, CSS).
   box(g, { x: foot.x - 3, y: foot.y - 3, w: foot.w + 6, h: foot.h + 6 }, HEIGHT.platform + HEIGHT.building, ROOF, ROOF_FACES).setAttribute("class", "roof");
-  title(g, `Instance (server) ${b.id}\nSecurity groups (ticket gates): ${b.doors.join(", ") || "none"}`);
+  title(g, `EC2 instance (building) ${b.id}\nSecurity groups (turnstile): ${b.doors.join(", ") || "none"}`);
   const roof = roofPoint(foot);
   keep(text(L.labels, shift(roof, 0, NAME_DY), b.label, "building-label", "middle"));
-  awsThenMetro(L.labels, shift(roof, 0, KIND_DY), "instance", "server", "building-kind", "middle");
+  awsThenAnalogy(L.labels, shift(roof, 0, KIND_DY), "EC2 instance", "building", "building-kind", "middle");
 }
 
 // Two lights on a post at a server's door: trips in on the left, out on
@@ -609,10 +612,10 @@ function drawTurnstile(L: Layers, b: Building, door: Point, opts: MapOptions): v
 function drawBooth(L: Layers, id: string, at: Point): void {
   const g = el("g", { class: "nat-booth" }, L.buildings);
   box(g, { x: at.x - BOOTH.halfW, y: at.y - BOOTH.halfD, w: 2 * BOOTH.halfW, h: 2 * BOOTH.halfD }, HEIGHT.platform, HEIGHT.booth, NAT_BOOTH);
-  title(g, `NAT gateway (one-way exit) ${id}\nServers routed here can start trips out; nobody outside can start one in.`);
+  title(g, `NAT gateway (exit booth) ${id}\nServers routed here can start trips out; nobody outside can start one in.`);
   const top = cityPoint({ x: at.x - BOOTH.halfW, y: at.y + BOOTH.halfD }, HEIGHT.platform + HEIGHT.booth);
   text(L.labels, shift(top, -6, 0), "NAT gateway", "booth-label", "end");
-  text(L.labels, shift(top, -6, 14), "one-way exit", "metro-label", "end");
+  text(L.labels, shift(top, -6, 14), "(exit booth)", "analogy-label", "end");
 }
 
 // A VPC's internet gateway: a tower where its roads meet, with a beam up to
@@ -623,15 +626,15 @@ function drawGateway(L: Layers, gateId: string | null, gate: Point): void {
   if (gateId) {
     const g = el("g", { class: "city-gate" }, L.buildings);
     box(g, r, 0, TOWER_H, IGW_TOWER);
-    title(g, `Internet gateway (mainline interchange) ${gateId}`);
+    title(g, `Internet gateway (town gate) ${gateId}`);
     text(L.labels, at, "internet gateway", "gate-label", "end");
-    text(L.labels, shift(at, 0, 14), "mainline interchange", "metro-label", "end");
+    text(L.labels, shift(at, 0, 14), "(town gate)", "analogy-label", "end");
   } else {
     const g = el("g", { class: "city-wall" }, L.buildings);
     box(g, { ...r, x: gate.x - 3, w: 6 }, 0, 20, WALL);
-    title(g, "No internet gateway: no mainline interchange out of this metro");
+    title(g, "No internet gateway (town gate): no road out of this VPC");
     text(L.labels, at, "no internet gateway", "gate-label", "end");
-    text(L.labels, shift(at, 0, 14), "no way out of this metro", "metro-label", "end");
+    text(L.labels, shift(at, 0, 14), "(no town gate)", "analogy-label", "end");
   }
 }
 
@@ -686,12 +689,12 @@ function drawFence(
     box(postG, post, HEIGHT.platform, 34, GUARD_POST);
     box(postG, { x: post.x - 2, y: post.y - 2, w: 18, h: 18 }, HEIGHT.platform + 34, 5, GUARD_CAP);
   }
-  const named = fenceMetro(d, scene.guard_rules);
+  const named = fenceAnalogy(d, scene.guard_rules);
   if (named) {
     // On the platform's front face, left of the gap (and of any stop mark
     // there), clear of the buildings.
     const at = shift(cityPoint({ x: gap.x - GAP_HALF - 48, y: rect.y + rect.h }), 0, -4);
-    awsThenMetro(L.labels, at, named.aws, named.metro, "fence-label", "end");
+    awsThenAnalogy(L.labels, at, named.aws, named.analogy, "fence-label", "end");
   }
 }
 

@@ -17,10 +17,20 @@ Network ACLs are checked both ways: the request must be allowed out, and the
 reply must be allowed back in on ports 1024-65535, because NACLs keep no
 record of the request.
 
-## The web visualiser
+## The web visualiser: CloudVane
 
-A static web page where you paste Terraform and see where your traffic
-stops, drawn as a metro. Every trip is one connection attempt.
+CloudVane is the website: a static page where you paste Terraform and see
+where your traffic stops, drawn as a small town. Every trip is one
+connection attempt. (The Python package and the `tfsandbox` CLI keep their
+name.)
+
+Every label leads with the AWS term and puts the analogy word in brackets,
+so the picture helps you remember the AWS name: VPC (town), public subnet
+(neighbourhood with a road out), private subnet (neighbourhood), EC2
+instance (building), security group (turnstile), network ACL (fence), route
+table (road signs), 0.0.0.0/0 route (road out of town), internet gateway
+(town gate), NAT gateway (exit booth). The internet is a globe whose label
+never fades.
 
 - **The map** shows your network: VPCs, subnets and servers. A red ✕ marks
   each place where trips stop, with a count when several stop there.
@@ -28,7 +38,7 @@ stops, drawn as a metro. Every trip is one connection attempt.
   choice is remembered): **City** (the default) draws an isometric town of
   platforms, buildings, fences and roads, and **Plain** draws the same
   network flat. Each label leads with the AWS name (subnet, security group,
-  network ACL), with the metro word second and smaller. A fold-out legend
+  network ACL), with the analogy word after it in brackets. A fold-out legend
   explains the roads, fences and lights. Click a turnstile (security group)
   to step inside that server's room and see its rules. If the trip you
   picked starts or ends at that server, the side panel keeps showing the
@@ -47,12 +57,12 @@ stops, drawn as a metro. Every trip is one connection attempt.
   turnstile means you can click it to open the room. "Back to the city" (or
   Escape) takes you out.
 - **The line board** under it gives each trip its own lane. The stations are
-  the checks the engine runs, in order: home station (subnet), line map
-  (route table), line out of town (0.0.0.0/0 route), mainline interchange
-  (internet gateway), then, for a trip out through a NAT gateway, the NAT
-  subnet route and NAT subnet NACL checks (the exit booth's own road and zone
-  barrier), ticket gate (security group) and zone barrier (network
-  ACL). The line stops at a red ✕ on the first "no".
+  the checks the engine runs, in order: subnet (neighbourhood), route table
+  (road signs), 0.0.0.0/0 route (road out of town), internet gateway (town
+  gate), then, for a trip out through a NAT gateway, the NAT subnet route and
+  NAT subnet NACL checks (the exit booth's own road out and fence), security
+  group (turnstile) and network ACL (fence). The line stops at a red ✕ on the
+  first "no".
 - **Click a trip** to draw its route on the map and see, in the panel, where
   it stopped and why in one sentence. The fix, the Terraform lines
   responsible and a longer explanation are in dropdowns.

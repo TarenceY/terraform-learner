@@ -12,7 +12,7 @@ export const MIN_FONT_PX = 11;
 
 // A low picket fence lets everything through both ways: the VPC's default
 // network ACL, or one whose rules allow all. Anything else is a metal fence
-// with a guard post.
+// with a guard.
 export function fenceStyle(district: District, guards: GuardRules[]): "picket" | "metal" {
   if (district.guard === null) return "picket";
   const rules = guards.find((g) => g.id === district.guard);
@@ -20,31 +20,35 @@ export function fenceStyle(district: District, guards: GuardRules[]): "picket" |
 }
 
 // The label a fence carries in both views: its network ACL's address, then
-// the metro word (a metal fence has a guard post, a picket one is a zone
-// barrier). Only a custom network ACL has an address to show.
-export function fenceMetro(district: District, guards: GuardRules[]): { aws: string; metro: string } | null {
+// the analogy word ("fence" for a metal fence with a guard, "low fence" for
+// a picket one). Only a custom network ACL has an address to show.
+export function fenceAnalogy(district: District, guards: GuardRules[]): { aws: string; analogy: string } | null {
   if (district.guard === null) return null;
-  return { aws: district.guard, metro: fenceStyle(district, guards) === "metal" ? "guard post" : "zone barrier" };
+  return { aws: district.guard, analogy: fenceAnalogyWord(district, guards) };
+}
+
+function fenceAnalogyWord(district: District, guards: GuardRules[]): string {
+  return fenceStyle(district, guards) === "metal" ? "fence" : "low fence";
 }
 
 // The plain view's NACL label, fitted to maxPx on two lines: the address on
-// line one and the metro word (smaller) on line two; or, when the address
-// is too long, its type on line one and its name, then the metro word, on
+// line one and the analogy word (smaller) on line two; or, when the address
+// is too long, its type on line one and its name, then the analogy word, on
 // line two, the name cut short with "…" if even that won't fit. Widths
-// are estimated at 0.6em a character (12px AWS words, 11px metro words).
-export type LabelLine = { aws: string; metro: string | null };
+// are estimated at 0.6em a character (12px AWS words, 11px analogy words).
+export type LabelLine = { aws: string; analogy: string | null };
 const AWS_CHAR = 12 * 0.6;
-const METRO_CHAR = 11 * 0.6;
-const SEP = " · ";
+const ANALOGY_CHAR = 11 * 0.6;
+const SEP = " ()"; // the brackets round the analogy word: three characters
 
-export function fenceLabelLines(aws: string, metro: string, maxPx: number): LabelLine[] {
-  if (aws.length * AWS_CHAR <= maxPx) return [{ aws, metro: null }, { aws: "", metro }];
+export function fenceLabelLines(aws: string, analogy: string, maxPx: number): LabelLine[] {
+  if (aws.length * AWS_CHAR <= maxPx) return [{ aws, analogy: null }, { aws: "", analogy }];
   const dot = aws.indexOf(".") + 1;
   const head = aws.slice(0, dot);
   let name = aws.slice(dot);
-  const room = Math.floor((maxPx - (SEP.length + metro.length) * METRO_CHAR) / AWS_CHAR);
+  const room = Math.floor((maxPx - (SEP.length + analogy.length) * ANALOGY_CHAR) / AWS_CHAR);
   if (name.length > room) name = name.slice(0, Math.max(1, room - 1)) + "…";
-  return [{ aws: head, metro: null }, { aws: name, metro }];
+  return [{ aws: head, analogy: null }, { aws: name, analogy }];
 }
 
 // Always a colour and a symbol, so a light never relies on colour alone.
@@ -148,7 +152,7 @@ export function turnstileTitle(b: Building): string {
     `  out: ${grp.rules_out.join("; ") || "nothing"}`,
   ]);
   return [
-    `Security groups (ticket gate) of ${b.label}`,
+    `Security groups (turnstile) of ${b.label}`,
     `In: ${inn.symbol} ${inn.words} · Out: ${out.symbol} ${out.words}`,
     ...(groups.length ? groups : ["No security group: nothing in or out"]),
   ].join("\n");
@@ -162,8 +166,8 @@ export function fenceTitle(d: District, guards: GuardRules[]): string {
   const metal = fenceStyle(d, guards) === "metal";
   const rules = d.guard ? guards.find((r) => r.id === d.guard) : undefined;
   const what = d.guard
-    ? `Network ACL (zone barrier) ${d.guard}: ${metal ? "a guard post that checks its rules" : "lets everything through both ways"}`
-    : "Default network ACL (zone barrier): lets everything through both ways";
+    ? `Network ACL (${fenceAnalogyWord(d, guards)}) ${d.guard}: ${metal ? "a guard checks its rules" : "lets everything through both ways"}`
+    : "Default network ACL (low fence): lets everything through both ways";
   const lines = rules ? [`In:`, ...rules.rules_in.map((r) => `  ${r}`), `Out:`, ...rules.rules_out.map((r) => `  ${r}`)] : [];
   return [what, ...lines].join("\n");
 }
@@ -193,7 +197,7 @@ export function actionable(g: SVGGElement, label: string, action: () => void): v
 // How a picked trip ends on the map, from the engine's verdict and the gate
 // it named: arrives (green trail, ✓), stopped at a server's security groups
 // (that turnstile turns red), stopped at a subnet's network ACL (that fence
-// and guard post turn red), or stopped somewhere with no light or post (a
+// and fence turn red), or stopped somewhere with no light or fence (a
 // route table, a gateway), which keeps just the ✕.
 export type TripEnd =
   | { kind: "arrives" }

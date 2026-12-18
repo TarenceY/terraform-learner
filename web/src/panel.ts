@@ -42,7 +42,7 @@ export function gateDetails(scene: Scene, target: Inspect): GateDetails | null {
   if (!d) return null;
   const rules = d.guard ? scene.guard_rules.find((r) => r.id === d.guard) : undefined;
   const metal = fenceStyle(d, scene.guard_rules) === "metal";
-  const subtitle = `${d.label}: ${metal ? "a guard post checks these rules." : "lets everything through both ways."}`;
+  const subtitle = `${d.label}: ${metal ? "a guard checks these rules." : "lets everything through both ways."}`;
   if (!d.guard || !rules) {
     return { title: "default network ACL", subtitle, sections: [{ heading: "Rules", lines: ["lets all traffic in and out"] }], codeLines: null };
   }

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SHORT_WHY, gateDetails } from "../dist/js/panel.js";
-import { fenceMetro } from "../dist/js/look.js";
+import { fenceAnalogy } from "../dist/js/look.js";
 import { STALE_WORDS } from "../dist/js/words.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -59,12 +59,12 @@ test("the default fence says it lets everything through", () => {
   assert.equal(d.codeLines, null);
 });
 
-test("both views name a custom fence by its address, with the metro word for its strength", () => {
+test("both views name a custom fence by its address, with the analogy word for its strength", () => {
   const district = (id) => guardedDb.districts.find((x) => x.id === id);
-  assert.deepEqual(fenceMetro(district("aws_subnet.db"), guardedDb.guard_rules), { aws: "aws_network_acl.db", metro: "guard post" });
-  assert.equal(fenceMetro(district("aws_subnet.app"), guardedDb.guard_rules), null);
+  assert.deepEqual(fenceAnalogy(district("aws_subnet.db"), guardedDb.guard_rules), { aws: "aws_network_acl.db", analogy: "fence" });
+  assert.equal(fenceAnalogy(district("aws_subnet.app"), guardedDb.guard_rules), null);
   const open = guardedDb.guard_rules.map((g) => ({ ...g, allows_all: true }));
-  assert.equal(fenceMetro(district("aws_subnet.db"), open).metro, "zone barrier");
+  assert.equal(fenceAnalogy(district("aws_subnet.db"), open).analogy, "low fence");
 });
 
 test("a server with two groups gets each group's own Terraform lines, never the span between", () => {
