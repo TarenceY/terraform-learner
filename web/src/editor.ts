@@ -50,13 +50,14 @@ function access(readOnly: boolean): Extension {
 
 export function createEditor(parent: HTMLElement, options: { label: string; onChange: (text: string) => void }): CodeEditor {
   const accessibility = new Compartment();
+  const undoHistory = new Compartment(); // emptied by setText: undo never goes back past new text
   const view = new EditorView({
     parent,
     state: EditorState.create({
       doc: "",
       extensions: [
         lineNumbers(),
-        history(),
+        undoHistory.of(history()),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         hcl(),
         oneDark,
@@ -75,7 +76,11 @@ export function createEditor(parent: HTMLElement, options: { label: string; onCh
     view,
     getText: () => view.state.doc.toString(),
     setText(text) {
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, effects: setSpan.of(null) });
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: text },
+        effects: [setSpan.of(null), undoHistory.reconfigure([])],
+      });
+      view.dispatch({ effects: undoHistory.reconfigure(history()) });
     },
     setReadOnly(readOnly) {
       view.dispatch({ effects: accessibility.reconfigure(access(readOnly)) });

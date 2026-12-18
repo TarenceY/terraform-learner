@@ -1,11 +1,12 @@
 // After `tsc` has written dist/js, copy everything else the static page
 // needs into dist/: the Python engine (plus a manifest the loader reads),
-// the three example configs, and the two pages filled in from page.html.
+// the example configs, the Explore page filled in from page.html, and the
+// old addresses as redirects to it.
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { renderPage } from "./pages.mjs";
+import { redirectPage, renderPage } from "./pages.mjs";
 import { buildVersion, stampImports } from "./stamp.mjs";
 
 const web = dirname(fileURLToPath(import.meta.url));
@@ -50,14 +51,17 @@ function filesUnder(dir, prefix = "") {
 }
 const version = buildVersion(filesUnder(dist));
 
-// Stamp the modules' imports of each other, then both pages from the one template.
+// Stamp the modules' imports of each other, then the Explore page and the
+// redirects from the old addresses (index.html until the home page lands).
 const jsDir = join(dist, "js");
 for (const file of readdirSync(jsDir).filter((f) => f.endsWith(".js"))) {
   const path = join(jsDir, file);
   writeFileSync(path, stampImports(readFileSync(path, "utf8"), version));
 }
 const template = readFileSync(join(web, "page.html"), "utf8");
-writeFileSync(join(dist, "index.html"), renderPage(template, "live", version));
-writeFileSync(join(dist, "examples.html"), renderPage(template, "examples", version));
+const TITLE = "CloudVane: see where your traffic stops";
+writeFileSync(join(dist, "explore.html"), renderPage(template, version));
+writeFileSync(join(dist, "index.html"), redirectPage("explore.html", TITLE));
+writeFileSync(join(dist, "examples.html"), redirectPage("explore.html#example=three-tier", TITLE));
 
 console.log(`built ${dist} (version ${version})`);

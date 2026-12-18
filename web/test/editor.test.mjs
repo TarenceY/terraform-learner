@@ -43,6 +43,18 @@ test("setText clears the highlight and doesn't call onChange", () => {
   assert.equal(calls, 0);
 });
 
+test("setText starts a fresh undo history: undo never brings back the text before it", () => {
+  const { editor } = make("first");
+  editor.setText("second");
+  editor.view.dispatch({ changes: { from: 0, insert: "z" }, userEvent: "input.type" });
+  const undo = () => editor.view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }));
+  undo();
+  assert.equal(editor.getText(), "second", "undo takes back the typing");
+  undo();
+  undo();
+  assert.equal(editor.getText(), "second", "but not the text setText put in");
+});
+
 test("typing calls onChange with the new text", () => {
   const seen = [];
   const { editor } = make("old", (t) => seen.push(t));
