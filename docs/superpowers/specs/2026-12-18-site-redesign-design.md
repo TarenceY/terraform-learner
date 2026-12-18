@@ -10,6 +10,12 @@ The owner finds the site messy outside the map, the "internet" label invisible, 
 
 The project's purpose sharpened during the conversation: **the analogy exists to help students remember the AWS terms.** So the map keeps its analogy shapes (turnstiles, fences, roads, the train), but every label leads with the AWS term and puts the analogy word in brackets: "Security group (turnstile)". That replaces today's mix of three themes (the logo says metro, the switch says City, the board says "ticket gate" while the map draws a turnstile).
 
+## The name: CloudVane
+
+The site is renamed **CloudVane** (owner's choice, 2026-12-18): a weather vane shows which way the wind blows; CloudVane shows which way your traffic goes in the cloud. It replaces "tfsandbox metro" in the header, page titles, home page and README. Names that were checked and dropped: TerraSkyline (close to Skyline Software's TerraExplorer, and to the Terraform trademark), CloudTrace (Google Cloud's own tracing service), Vane (a popular open-source project, and taken on npm).
+
+*(Builder's call:)* the Python package, its import name and the `tfsandbox` command-line tool keep their name; only the website is rebranded. Renaming the repository is the owner's separate decision.
+
 ## Goals
 
 1. One vocabulary, "AWS term (analogy word)", everywhere words appear: map labels, hover cards, the connections table, the panel, the legend, the server room.
