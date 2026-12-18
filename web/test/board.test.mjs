@@ -47,11 +47,32 @@ test("labels use server names", () => {
   assert.equal(lane.destinationLabel, "db");
 });
 
+test("stations name the AWS term, then the analogy", () => {
+  assert.deepEqual(INTERNET_STATIONS, [
+    ["Subnet", "subnet", "neighbourhood"],
+    ["Route table", "route table", "road signs"],
+    ["Default route", "0.0.0.0/0 route", "road out of town"],
+    ["Gateway", "internet gateway", "town gate"],
+    ["NAT subnet route", "NAT subnet route", "exit booth's road out"],
+    ["NAT subnet NACL", "NAT subnet network ACL", "exit booth's fence"],
+    ["Security group", "security group", "turnstile"],
+    ["NACL", "network ACL", "fence"],
+  ]);
+  assert.deepEqual(PAIR_STATIONS, [
+    ["Subnet", "subnet", "neighbourhood"],
+    ["Destination subnet", "destination subnet", "destination neighbourhood"],
+    ["Same VPC", "same VPC", "same town"],
+    ["Security group", "security group out", "turnstile out"],
+    ["NACL", "network ACL out", "fence out"],
+    ["NACL (destination)", "network ACL in", "fence in"],
+    ["Security group (destination)", "security group in", "turnstile in"],
+  ]);
+});
+
 test("a shared check is named for the kind of trip", () => {
-  assert.equal(stationFor("Security group", "pair").name, "Ticket gate out");
-  assert.equal(stationFor("NACL", "pair").name, "Zone barrier out");
-  assert.equal(stationFor("Security group", "internet").name, "Ticket gate");
-  assert.equal(stationFor("Security group (destination)", "pair").name, "Ticket gate in");
+  assert.deepEqual(stationFor("Security group (destination)", "pair"), { aws: "security group in", analogy: "turnstile in" });
+  assert.deepEqual(stationFor("Security group", "internet"), { aws: "security group", analogy: "turnstile" });
+  assert.deepEqual(stationFor("Security group", "pair"), { aws: "security group out", analogy: "turnstile out" });
 });
 
 test("an internet-gateway trip skips the two NAT stations", () => {

@@ -90,7 +90,7 @@ function labelBox(l: Label): Box {
   return { x: x - 4, y: l.at.y - l.size - 1, w: w + 8, h: l.size + 6 };
 }
 
-const HEADER_METRO = " · security group (ticket gate)";
+const HEADER_ANALOGY = " · security group (turnstile)";
 
 // Every piece of the room, placed on screen. renderRoom draws these and
 // roomBounds measures them, so the two can't disagree.
@@ -104,7 +104,7 @@ export function roomParts(model: RoomModel) {
     const at = wall.dir === "in" ? { x: corner.x - 10, y: corner.y - 12 } : { x: corner.x + 10, y: corner.y - 12 };
     return { wall, aws, metro, label: { at, text: wall.title, anchor: wall.dir === "in" ? "end" : "start", size: 13 } as Label };
   });
-  const headers = walls.flatMap((wall) => wall.groups.map((g) => ({ wall, g, label: wallLabel(wall, g.at, g.label + HEADER_METRO) })));
+  const headers = walls.flatMap((wall) => wall.groups.map((g) => ({ wall, g, label: wallLabel(wall, g.at, g.label + HEADER_ANALOGY) })));
   const plaques = walls.flatMap((wall) => wall.plaques.map((p) => ({ wall, p, label: wallLabel(wall, p.at, (p.lit ? "✓ " : "") + p.text) })));
   // "no outbound rules" (or no group at all) sits in the wall's free slot.
   // Where the missing rule's dashed slot will take that spot, it yields:
@@ -278,7 +278,7 @@ export function renderRoom(svg: SVGSVGElement, model: RoomModel, opts: { reduced
     wallPatch(wallsG, h.wall, h.g.at, 10, ROOM.plaqueZ - 4, ROOM.plaqueZ + 4, "header-strip");
     const node = el("text", { x: h.label.at.x.toFixed(1), y: h.label.at.y.toFixed(1), class: "room-header", "text-anchor": h.label.anchor }, labels);
     el("tspan", { class: "aws" }, node).textContent = h.g.label;
-    el("tspan", { class: "metro" }, node).textContent = HEADER_METRO;
+    el("tspan", { class: "metro" }, node).textContent = HEADER_ANALOGY;
     el("title", {}, node).textContent = h.g.id;
   }
   for (const pl of parts.plaques) {
@@ -334,7 +334,7 @@ export function renderRoom(svg: SVGSVGElement, model: RoomModel, opts: { reduced
   keep(text(labels, parts.server.name, "building-label"));
   const kind = el("text", { x: parts.server.kind.at.x.toFixed(1), y: parts.server.kind.at.y.toFixed(1), class: "aws-metro building-kind", "text-anchor": "middle" }, labels);
   el("tspan", { class: "aws" }, kind).textContent = "instance";
-  el("tspan", { class: "metro" }, kind).textContent = " · server";
+  el("tspan", { class: "metro" }, kind).textContent = " · building";
 
   // Back to the city, in the floor's empty lower-left corner.
   const back = el("g", { class: "room-back" }, root);

@@ -437,7 +437,7 @@ export function drawStopBadge(
     const car = carById[id];
     const stop = car.blocked ? stationFor(car.blocked.gate, car.destination === "internet" ? "internet" : "pair") : null;
     return `${labels[car.source] ?? car.source} → ${labels[car.destination] ?? car.destination}:${car.port}` +
-      (stop ? ` (${stop.aws}, the ${stop.name})` : "");
+      (stop ? ` (${stop.aws}, the ${stop.analogy})` : "");
   });
   title(g, `${count}:\n${lines.join("\n")}`);
 

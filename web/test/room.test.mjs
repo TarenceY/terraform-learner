@@ -275,14 +275,14 @@ function stoppedVariants() {
   return out;
 }
 
-test("the missing slot's box is disjoint from the group header (metro tail included) and every wall label", () => {
+test("the missing slot's box is disjoint from the group header (analogy tail included) and every wall label", () => {
   for (const [name, m] of stoppedVariants()) {
     const parts = roomParts(m);
     assert.ok(parts.missing, name);
     const slot = parts.missing.box;
     const header = parts.headers.find((h) => h.wall.dir === m.story.door);
     assert.ok(header, `${name}: a header on that wall`);
-    assert.ok(header.label.text.includes("security group (ticket gate)"));
+    assert.ok(header.label.text.endsWith(" · security group (turnstile)"));
     assert.ok(disjoint(inkBox(header.label), slot), `${name}: header vs slot`);
     const others = [
       ...parts.titles.map((t) => t.label),

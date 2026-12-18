@@ -1,4 +1,4 @@
-// The panel's one-sentence "why" for every station, in metro or AWS words.
+// The panel's one-sentence "why" for every station, in AWS words with the analogy beside them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { INTERNET_STATIONS, PAIR_STATIONS } from "../dist/js/board.js";
@@ -7,11 +7,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SHORT_WHY, gateDetails } from "../dist/js/panel.js";
 import { fenceMetro } from "../dist/js/look.js";
+import { STALE_WORDS } from "../dist/js/words.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const guardedDb = JSON.parse(readFileSync(join(here, "guarded-db.scene.json"), "utf8"));
 
-const CITY_WORDS = /\b(doors?|guards?|roads?|cars?|districts?|city|cities|buildings?|streets?|bridges?)\b/i;
 const gates = [...new Set([...INTERNET_STATIONS, ...PAIR_STATIONS].map(([gate]) => gate))];
 
 test("every station has a one-sentence why", () => {
@@ -21,8 +21,12 @@ test("every station has a one-sentence why", () => {
   }
 });
 
-test("short whys use metro or AWS words only", () => {
-  for (const [gate, text] of Object.entries(SHORT_WHY)) assert.doesNotMatch(text, CITY_WORDS, gate);
+test("short whys use no leftover metro words", () => {
+  for (const [gate, text] of Object.entries(SHORT_WHY)) assert.doesNotMatch(text, STALE_WORDS, gate);
+});
+
+test("two VPCs are two towns", () => {
+  assert.match(SHORT_WHY["Same VPC"], /\btowns?\b/);
 });
 
 test("the NAT gates have their sentences", () => {
