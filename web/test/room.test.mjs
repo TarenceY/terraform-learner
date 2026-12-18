@@ -14,8 +14,8 @@ const clone = () => JSON.parse(JSON.stringify(scene));
 
 test("titles and empty texts are the spec's", () => {
   const m = roomModel(scene, DB, null);
-  assert.equal(m.walls.in.title, "In rules · who may enter");
-  assert.equal(m.walls.out.title, "Out rules · where it may go");
+  assert.equal(m.walls.in.title, "Security group (turnstile): In");
+  assert.equal(m.walls.out.title, "Security group (turnstile): Out");
   assert.equal(m.walls.in.dir, "in");
   assert.equal(m.walls.out.dir, "out");
   assert.equal(m.walls.out.empty, "no outbound rules");
@@ -275,14 +275,14 @@ function stoppedVariants() {
   return out;
 }
 
-test("the missing slot's box is disjoint from the group header (metro tail included) and every wall label", () => {
+test("the missing slot's box is disjoint from the group header (analogy tail included) and every wall label", () => {
   for (const [name, m] of stoppedVariants()) {
     const parts = roomParts(m);
     assert.ok(parts.missing, name);
     const slot = parts.missing.box;
     const header = parts.headers.find((h) => h.wall.dir === m.story.door);
     assert.ok(header, `${name}: a header on that wall`);
-    assert.ok(header.label.text.includes("security group (ticket gate)"));
+    assert.ok(header.label.text.endsWith(" · security group (turnstile)"));
     assert.ok(disjoint(inkBox(header.label), slot), `${name}: header vs slot`);
     const others = [
       ...parts.titles.map((t) => t.label),
@@ -305,4 +305,10 @@ test("wall labels never overlap each other", () => {
     const ls = [...parts.titles.map((t) => t.label), ...parts.headers.map((h) => h.label), ...parts.plaques.map((p) => p.label), ...parts.empties.map((e) => e.label)];
     for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) assert.ok(disjoint(inkBox(ls[i]), inkBox(ls[j])), `${name}: "${ls[i].text}" vs "${ls[j].text}"`);
   }
+});
+
+test("the room's server reads AWS term first, analogy in brackets", () => {
+  const parts = roomParts(roomModel(scene, DB, null));
+  assert.equal(parts.server.kind.text, "EC2 instance (building)");
+  for (const t of parts.titles) assert.equal(t.label.text, `Security group (turnstile): ${t.wall.dir === "in" ? "In" : "Out"}`);
 });

@@ -1,8 +1,8 @@
 // The line board: one lane per trip (connection attempt). A lane's stations
 // are the engine's checks in the order the engine runs them, so the line
 // stops (✕) at the first "no" and the stations after it are greyed out:
-// the engine never reached them. Each station has a metro name and the AWS
-// term it stands for.
+// the engine never reached them. Each station has the AWS term it checks and
+// the analogy word the map draws for it.
 
 import type { Scene } from "./types.js";
 
@@ -10,8 +10,8 @@ export type StationState = "passed" | "stopped" | "unreached" | "skipped";
 
 export type Station = {
   gate: string; // the engine's check name
-  name: string; // metro name
   aws: string; // what it is in AWS
+  analogy: string; // what the map draws for it
   state: StationState;
   detail: string | null;
 };
@@ -28,36 +28,36 @@ export type Lane = {
   stations: Station[];
 };
 
-export type StationSpec = [gate: string, name: string, aws: string];
+export type StationSpec = [gate: string, aws: string, analogy: string];
 
 export const INTERNET_STATIONS: StationSpec[] = [
-  ["Subnet", "Home station", "subnet"],
-  ["Route table", "Line map", "route table"],
-  ["Default route", "Line out of town", "0.0.0.0/0 route"],
-  ["Gateway", "Mainline interchange", "internet gateway"],
-  ["NAT subnet route", "NAT booth's line out", "NAT subnet route"],
-  ["NAT subnet NACL", "NAT booth's zone barrier", "NAT subnet network ACL"],
-  ["Security group", "Ticket gate", "security group"],
-  ["NACL", "Zone barrier", "network ACL"],
+  ["Subnet", "subnet", "neighbourhood"],
+  ["Route table", "route table", "road signs"],
+  ["Default route", "0.0.0.0/0 route", "road out of town"],
+  ["Gateway", "internet gateway", "town gate"],
+  ["NAT subnet route", "NAT subnet route", "exit booth's road out"],
+  ["NAT subnet NACL", "NAT subnet network ACL", "exit booth's fence"],
+  ["Security group", "security group", "turnstile"],
+  ["NACL", "network ACL", "fence"],
 ];
 
 export const PAIR_STATIONS: StationSpec[] = [
-  ["Subnet", "Home station", "subnet"],
-  ["Destination subnet", "Destination station", "subnet"],
-  ["Same VPC", "Same metro", "VPC"],
-  ["Security group", "Ticket gate out", "security group"],
-  ["NACL", "Zone barrier out", "network ACL"],
-  ["NACL (destination)", "Zone barrier in", "network ACL"],
-  ["Security group (destination)", "Ticket gate in", "security group"],
+  ["Subnet", "subnet", "neighbourhood"],
+  ["Destination subnet", "destination subnet", "destination neighbourhood"],
+  ["Same VPC", "same VPC", "same town"],
+  ["Security group", "security group out", "turnstile out"],
+  ["NACL", "network ACL out", "fence out"],
+  ["NACL (destination)", "network ACL in", "fence in"],
+  ["Security group (destination)", "security group in", "turnstile in"],
 ];
 
-// The metro name and AWS term for an engine check. Checks both kinds of trip
-// share are named for the trip: "Ticket gate" on the way to the internet,
-// "Ticket gate out" between servers.
-export function stationFor(gate: string, kind: Lane["kind"] = "internet"): { name: string; aws: string } {
+// The AWS term and its analogy for an engine check. Checks both kinds of trip
+// share are named for the trip: "security group" on the way to the internet,
+// "security group out" between servers.
+export function stationFor(gate: string, kind: Lane["kind"] = "internet"): { aws: string; analogy: string } {
   const [own, other] = kind === "pair" ? [PAIR_STATIONS, INTERNET_STATIONS] : [INTERNET_STATIONS, PAIR_STATIONS];
   const spec = [...own, ...other].find(([g]) => g === gate);
-  return spec ? { name: spec[1], aws: spec[2] } : { name: gate, aws: "" };
+  return spec ? { aws: spec[1], analogy: spec[2] } : { aws: "", analogy: gate };
 }
 
 export function boardLanes(scene: Scene): Lane[] {
@@ -77,13 +77,13 @@ export function boardLanes(scene: Scene): Lane[] {
       sourceLabel: labels[car.source] ?? car.source,
       destinationLabel: labels[car.destination] ?? car.destination,
       reachable: car.reachable,
-      stations: specs.map(([gate, name, aws], i) => {
+      stations: specs.map(([gate, aws, analogy], i) => {
         const check = checks.get(gate);
         // No check: "skipped" when a later station was still checked (this
         // trip never needed it), "unreached" when the trip stopped before it.
         const later = specs.slice(i + 1).some(([g]) => checks.has(g));
         const state: StationState = check ? (check.passed ? "passed" : "stopped") : later ? "skipped" : "unreached";
-        return { gate, name, aws, state, detail: check?.detail ?? null };
+        return { gate, aws, analogy, state, detail: check?.detail ?? null };
       }),
     };
   });
@@ -143,9 +143,9 @@ export function renderBoard(
     const header = node("div", "lane lane-header");
     header.append(node("span", "lane-label", "Trip"));
     const track = node("span", "track");
-    for (const [, name, aws] of specs) {
+    for (const [, aws, analogy] of specs) {
       const cell = node("span", "station-name");
-      cell.append(node("span", undefined, aws), node("small", undefined, name));
+      cell.append(node("span", undefined, aws), node("small", undefined, analogy));
       track.append(cell);
     }
     const end = node("span", "station-name terminus-name", "End");
@@ -190,7 +190,7 @@ function drawLane(
   const track = node("span", "track");
   for (const station of lane.stations) {
     const cell = node("span", `stop ${station.state}`);
-    cell.title = `${station.aws} (${station.name}): ${
+    cell.title = `${station.aws} (${station.analogy}): ${
       station.state === "unreached" ? "not checked: the trip stopped earlier"
         : station.state === "skipped" ? "not needed: this trip doesn't go through it"
         : station.detail ?? ""
@@ -205,7 +205,7 @@ function drawLane(
 
   const stoppedAt = lane.stations.find((s) => s.state === "stopped");
   const outcome = node("span", "lane-outcome", lane.reachable ? "✓ arrives" : `✕ ${stoppedAt?.aws}`);
-  if (stoppedAt) outcome.append(node("small", undefined, stoppedAt.name));
+  if (stoppedAt) outcome.append(node("small", undefined, stoppedAt.analogy));
 
   row.append(label, track, outcome);
   return row;

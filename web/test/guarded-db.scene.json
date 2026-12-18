@@ -53,6 +53,7 @@
    "id": "aws_instance.web",
    "district": "aws_subnet.public",
    "label": "web",
+   "private_ip": null,
    "doors": [
     "aws_security_group.web_sg"
    ],
@@ -79,6 +80,7 @@
    "id": "aws_instance.app",
    "district": "aws_subnet.app",
    "label": "app",
+   "private_ip": null,
    "doors": [
     "aws_security_group.app_sg"
    ],
@@ -107,6 +109,7 @@
    "id": "aws_instance.db",
    "district": "aws_subnet.db",
    "label": "db",
+   "private_ip": null,
    "doors": [
     "aws_security_group.db_sg"
    ],
@@ -459,7 +462,7 @@
    "blocked": {
     "gate": "Security group",
     "subject": "aws_security_group.db_sg",
-    "explanation": "The server's ticket gate (its security group) won't let this trip out: no outbound rule allows this port to this destination. A ticket gate remembers you, so once a trip is let out its reply comes back in without a rule.",
+    "explanation": "The server's security group (its turnstile) won't let this trip out: no outbound rule allows this port to this destination. A turnstile remembers you, so once a trip is let out its reply comes back in without a rule.",
     "detail": "no egress rule on aws_security_group.db_sg allows tcp port 8080 to aws_instance.app",
     "fix": "Add an egress rule on aws_security_group.db_sg allowing tcp port 8080 to aws_instance.app's security group or its subnet CIDR 10.0.2.0/24.",
     "lines": [
@@ -501,7 +504,7 @@
    "blocked": {
     "gate": "Default route",
     "subject": "aws_route_table.private",
-    "explanation": "The subnet's line map (its route table) has no line out of town (no 0.0.0.0/0 route), so a trip heading for the internet has no line to ride.",
+    "explanation": "The subnet's route table (its road signs) has no 0.0.0.0/0 route (no road out of town), so a trip heading for the internet has no road to take.",
     "detail": "no 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
     "lines": [
@@ -543,7 +546,7 @@
    "blocked": {
     "gate": "Default route",
     "subject": "aws_route_table.private",
-    "explanation": "The subnet's line map (its route table) has no line out of town (no 0.0.0.0/0 route), so a trip heading for the internet has no line to ride.",
+    "explanation": "The subnet's route table (its road signs) has no 0.0.0.0/0 route (no road out of town), so a trip heading for the internet has no road to take.",
     "detail": "no 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
     "lines": [
@@ -585,7 +588,7 @@
    "blocked": {
     "gate": "Default route",
     "subject": "aws_route_table.private",
-    "explanation": "The subnet's line map (its route table) has no line out of town (no 0.0.0.0/0 route), so a trip heading for the internet has no line to ride.",
+    "explanation": "The subnet's route table (its road signs) has no 0.0.0.0/0 route (no road out of town), so a trip heading for the internet has no road to take.",
     "detail": "no 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
     "lines": [
@@ -708,7 +711,7 @@
    "blocked": {
     "gate": "NACL (destination)",
     "subject": "aws_network_acl.db",
-    "explanation": "The destination subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request in does not mean it will let the reply back out. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "explanation": "The destination subnet's network ACL (its fence) stopped this trip. A fence has no memory: letting the request in does not mean it will let the reply back out. The reply needs its own rule, on the reply ports 1024-65535. This is where the town picture bends: in real AWS the reply is a separate stream of packets, not the same traveller coming home.",
     "detail": "request blocked: ingress rule 105 denies tcp port 5432 from 10.0.1.0/24",
     "fix": "Add an ingress rule to aws_network_acl.db allowing tcp port 5432 from 10.0.1.0/24, numbered below any deny that matches.",
     "lines": [

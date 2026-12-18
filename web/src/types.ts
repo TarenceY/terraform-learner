@@ -59,6 +59,7 @@ export interface Building {
   id: string;
   district: string;
   label: string;
+  private_ip: string | null; // the instance's literal private_ip, if set
   doors: string[]; // security group addresses
   gate: DoorSummary;
 }

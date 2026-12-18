@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { HEIGHT, ISO_SCALE, cityBounds, cityPoint, cityGateColumn, cityRoadLabelSpots, cityServerBoxes, cityStopMarks, cityVpcBox } from "../dist/js/city.js";
+import { HEIGHT, ISO_SCALE, cityBounds, cityInternetBox, cityPoint, citySubnetNameBoxes, cityGateColumn, cityRoadLabelSpots, cityServerBoxes, cityStopMarks, cityVpcBox } from "../dist/js/city.js";
 import { layout, stopClusters } from "../dist/js/layout.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -150,3 +150,29 @@ test("a NAT road that ends at its booth is labelled at its lane, not by the gate
   assert.ok(g.spot);
   assert.equal(inCol(g.lay, g.spot.at), true);
 });
+
+// The globe floats above the town: it and its "Internet" label stay clear
+// of everything a VPC draws, its subnets' names included.
+for (const [name, scene] of Object.entries(scenes)) {
+  test(`${name}: the globe and its label stay clear of every VPC`, () => {
+    const lay = layout(scene);
+    const globe = cityInternetBox(lay);
+    for (const c of lay.cities) {
+      const vpc = cityVpcBox(scene, lay, c.id);
+      assert.ok(!hit(globe, vpc), `${JSON.stringify(globe)} overlaps ${c.id} ${JSON.stringify(vpc)}`);
+    }
+  });
+}
+
+// No subnet's name stands under the globe, where it would read as the
+// globe's caption: the globe floats off to the side of every name.
+for (const [name, scene] of Object.entries(scenes)) {
+  test(`${name}: no subnet's name sits under the globe`, () => {
+    const lay = layout(scene);
+    const globe = cityInternetBox(lay);
+    for (const [id, box] of Object.entries(citySubnetNameBoxes(scene, lay))) {
+      const side = box.x >= globe.x + globe.w + 8 || box.x + box.w <= globe.x - 8;
+      assert.ok(side, `${id} ${JSON.stringify(box)} under the globe ${JSON.stringify(globe)}`);
+    }
+  });
+}

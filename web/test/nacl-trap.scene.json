@@ -79,6 +79,7 @@
    "id": "aws_instance.trapped",
    "district": "aws_subnet.trapped",
    "label": "trapped",
+   "private_ip": null,
    "doors": [
     "aws_security_group.open_egress"
    ],
@@ -105,6 +106,7 @@
    "id": "aws_instance.correct",
    "district": "aws_subnet.correct",
    "label": "correct",
+   "private_ip": null,
    "doors": [
     "aws_security_group.open_egress"
    ],
@@ -131,6 +133,7 @@
    "id": "aws_instance.shadowed",
    "district": "aws_subnet.shadowed",
    "label": "shadowed",
+   "private_ip": null,
    "doors": [
     "aws_security_group.open_egress"
    ],
@@ -157,6 +160,7 @@
    "id": "aws_instance.precedence",
    "district": "aws_subnet.precedence",
    "label": "precedence",
+   "private_ip": null,
    "doors": [
     "aws_security_group.open_egress"
    ],
@@ -183,6 +187,7 @@
    "id": "aws_instance.egress_blocked",
    "district": "aws_subnet.egress_blocked",
    "label": "egress_blocked",
+   "private_ip": null,
    "doors": [
     "aws_security_group.open_egress"
    ],
@@ -402,7 +407,7 @@
    "blocked": {
     "gate": "NACL",
     "subject": "aws_network_acl.correct",
-    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "explanation": "The subnet's network ACL (its fence) stopped this trip. A fence has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the town picture bends: in real AWS the reply is a separate stream of packets, not the same traveller coming home.",
     "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)",
     "fix": "Add an egress rule to aws_network_acl.correct allowing tcp port 80 to the internet, numbered below any deny that matches.",
     "lines": [
@@ -465,7 +470,7 @@
    "blocked": {
     "gate": "NACL",
     "subject": "aws_network_acl.correct",
-    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "explanation": "The subnet's network ACL (its fence) stopped this trip. A fence has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the town picture bends: in real AWS the reply is a separate stream of packets, not the same traveller coming home.",
     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)",
     "fix": "Add an egress rule to aws_network_acl.correct allowing tcp port 22 to the internet, numbered below any deny that matches.",
     "lines": [
@@ -528,7 +533,7 @@
    "blocked": {
     "gate": "NACL",
     "subject": "aws_network_acl.egress_blocked",
-    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "explanation": "The subnet's network ACL (its fence) stopped this trip. A fence has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the town picture bends: in real AWS the reply is a separate stream of packets, not the same traveller coming home.",
     "detail": "request blocked: no egress rule allows tcp port 443 to the internet (implicit deny)",
     "fix": "Add an egress rule to aws_network_acl.egress_blocked allowing tcp port 443 to the internet, numbered below any deny that matches.",
     "lines": [
@@ -644,7 +649,7 @@
    "blocked": {
     "gate": "NACL",
     "subject": "aws_network_acl.egress_blocked",
-    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "explanation": "The subnet's network ACL (its fence) stopped this trip. A fence has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the town picture bends: in real AWS the reply is a separate stream of packets, not the same traveller coming home.",
     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)",
     "fix": "Add an egress rule to aws_network_acl.egress_blocked allowing tcp port 22 to the internet, numbered below any deny that matches.",
     "lines": [
@@ -760,7 +765,7 @@
    "blocked": {
     "gate": "NACL",
     "subject": "aws_network_acl.precedence",
-    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "explanation": "The subnet's network ACL (its fence) stopped this trip. A fence has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the town picture bends: in real AWS the reply is a separate stream of packets, not the same traveller coming home.",
     "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)",
     "fix": "Add an egress rule to aws_network_acl.precedence allowing tcp port 80 to the internet, numbered below any deny that matches.",
     "lines": [
@@ -823,7 +828,7 @@
    "blocked": {
     "gate": "NACL",
     "subject": "aws_network_acl.precedence",
-    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "explanation": "The subnet's network ACL (its fence) stopped this trip. A fence has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the town picture bends: in real AWS the reply is a separate stream of packets, not the same traveller coming home.",
     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)",
     "fix": "Add an egress rule to aws_network_acl.precedence allowing tcp port 22 to the internet, numbered below any deny that matches.",
     "lines": [
@@ -886,7 +891,7 @@
    "blocked": {
     "gate": "NACL",
     "subject": "aws_network_acl.shadowed",
-    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "explanation": "The subnet's network ACL (its fence) stopped this trip. A fence has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the town picture bends: in real AWS the reply is a separate stream of packets, not the same traveller coming home.",
     "detail": "reply blocked: ingress rule 90 denies tcp ports 1024-65535 from the internet",
     "fix": "Add an ingress rule to aws_network_acl.shadowed allowing tcp 1024-65535 from the internet, numbered below any deny that matches. NACLs are stateless, so the reply needs its own rule; AWS recommends the whole 1024-65535 range because the reply port depends on the client's operating system.",
     "lines": [
@@ -949,7 +954,7 @@
    "blocked": {
     "gate": "NACL",
     "subject": "aws_network_acl.shadowed",
-    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "explanation": "The subnet's network ACL (its fence) stopped this trip. A fence has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the town picture bends: in real AWS the reply is a separate stream of packets, not the same traveller coming home.",
     "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)",
     "fix": "Add an egress rule to aws_network_acl.shadowed allowing tcp port 80 to the internet, numbered below any deny that matches.",
     "lines": [
@@ -1012,7 +1017,7 @@
    "blocked": {
     "gate": "NACL",
     "subject": "aws_network_acl.shadowed",
-    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "explanation": "The subnet's network ACL (its fence) stopped this trip. A fence has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the town picture bends: in real AWS the reply is a separate stream of packets, not the same traveller coming home.",
     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)",
     "fix": "Add an egress rule to aws_network_acl.shadowed allowing tcp port 22 to the internet, numbered below any deny that matches.",
     "lines": [
@@ -1075,7 +1080,7 @@
    "blocked": {
     "gate": "NACL",
     "subject": "aws_network_acl.trapped",
-    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "explanation": "The subnet's network ACL (its fence) stopped this trip. A fence has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the town picture bends: in real AWS the reply is a separate stream of packets, not the same traveller coming home.",
     "detail": "reply blocked: no ingress rule allows tcp ports 1024-65535 from the internet (implicit deny)",
     "fix": "Add an ingress rule to aws_network_acl.trapped allowing tcp 1024-65535 from the internet, numbered below any deny that matches. NACLs are stateless, so the reply needs its own rule; AWS recommends the whole 1024-65535 range because the reply port depends on the client's operating system.",
     "lines": [
@@ -1138,7 +1143,7 @@
    "blocked": {
     "gate": "NACL",
     "subject": "aws_network_acl.trapped",
-    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "explanation": "The subnet's network ACL (its fence) stopped this trip. A fence has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the town picture bends: in real AWS the reply is a separate stream of packets, not the same traveller coming home.",
     "detail": "request blocked: no egress rule allows tcp port 80 to the internet (implicit deny)",
     "fix": "Add an egress rule to aws_network_acl.trapped allowing tcp port 80 to the internet, numbered below any deny that matches.",
     "lines": [
@@ -1201,7 +1206,7 @@
    "blocked": {
     "gate": "NACL",
     "subject": "aws_network_acl.trapped",
-    "explanation": "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the metro picture bends: in real AWS the reply is a separate stream of packets, not the same passenger riding home.",
+    "explanation": "The subnet's network ACL (its fence) stopped this trip. A fence has no memory: letting the request out does not mean it will let the reply back in. The reply needs its own rule, on the reply ports 1024-65535. This is where the town picture bends: in real AWS the reply is a separate stream of packets, not the same traveller coming home.",
     "detail": "request blocked: no egress rule allows tcp port 22 to the internet (implicit deny)",
     "fix": "Add an egress rule to aws_network_acl.trapped allowing tcp port 22 to the internet, numbered below any deny that matches.",
     "lines": [

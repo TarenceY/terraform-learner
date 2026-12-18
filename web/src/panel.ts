@@ -42,7 +42,7 @@ export function gateDetails(scene: Scene, target: Inspect): GateDetails | null {
   if (!d) return null;
   const rules = d.guard ? scene.guard_rules.find((r) => r.id === d.guard) : undefined;
   const metal = fenceStyle(d, scene.guard_rules) === "metal";
-  const subtitle = `${d.label}: ${metal ? "a guard post checks these rules." : "lets everything through both ways."}`;
+  const subtitle = `${d.label}: ${metal ? "a guard checks these rules." : "lets everything through both ways."}`;
   if (!d.guard || !rules) {
     return { title: "default network ACL", subtitle, sections: [{ heading: "Rules", lines: ["lets all traffic in and out"] }], codeLines: null };
   }
@@ -57,16 +57,16 @@ export function gateDetails(scene: Scene, target: Inspect): GateDetails | null {
   };
 }
 
-// One plain sentence per stop, in the metro picture.
+// One plain sentence per stop: AWS words, with the town analogy where it helps.
 export const SHORT_WHY: Record<string, string> = {
-  Subnet: "This server isn't in any subnet, so it has no station to leave from.",
-  "Destination subnet": "The destination server isn't in any subnet, so there's no station to arrive at.",
-  "Route table": "This subnet has no route table of its own, so there's no line out to the internet.",
-  "Default route": "The route table has no 0.0.0.0/0 route: no line leaves town.",
+  Subnet: "This server isn't in any subnet, so it has no neighbourhood to leave from.",
+  "Destination subnet": "The destination server isn't in any subnet, so there's no neighbourhood to arrive at.",
+  "Route table": "This subnet has no route table of its own, so there's no road out to the internet.",
+  "Default route": "The route table has no 0.0.0.0/0 route: no road leaves town.",
   Gateway: "The 0.0.0.0/0 route doesn't lead to a working internet gateway.",
   "NAT subnet route": "The NAT gateway's own subnet has no route to an internet gateway, so the exit leads nowhere.",
   "NAT subnet NACL": "The network ACL on the NAT gateway's subnet blocked it, on the way through or on the way back.",
-  "Same VPC": "The servers are in different VPCs: two separate metros with no link between them.",
+  "Same VPC": "The servers are in different VPCs: two separate towns with no road between them.",
   "Security group": "The security group lets nothing out on this port to this destination.",
   "Security group (destination)": "The destination's security group lets nothing in on this port from here.",
   NACL: "The network ACL blocked it. It has no memory, so the reply needs its own rule too.",
@@ -141,7 +141,7 @@ export function renderPanel(el: HTMLElement, car: Car | null, sourceText: string
   } else {
     const station = stationFor(b.gate, kind);
     const verdict = node("p", undefined, "verdict blocked");
-    verdict.append(`✕ Stopped at the ${station.aws}`, node("small", station.name));
+    verdict.append(`✕ Stopped at the ${station.aws}`, node("small", station.analogy));
     el.append(verdict, node("p", SHORT_WHY[b.gate] ?? b.detail, "lead"));
     if (b.subject) {
       el.append(node("p", `${b.subject}${b.lines ? `  ·  lines ${b.lines[0]}-${b.lines[1]}` : ""}`, "culprit"));
@@ -172,7 +172,7 @@ export function renderPanel(el: HTMLElement, car: Car | null, sourceText: string
     item.append(
       node("span", check.passed ? "✓ " : "✕ ", "mark"),
       node("strong", station.aws),
-      document.createTextNode(` (${station.name}): ${check.detail}`),
+      document.createTextNode(` (${station.analogy}): ${check.detail}`),
     );
     list.appendChild(item);
   }

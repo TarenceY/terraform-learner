@@ -14,6 +14,8 @@
 import type { Box } from "./camera.js";
 import type { Point } from "./layout.js";
 import { LIGHT, LIGHT_R, actionable } from "./look.js";
+import { noteCard, setCard } from "./card.js";
+import { TERMS, named } from "./words.js";
 import { cross, keep } from "./plain.js";
 import type { RoomModel, Wall } from "./room.js";
 import { runTrain, trainAt, trainDuration, trimEnd } from "./train.js";
@@ -90,7 +92,7 @@ function labelBox(l: Label): Box {
   return { x: x - 4, y: l.at.y - l.size - 1, w: w + 8, h: l.size + 6 };
 }
 
-const HEADER_METRO = " · security group (ticket gate)";
+const HEADER_ANALOGY = " · security group (turnstile)";
 
 // Every piece of the room, placed on screen. renderRoom draws these and
 // roomBounds measures them, so the two can't disagree.
@@ -100,11 +102,11 @@ export function roomParts(model: RoomModel) {
   const walls = [model.walls.in, model.walls.out];
   const corner = roomPoint({ x: 0, y: 0 }, ROOM.wall);
   const titles = walls.map((wall) => {
-    const [aws, metro] = wall.title.split(" · ");
+    const [aws, analogy] = wall.title.split(" · ");
     const at = wall.dir === "in" ? { x: corner.x - 10, y: corner.y - 12 } : { x: corner.x + 10, y: corner.y - 12 };
-    return { wall, aws, metro, label: { at, text: wall.title, anchor: wall.dir === "in" ? "end" : "start", size: 13 } as Label };
+    return { wall, aws, analogy, label: { at, text: wall.title, anchor: wall.dir === "in" ? "end" : "start", size: 13 } as Label };
   });
-  const headers = walls.flatMap((wall) => wall.groups.map((g) => ({ wall, g, label: wallLabel(wall, g.at, g.label + HEADER_METRO) })));
+  const headers = walls.flatMap((wall) => wall.groups.map((g) => ({ wall, g, label: wallLabel(wall, g.at, g.label + HEADER_ANALOGY) })));
   const plaques = walls.flatMap((wall) => wall.plaques.map((p) => ({ wall, p, label: wallLabel(wall, p.at, (p.lit ? "✓ " : "") + p.text) })));
   // "no outbound rules" (or no group at all) sits in the wall's free slot.
   // Where the missing rule's dashed slot will take that spot, it yields:
@@ -144,7 +146,7 @@ export function roomParts(model: RoomModel) {
   const server = {
     centre,
     name: { at: { x: roof.x, y: roof.y - 4 }, text: model.building.label, anchor: "middle", size: 13 } as Label,
-    kind: { at: { x: roof.x, y: roof.y + 12 }, text: "instance · server", anchor: "middle", size: 11 } as Label,
+    kind: { at: { x: roof.x, y: roof.y + 12 }, text: named("instance"), anchor: "middle", size: 11 } as Label,
   };
   const left = roomPoint({ x: 0, y: d });
   const bottom = roomPoint({ x: w, y: d });
@@ -246,7 +248,7 @@ export function clearRoom(svg: SVGSVGElement): void {
 export function renderRoom(svg: SVGSVGElement, model: RoomModel, opts: { reduced: boolean; onBack: () => void }): Box {
   clearRoom(svg);
   svg.replaceChildren();
-  svg.classList.remove("metro");
+  svg.classList.remove("flat");
   svg.classList.add("iso", "room");
   const bounds = roomBounds(model);
   svg.setAttribute("viewBox", `${bounds.x.toFixed(1)} ${bounds.y.toFixed(1)} ${bounds.w.toFixed(1)} ${bounds.h.toFixed(1)}`);
@@ -272,14 +274,14 @@ export function renderRoom(svg: SVGSVGElement, model: RoomModel, opts: { reduced
   for (const t of parts.titles) {
     const node = keep(el("text", { x: t.label.at.x.toFixed(1), y: t.label.at.y.toFixed(1), class: `room-title ${t.wall.dir}`, "text-anchor": t.label.anchor }, labels));
     el("tspan", { class: "aws" }, node).textContent = t.aws;
-    if (t.metro) el("tspan", { class: "metro" }, node).textContent = ` · ${t.metro}`;
+    if (t.analogy) el("tspan", { class: "analogy" }, node).textContent = ` · ${t.analogy}`;
   }
   for (const h of parts.headers) {
     wallPatch(wallsG, h.wall, h.g.at, 10, ROOM.plaqueZ - 4, ROOM.plaqueZ + 4, "header-strip");
     const node = el("text", { x: h.label.at.x.toFixed(1), y: h.label.at.y.toFixed(1), class: "room-header", "text-anchor": h.label.anchor }, labels);
     el("tspan", { class: "aws" }, node).textContent = h.g.label;
-    el("tspan", { class: "metro" }, node).textContent = HEADER_METRO;
-    el("title", {}, node).textContent = h.g.id;
+    el("tspan", { class: "analogy" }, node).textContent = HEADER_ANALOGY;
+    setCard(node, noteCard(h.g.id));
   }
   for (const pl of parts.plaques) {
     const g = el("g", { class: `plaque${pl.p.lit ? " lit" : ""}` }, labels);
@@ -302,7 +304,7 @@ export function renderRoom(svg: SVGSVGElement, model: RoomModel, opts: { reduced
     el("circle", { cx: door.lamp.x.toFixed(1), cy: door.lamp.y.toFixed(1), r: LIGHT_R, fill: door.light.colour, class: "light" }, g);
     keep(text(g, { at: { x: door.lamp.x, y: door.lamp.y + 4 }, text: door.light.symbol, anchor: "middle", size: 11 }, "light-symbol"));
     keep(text(labels, door.label, "door-label")).setAttribute("fill", door.light.colour);
-    el("title", {}, g).textContent = `${door.wall.dir === "in" ? "In" : "Out"} door: ${door.light.symbol} ${door.light.words}`;
+    setCard(g, noteCard(`${door.wall.dir === "in" ? "In" : "Out"} door: ${door.light.symbol} ${door.light.words}`));
   }
 
   // The story's marks: the barrier and the ✕ at the stopped door, and the
@@ -332,9 +334,9 @@ export function renderRoom(svg: SVGSVGElement, model: RoomModel, opts: { reduced
   box(srv, { x: c.x - h, y: c.y - h, w: 2 * h, h: 2 * h }, 0, ROOM.server.h, WALLS);
   box(srv, { x: c.x - h - 3, y: c.y - h - 3, w: 2 * h + 6, h: 2 * h + 6 }, ROOM.server.h, 5, ROOF_FACES);
   keep(text(labels, parts.server.name, "building-label"));
-  const kind = el("text", { x: parts.server.kind.at.x.toFixed(1), y: parts.server.kind.at.y.toFixed(1), class: "aws-metro building-kind", "text-anchor": "middle" }, labels);
-  el("tspan", { class: "aws" }, kind).textContent = "instance";
-  el("tspan", { class: "metro" }, kind).textContent = " · server";
+  const kind = el("text", { x: parts.server.kind.at.x.toFixed(1), y: parts.server.kind.at.y.toFixed(1), class: "aws-analogy building-kind", "text-anchor": "middle" }, labels);
+  el("tspan", { class: "aws" }, kind).textContent = TERMS.instance.aws;
+  el("tspan", { class: "analogy" }, kind).textContent = ` (${TERMS.instance.analogy})`;
 
   // Back to the city, in the floor's empty lower-left corner.
   const back = el("g", { class: "room-back" }, root);

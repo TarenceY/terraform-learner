@@ -1,10 +1,12 @@
 // Both pages come from one template, so they can't drift apart.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { renderPage } from "../pages.mjs";
+import { STALE_WORDS } from "../dist/js/words.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const template = readFileSync(join(here, "..", "page.html"), "utf8");
@@ -12,7 +14,6 @@ const live = renderPage(template, "live");
 const examples = renderPage(template, "examples");
 const FOOTER = "Shows only what your Terraform can prove: whether traffic is allowed, and where it stops. It doesn't measure load, speed or cost.";
 const TAGLINE = "Every trip is a connection attempt. A red ✕ marks where it stops.";
-const CITY_WORDS = /\b(doors?|guards?|roads?|cars?|districts?|city|cities|buildings?|streets?|bridges?)\b/i;
 
 test("main page is live and editable", () => {
   assert.ok(live.includes('data-mode="live"'));
@@ -35,18 +36,40 @@ test("both pages share the same body apart from the marked spots", () => {
   }
 });
 
-// The map's header row is the exception: the City | Plain switch and the
-// legend's words (two-way road, guard post) come from the city view's
-// design, so the check skips that row and still covers the rest.
-const withoutMapHead = (page) => {
-  const start = page.indexOf('<div class="map-head">');
-  const end = page.indexOf('<div class="map-scroll">');
-  assert.ok(start > 0 && end > start, "the map's header row sits just above the map");
-  return page.slice(0, start) + page.slice(end);
-};
+test("pages use no leftover words", () => {
+  for (const page of [live, examples]) assert.doesNotMatch(page.replace(/<[^>]+>/g, " "), STALE_WORDS);
+});
 
-test("pages use no city words outside the map's header row", () => {
-  for (const page of [live, examples]) assert.doesNotMatch(withoutMapHead(page).replace(/<[^>]+>/g, " "), CITY_WORDS);
+// Every string and template literal in the compiled scripts, comments left
+// out: TypeScript's own parser finds them, so a quote inside a regex or a
+// "//" inside a string can't fool the scan.
+function literals(code) {
+  const out = [];
+  const visit = (n) => {
+    if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n)
+      || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) out.push(n.text);
+    ts.forEachChild(n, visit);
+  };
+  visit(ts.createSourceFile("x.js", code, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS));
+  return out;
+}
+
+test("compiled scripts use no leftover words in their strings", () => {
+  const dir = join(here, "..", "dist", "js");
+  const files = readdirSync(dir).filter((f) => f.endsWith(".js"));
+  assert.ok(files.length > 5, "the scripts are built");
+  for (const file of files) {
+    for (const text of literals(readFileSync(join(dir, file), "utf8"))) {
+      assert.doesNotMatch(text, STALE_WORDS, `${file}: ${JSON.stringify(text)}`);
+    }
+  }
+});
+
+test("the site is called CloudVane", () => {
+  for (const page of [live, examples]) {
+    assert.match(page, /<title>[^<]*CloudVane[^<]*<\/title>/);
+    assert.match(page, /<h1>CloudVane<\/h1>/);
+  }
 });
 
 test("the map's header row has the City | Plain switch, Replay and a five-row legend", () => {
@@ -57,9 +80,11 @@ test("the map's header row has the City | Plain switch, Replay and a five-row le
     const legend = page.match(/<details class="legend">([\s\S]*?)<\/details>/);
     assert.ok(legend, "a collapsible legend");
     assert.equal(legend[1].match(/<div><svg /g).length, 5);
-    for (const words of ["Two-way road", "One-way road", "Low picket fence", "Metal fence + guard post", "Turnstile lights"]) {
+    for (const words of ["Two-way road", "One-way road (NAT gateway)", "Low fence", "Fence + guard", "Turnstile lights"]) {
       assert.ok(legend[1].includes(`<b>${words}</b>`), words);
     }
+    const fenceRow = legend[1].split("<div>").find((row) => row.includes("<b>Fence + guard</b>"));
+    assert.ok(fenceRow.includes("network ACL (fence)"), fenceRow);
   }
 });
 

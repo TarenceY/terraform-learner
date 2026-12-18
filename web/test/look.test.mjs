@@ -111,7 +111,7 @@ const building = (scene, id) => scene.buildings.find((b) => b.id === id);
 test("db's turnstile title lists db_sg and its rules", () => {
   const db = building(guarded, "aws_instance.db");
   const lines = turnstileTitle(db).split("\n");
-  assert.equal(lines[0], "Security groups (ticket gate) of db");
+  assert.equal(lines[0], "Security groups (turnstile) of db");
   assert.equal(lines[1], "In: ~ some · Out: ✕ nothing");
   assert.ok(lines.some((l) => l.startsWith("db_sg (aws_security_group.db_sg)")), lines.join(" | "));
   assert.ok(lines.includes("  in: tcp 5432 from app_sg"), lines.join(" | "));
@@ -121,12 +121,12 @@ test("db's turnstile title lists db_sg and its rules", () => {
 
 test("a server with no security group gets the fallback", () => {
   const bare = { ...building(guarded, "aws_instance.db"), gate: { inbound: "nothing", outbound: "nothing", groups: [] } };
-  assert.equal(turnstileTitle(bare), "Security groups (ticket gate) of db\nIn: ✕ nothing · Out: ✕ nothing\nNo security group: nothing in or out");
+  assert.equal(turnstileTitle(bare), "Security groups (turnstile) of db\nIn: ✕ nothing · Out: ✕ nothing\nNo security group: nothing in or out");
 });
 
 test("db's fence title names its NACL and its rules", () => {
   const lines = fenceTitle(district(guarded, "aws_subnet.db"), guarded.guard_rules).split("\n");
-  assert.equal(lines[0], "Network ACL (zone barrier) aws_network_acl.db: a guard post that checks its rules");
+  assert.equal(lines[0], "Network ACL (fence) aws_network_acl.db: a guard checks its rules");
   assert.ok(lines.includes("In:") && lines.includes("Out:"));
   assert.ok(lines.includes("  105 deny tcp 5432 from 10.0.0.0/16"), lines.join(" | "));
   assert.ok(lines.includes("  100 allow tcp 1024-65535 to 10.0.0.0/16"), lines.join(" | "));
@@ -136,7 +136,7 @@ test("db's fence title names its NACL and its rules", () => {
 test("the default NACL's fence title says it lets everything through", () => {
   assert.equal(
     fenceTitle(district(guarded, "aws_subnet.app"), guarded.guard_rules),
-    "Default network ACL (zone barrier): lets everything through both ways",
+    "Default network ACL (low fence): lets everything through both ways",
   );
 });
 
@@ -167,30 +167,30 @@ test("tripEnd: the destination's turnstile, and a NAT subnet's fence", async () 
 });
 
 // The plain view's NACL label, inside its subnet: two lines, AWS words
-// first, the metro word second (smaller, 11px). Widths are estimated at
-// 0.6em a character: 12px AWS words, 11px metro words.
-const lineWidth = (line) => line.aws.length * 7.2 + (line.metro ? (line.aws ? 3 : 0) * 6.6 + line.metro.length * 6.6 : 0);
+// first, the analogy word second (smaller, 11px). Widths are estimated at
+// 0.6em a character: 12px AWS words, 11px analogy words.
+const lineWidth = (line) => line.aws.length * 7.2 + (line.analogy ? (line.aws ? 3 : 0) * 6.6 + line.analogy.length * 6.6 : 0);
 
-test("fence label: an address that fits goes on line one, the metro word on line two", () => {
-  assert.deepEqual(fenceLabelLines("aws_network_acl.trapped", "guard post", 196), [
-    { aws: "aws_network_acl.trapped", metro: null },
-    { aws: "", metro: "guard post" },
+test("fence label: an address that fits goes on line one, the analogy word on line two", () => {
+  assert.deepEqual(fenceLabelLines("aws_network_acl.trapped", "fence", 196), [
+    { aws: "aws_network_acl.trapped", analogy: null },
+    { aws: "", analogy: "fence" },
   ]);
 });
 
 test("fence label: a long address breaks after its type, the name leads line two", () => {
-  assert.deepEqual(fenceLabelLines("aws_network_acl.egress_blocked", "guard post", 196), [
-    { aws: "aws_network_acl.", metro: null },
-    { aws: "egress_blocked", metro: "guard post" },
+  assert.deepEqual(fenceLabelLines("aws_network_acl.egress_blocked", "fence", 196), [
+    { aws: "aws_network_acl.", analogy: null },
+    { aws: "egress_blocked", analogy: "fence" },
   ]);
 });
 
 test("fence label: never wider than the room, however long the name", () => {
   for (const name of ["a", "precedence", "egress_blocked", "a_really_long_network_acl_name_for_the_private_subnets"]) {
-    const lines = fenceLabelLines(`aws_network_acl.${name}`, "zone barrier", 196);
+    const lines = fenceLabelLines(`aws_network_acl.${name}`, "low fence", 196);
     assert.equal(lines.length, 2, name);
     assert.ok(lines[0].aws.startsWith("aws_network_acl"), name);
-    assert.ok(lines.at(-1).metro, name);
+    assert.ok(lines.at(-1).analogy, name);
     for (const line of lines) assert.ok(lineWidth(line) <= 196, `${name}: ${JSON.stringify(line)} ${lineWidth(line)}`);
   }
 });
