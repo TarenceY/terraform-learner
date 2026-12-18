@@ -4,6 +4,7 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 import { renderPage } from "./pages.mjs";
 import { buildVersion, stampImports } from "./stamp.mjs";
 
@@ -26,6 +27,19 @@ writeFileSync(join(dist, "py", "manifest.json"), JSON.stringify(manifest, null, 
 for (const ex of EXAMPLES) copy(join(repo, "examples", ex, "main.tf"), join(dist, "examples", `${ex}.tf`));
 
 copy(join(web, "style.css"), join(dist, "style.css"));
+
+// The editor is the one bundled module: esbuild overwrites tsc's unbundled
+// dist/js/editor.js with a single self-contained file (before hashing/stamping).
+await build({
+  entryPoints: [join(web, "src/editor.ts")],
+  bundle: true,
+  format: "esm",
+  minify: true,
+  target: "es2022",
+  outfile: join(dist, "js/editor.js"),
+  allowOverwrite: true,
+  legalComments: "none",
+});
 
 // One version for the whole build: a hash of every file the page loads.
 function filesUnder(dir, prefix = "") {

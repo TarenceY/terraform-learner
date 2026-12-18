@@ -514,3 +514,6 @@ svg.iso:not(.built) .build-road .chevron { animation: build-fade 200ms linear bo
 @media (prefers-reduced-motion: reduce) {
   svg.iso [class*="build-"], svg.iso [class*="build-"] * { animation: none !important; }
 }
+
+/* Editor: the block that stops the selected connection. */
+.cm-blocked { background: rgba(239, 68, 68, .18); box-shadow: inset 3px 0 #ef4444; }
