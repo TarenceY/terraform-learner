@@ -1,9 +1,9 @@
 """Turn a config into a scene: JSON the front end only draws.
 
-The page shows it as a metro: each subnet is a station, its route table the
-line map, a 0.0.0.0/0 route the line out of town, the internet gateway the
-mainline interchange, a security group a ticket gate and a NACL a zone
-barrier. Each trip is one connection attempt (a probe). The JSON keeps its
+The page shows it as a town: the VPC is the town, each subnet a neighbourhood,
+an EC2 instance a building, its route table the road signs, a 0.0.0.0/0 route
+the road out of town, the internet gateway the town gate, a NAT gateway an
+exit booth, a security group a turnstile and a NACL a fence. Each trip is one connection attempt (a probe). The JSON keeps its
 original field names (cities, districts, buildings, doors, cars). Every
 verdict here comes from the engine (`reach.to_internet` / `reach.between`);
 this module only arranges the results.
@@ -75,70 +75,71 @@ def _open_ports(model: Model, instance: Resource) -> list[int]:
 # ---------------------------------------------------------------------------
 _EXPLANATIONS = {
     "Subnet": (
-        "This server has no home station: the instance isn't in any subnet, so no "
-        "trip can start from it."
+        "This server isn't in any subnet (it has no neighbourhood), so no trip can "
+        "start from it."
     ),
     "Destination subnet": (
-        "The destination server has no station: that instance isn't in any subnet, "
-        "so no trip can arrive there."
+        "The destination server isn't in any subnet (it has no neighbourhood), so no "
+        "trip can arrive there."
     ),
     "Route table": (
-        "This subnet has no line map of its own (no route table association), so it "
-        "uses the VPC's main route table, which has no line out of town (no route to "
-        "the internet)."
+        "This subnet has no route table (road signs) of its own (no route table "
+        "association), so it uses the VPC's main route table, which has no road out "
+        "of town (no route to the internet)."
     ),
     "Default route": (
-        "The subnet's line map (its route table) has no line out of town (no "
-        "0.0.0.0/0 route), so a trip heading for the internet has no line to ride."
+        "The subnet's route table (its road signs) has no 0.0.0.0/0 route (no road "
+        "out of town), so a trip heading for the internet has no road to take."
     ),
     "Gateway": (
-        "The line out of town (the 0.0.0.0/0 route) doesn't reach a working mainline "
-        "interchange: it doesn't point at an internet gateway or a public NAT gateway."
+        "The 0.0.0.0/0 route (the road out of town) doesn't reach a working internet "
+        "gateway (town gate) or public NAT gateway: it points at neither."
     ),
     "NAT subnet route": (
-        "The NAT gateway is an exit booth inside another subnet. That subnet needs "
-        "its own line out of town (0.0.0.0/0 to an internet gateway), or the booth "
+        "The NAT gateway (exit booth) sits inside another subnet. That subnet needs "
+        "its own road out of town (0.0.0.0/0 to an internet gateway), or the booth "
         "leads nowhere."
     ),
     "NAT subnet NACL": (
-        "The NAT gateway's subnet has a zone barrier (its network ACL) that must let "
-        "the trip in from your subnet and out to the internet, and the reply back "
-        "both ways. A NACL has no memory, so each of those needs its own rule."
+        "The NAT gateway's subnet has a network ACL (its fence) that must let the "
+        "trip in from your subnet and out to the internet, and the reply back both "
+        "ways. A fence has no memory, so each of those needs its own rule."
     ),
     "Same VPC": (
-        "The two servers are in different metros (VPCs). Two metros aren't linked "
-        "unless you connect them (VPC peering or a transit gateway), and tfsandbox "
-        "can't check those links yet."
+        "The two servers are in different VPCs: two separate towns with no road "
+        "between them unless you link them (VPC peering or a transit gateway), and "
+        "tfsandbox can't check those links yet."
     ),
     "Security group": (
-        "The server's ticket gate (its security group) won't let this trip out: no "
-        "outbound rule allows this port to this destination. A ticket gate remembers "
+        "The server's security group (its turnstile) won't let this trip out: no "
+        "outbound rule allows this port to this destination. A turnstile remembers "
         "you, so once a trip is let out its reply comes back in without a rule."
     ),
     "Security group (destination)": (
-        "The destination's ticket gate (its security group) won't let this trip in: "
-        "no inbound rule allows this port from where the trip started. A ticket gate "
+        "The destination's security group (its turnstile) won't let this trip in: "
+        "no inbound rule allows this port from where the trip started. A turnstile "
         "remembers you, so the reply would need no rule of its own."
     ),
     "NACL": (
-        "The subnet's zone barrier (its network ACL) stopped this trip. A zone barrier "
-        "has no memory: letting the request out does not mean it will let the reply "
-        "back in. The reply needs its own rule, on the reply ports 1024-65535. This is "
-        "where the metro picture bends: in real AWS the reply is a separate stream of "
-        "packets, not the same passenger riding home."
+        "The subnet's network ACL (its fence) stopped this trip. A fence has no "
+        "memory: letting the request out does not mean it will let the reply back "
+        "in. The reply needs its own rule, on the reply ports 1024-65535. This is "
+        "where the town picture bends: in real AWS the reply is a separate stream of "
+        "packets, not the same traveller coming home."
     ),
     "NACL (destination)": (
-        "The destination subnet's zone barrier (its network ACL) stopped this trip. A "
-        "zone barrier has no memory: letting the request in does not mean it will let "
-        "the reply back out. The reply needs its own rule, on the reply ports "
-        "1024-65535. This is where the metro picture bends: in real AWS the reply is a "
-        "separate stream of packets, not the same passenger riding home."
+        "The destination subnet's network ACL (its fence) stopped this trip. A fence "
+        "has no memory: letting the request in does not mean it will let the reply "
+        "back out. The reply needs its own rule, on the reply ports 1024-65535. This "
+        "is where the town picture bends: in real AWS the reply is a separate stream "
+        "of packets, not the same traveller coming home."
     ),
 }
 
 
 def explain(gate: Gate) -> str:
-    """The plain-English reason a gate stopped a trip, in the metro picture."""
+    """The plain-English reason a gate stopped a trip: the AWS term first, the
+    town analogy in brackets."""
     return _EXPLANATIONS.get(gate.name, gate.detail)
 
 
@@ -264,6 +265,11 @@ def _gateways(model: Model, districts: list[dict[str, Any]]) -> list[dict[str, A
     return out
 
 
+def _private_ip(instance: Resource) -> str | None:
+    ip = instance.values.get("private_ip")
+    return ip if isinstance(ip, str) else None
+
+
 def _building(model: Model, result: HclResult, instance: Resource) -> dict[str, Any]:
     addresses = list(instance.refs.get("vpc_security_group_ids", []))
     sgs = [sg for sg in (model.get(a) for a in addresses) if sg is not None]
@@ -281,6 +287,7 @@ def _building(model: Model, result: HclResult, instance: Resource) -> dict[str, 
         "id": instance.address,
         "district": model.ref(instance.address, "subnet_id"),
         "label": _label(instance),
+        "private_ip": _private_ip(instance),
         "doors": addresses,
         "gate": {
             "inbound": describe.sg_light(model, sgs, "ingress"),

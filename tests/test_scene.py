@@ -1,6 +1,7 @@
 """The scene model (tfsandbox/scene.py): a config as districts, buildings
 and cars, in JSON the front end only draws."""
 
+import json
 import re
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from tfsandbox.hcl import model_from_hcl
 from tfsandbox.model import load_plan
 from tfsandbox.reach import to_internet
 from tfsandbox.scene import _EXPLANATIONS, build_scene, probes_for
+from tfsandbox.web import run
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -46,7 +48,7 @@ def test_city_and_building_fields(s):
     assert {k: web[k] for k in ("id", "district", "label", "doors")} == {
         "id": "aws_instance.web", "district": "aws_subnet.public", "label": "web",
         "doors": ["aws_security_group.web_sg"]}
-    assert set(web) == {"id", "district", "label", "doors", "gate"}
+    assert set(web) == {"id", "district", "label", "private_ip", "doors", "gate"}
 
 
 def test_internet_probes(s):
@@ -122,27 +124,78 @@ def test_internet_gate_subjects():
 GATES = {"Subnet", "Destination subnet", "Route table", "Default route", "Gateway",
          "Same VPC", "Security group", "Security group (destination)", "NACL",
          "NACL (destination)", "NAT subnet route", "NAT subnet NACL"}
-CITY_WORDS = re.compile(r"\b(doors?|guards?|roads?|cars?|districts?|city|cities|"
-                        r"buildings?|streets?|bridges?)\b", re.I)
+STALE = re.compile(r"\b(metros?|ticket gates?|zone barriers?|line map|mainline interchange|"
+                   r"home station|station zone|guard posts?|line out of town|destination station)\b",
+                   re.I)
+
+AWS_THEN_ANALOGY = {
+    "Route table": ("route table", "road signs"),
+    "Default route": ("0.0.0.0/0 route", "road out of town"),
+    "Gateway": ("internet gateway", "town gate"),
+    "NAT subnet route": ("NAT gateway", "exit booth"),
+    "NAT subnet NACL": ("network ACL", "fence"),
+    "Same VPC": ("VPC", "town"),
+    "Security group": ("security group", "turnstile"),
+    "Security group (destination)": ("security group", "turnstile"),
+    "NACL": ("network ACL", "fence"),
+    "NACL (destination)": ("network ACL", "fence"),
+}
 
 
 def test_every_gate_has_an_explanation():
     assert set(_EXPLANATIONS) == GATES
 
 
-def test_explanations_use_metro_words_only():
+def test_explanations_use_no_stale_words():
     for gate, text in _EXPLANATIONS.items():
-        found = CITY_WORDS.search(text)
+        found = STALE.search(text)
         assert not found, (gate, found and found.group())
 
 
-def test_explanations_name_the_aws_term():
-    assert "ticket gate" in _EXPLANATIONS["Security group"].lower()
-    assert "security group" in _EXPLANATIONS["Security group"].lower()
+def test_explanations_name_aws_term_then_analogy():
+    for gate, (aws, analogy) in AWS_THEN_ANALOGY.items():
+        low = _EXPLANATIONS[gate].lower()
+        assert aws.lower() in low and analogy in low, gate
+        assert low.index(aws.lower()) < low.index(analogy), gate
+
+
+def test_nacl_explanations_keep_the_reply_ports():
     for gate in ("NACL", "NACL (destination)"):
         text = _EXPLANATIONS[gate]
-        assert "zone barrier" in text.lower() and "network ACL" in text
         assert "1024-65535" in text and "picture bends" in text
+
+
+@pytest.mark.parametrize("name", ["three-tier", "guarded-db", "broken-net", "nacl-trap"])
+def test_scene_output_has_no_stale_words(name):
+    out = json.dumps(json.loads(run(example_tf(name))))
+    found = STALE.search(out)
+    assert not found, found and found.group()
+
+
+PRIVATE_IP_TF = """
+resource "aws_vpc" "v" { cidr_block = "10.0.0.0/16" }
+resource "aws_subnet" "s" {
+  vpc_id     = aws_vpc.v.id
+  cidr_block = "10.0.3.0/24"
+}
+resource "aws_instance" "fixed" {
+  ami           = "ami-1"
+  instance_type = "t3.micro"
+  subnet_id     = aws_subnet.s.id
+  private_ip    = "10.0.3.10"
+}
+resource "aws_instance" "any" {
+  ami           = "ami-1"
+  instance_type = "t3.micro"
+  subnet_id     = aws_subnet.s.id
+}
+"""
+
+
+def test_building_private_ip():
+    by = {b["id"]: b for b in build_scene(model_from_hcl(PRIVATE_IP_TF))["buildings"]}
+    assert by["aws_instance.fixed"]["private_ip"] == "10.0.3.10"
+    assert by["aws_instance.any"]["private_ip"] is None
 
 
 # ---------------------------------------------------------------------------
