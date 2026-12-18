@@ -4,7 +4,7 @@
 // until "Copy to edit" makes it the draft. On an error the last good map
 // stays on screen with a banner saying what's wrong.
 
-import { renderBoard } from "./board.js";
+import { renderConnections } from "./connections.js";
 import { attachHoverCard } from "./card.js";
 import { createEditor } from "./editor.js";
 import { BUTTON_STEP, attachCamera, refitAfterRedraw, type Box, type Camera } from "./camera.js";
@@ -62,8 +62,12 @@ const notes = $<HTMLDivElement>("notes");
 const toggleCode = $<HTMLButtonElement>("toggle-code");
 const showCode = $<HTMLButtonElement>("show-code");
 const mainEl = document.querySelector("main") as HTMLElement;
-// The connections under the map (still drawn as the line board for now).
-const board = document.querySelector("#connections .connections-body") as HTMLDivElement;
+// The connections table under the map ("Add a connection" follows it in the page).
+const connectionsBody = ((): HTMLElement => {
+  const found = document.querySelector<HTMLElement>("#connections .connections-body");
+  if (!found) throw new Error("missing #connections .connections-body");
+  return found;
+})();
 const status = $<HTMLDivElement>("status");
 const form = $<HTMLFormElement>("custom");
 const customSource = $<HTMLSelectElement>("custom-source");
@@ -183,14 +187,14 @@ function draw(): void {
     clearRoom(svg);
     roomShown = null;
     svg.replaceChildren();
-    board.replaceChildren();
+    connectionsBody.replaceChildren();
     renderPanel(panel, null, sceneText);
     return;
   }
   const current = scene;
   drawMap();
-  renderBoard(
-    board,
+  renderConnections(
+    connectionsBody,
     current,
     portColours(current),
     view.selected,

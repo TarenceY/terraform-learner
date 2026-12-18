@@ -1,8 +1,8 @@
-// The line board: one lane per trip (connection attempt). A lane's stations
-// are the engine's checks in the order the engine runs them, so the line
-// stops (✕) at the first "no" and the stations after it are greyed out:
-// the engine never reached them. Each station has the AWS term it checks and
-// the analogy word the map draws for it.
+// The data behind the connections table and the panel's checks in order: one
+// lane per trip (connection attempt). A lane's stations are the engine's
+// checks in the order the engine runs them, so the trip stops (✕) at the
+// first "no" and the stations after it were never reached. Each station has
+// the AWS term it checks and the analogy word the map draws for it.
 
 import type { Scene } from "./types.js";
 
@@ -60,6 +60,13 @@ export function stationFor(gate: string, kind: Lane["kind"] = "internet"): { aws
   return spec ? { aws: spec[1], analogy: spec[2] } : { aws: "", analogy: gate };
 }
 
+// A station written for a person: "Security group out (turnstile out)".
+export function stationName(gate: string, kind: Lane["kind"]): string {
+  const { aws, analogy } = stationFor(gate, kind);
+  const term = aws ? aws[0].toUpperCase() + aws.slice(1) : gate;
+  return aws ? `${term} (${analogy})` : term;
+}
+
 export function boardLanes(scene: Scene): Lane[] {
   const labels: Record<string, string> = { internet: "internet" };
   for (const b of scene.buildings) labels[b.id] = b.label;
@@ -87,126 +94,4 @@ export function boardLanes(scene: Scene): Lane[] {
       }),
     };
   });
-}
-
-// ---------------------------------------------------------------------------
-// drawing
-// ---------------------------------------------------------------------------
-function node<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text !== undefined) n.textContent = text;
-  return n;
-}
-
-export function renderBoard(
-  el: HTMLElement,
-  scene: Scene,
-  colours: Record<number, string>,
-  selected: string | null,
-  filter: { title: string; ids: string[] } | null,
-  onSelect: (carId: string) => void,
-  onShowAll: () => void,
-  onHover: (carId: string | null) => void,
-): void {
-  el.replaceChildren();
-  const all = boardLanes(scene);
-  const lanes = filter ? all.filter((l) => filter.ids.includes(l.id)) : all;
-  const stopped = all.filter((l) => !l.reachable).length;
-
-  const head = node("div", "board-head");
-  if (filter) {
-    head.append(`${filter.title}: ${lanes.length}. `);
-    const button = node("button", undefined, "Show every trip");
-    button.type = "button";
-    button.addEventListener("click", onShowAll);
-    head.append(button);
-  } else {
-    head.append(
-      node("strong", "count ok", `${all.length - stopped} arrive`),
-      node("strong", "count blocked", `${stopped} stopped`),
-    );
-  }
-  el.appendChild(head);
-
-  const sections: [Lane["kind"], string, StationSpec[]][] = [
-    ["internet", "To the internet", INTERNET_STATIONS],
-    ["pair", "Between your servers", PAIR_STATIONS],
-  ];
-  for (const [kind, title, specs] of sections) {
-    const own = lanes.filter((l) => l.kind === kind);
-    if (!own.length) continue;
-    const section = node("section", `board-section ${kind}`);
-    section.style.setProperty("--stations", String(specs.length));
-    section.append(node("h3", undefined, title));
-
-    const header = node("div", "lane lane-header");
-    header.append(node("span", "lane-label", "Trip"));
-    const track = node("span", "track");
-    for (const [, aws, analogy] of specs) {
-      const cell = node("span", "station-name");
-      cell.append(node("span", undefined, aws), node("small", undefined, analogy));
-      track.append(cell);
-    }
-    const end = node("span", "station-name terminus-name", "End");
-    end.title = "Arrives at the destination";
-    track.append(end);
-    header.append(track, node("span", "lane-outcome", "Result"));
-    section.append(header);
-
-    let lastSource = "";
-    for (const lane of own) {
-      if (lane.source !== lastSource) {
-        section.append(node("div", "lane-group", `from ${lane.sourceLabel}`));
-        lastSource = lane.source;
-      }
-      section.append(drawLane(lane, colours[lane.port] ?? "#57534e", lane.id === selected, onSelect, onHover));
-    }
-    el.appendChild(section);
-  }
-}
-
-function drawLane(
-  lane: Lane,
-  colour: string,
-  isSelected: boolean,
-  onSelect: (id: string) => void,
-  onHover: (id: string | null) => void,
-): HTMLElement {
-  const row = node("button", `lane${lane.reachable ? " ok" : " blocked"}${isSelected ? " selected" : ""}`);
-  row.type = "button";
-  row.dataset.trip = lane.id;
-  row.style.setProperty("--line", colour);
-  row.addEventListener("click", () => onSelect(lane.id));
-  // Hovering or focusing a lane previews its route on the map.
-  row.addEventListener("mouseenter", () => onHover(lane.id));
-  row.addEventListener("mouseleave", () => onHover(null));
-  row.addEventListener("focus", () => onHover(lane.id));
-  row.addEventListener("blur", () => onHover(null));
-
-  const label = node("span", "lane-label");
-  label.append(node("span", "lane-swatch"), `${lane.sourceLabel} → ${lane.destinationLabel}:${lane.port}`);
-
-  const track = node("span", "track");
-  for (const station of lane.stations) {
-    const cell = node("span", `stop ${station.state}`);
-    cell.title = `${station.aws} (${station.analogy}): ${
-      station.state === "unreached" ? "not checked: the trip stopped earlier"
-        : station.state === "skipped" ? "not needed: this trip doesn't go through it"
-        : station.detail ?? ""
-    }`;
-    if (station.state !== "skipped") cell.append(node("span", "dot", station.state === "stopped" ? "✕" : ""));
-    track.append(cell);
-  }
-  const terminus = node("span", `stop terminus ${lane.reachable ? "passed" : "unreached"}`);
-  terminus.append(node("span", "dot", lane.reachable ? "▶" : ""));
-  terminus.title = lane.reachable ? `Arrives at ${lane.destinationLabel}` : "Never arrives";
-  track.append(terminus);
-
-  const stoppedAt = lane.stations.find((s) => s.state === "stopped");
-  const outcome = node("span", "lane-outcome", lane.reachable ? "✓ arrives" : `✕ ${stoppedAt?.aws}`);
-  if (stoppedAt) outcome.append(node("small", undefined, stoppedAt.analogy));
-
-  row.append(label, track, outcome);
-  return row;
 }
