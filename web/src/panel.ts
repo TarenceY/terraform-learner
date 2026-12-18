@@ -1,8 +1,7 @@
-// The right-hand panel, short by default. The headline says where the trip
-// stopped and what stopped it; everything else (the fix, the Terraform, the
-// longer explanation, every check) sits in dropdowns.
+// The right-hand panel: the selected connection, where it stopped and why,
+// the checks in the order the engine runs them, then the fix and the analogy.
 
-import { stationFor } from "./board.js";
+import { boardLanes, stationName } from "./board.js";
 import { LIGHT, fenceStyle } from "./look.js";
 import type { Car, Scene } from "./types.js";
 import type { Inspect } from "./view.js";
@@ -57,31 +56,61 @@ export function gateDetails(scene: Scene, target: Inspect): GateDetails | null {
   };
 }
 
-// One plain sentence per stop: AWS words, with the town analogy where it helps.
-export const SHORT_WHY: Record<string, string> = {
-  Subnet: "This server isn't in any subnet, so it has no neighbourhood to leave from.",
-  "Destination subnet": "The destination server isn't in any subnet, so there's no neighbourhood to arrive at.",
-  "Route table": "This subnet has no route table of its own, so there's no road out to the internet.",
-  "Default route": "The route table has no 0.0.0.0/0 route: no road leaves town.",
-  Gateway: "The 0.0.0.0/0 route doesn't lead to a working internet gateway.",
-  "NAT subnet route": "The NAT gateway's own subnet has no route to an internet gateway, so the exit leads nowhere.",
-  "NAT subnet NACL": "The network ACL on the NAT gateway's subnet blocked it, on the way through or on the way back.",
-  "Same VPC": "The servers are in different VPCs: two separate towns with no road between them.",
-  "Security group": "The security group lets nothing out on this port to this destination.",
-  "Security group (destination)": "The destination's security group lets nothing in on this port from here.",
-  NACL: "The network ACL blocked it. It has no memory, so the reply needs its own rule too.",
-  "NACL (destination)": "The destination's network ACL blocked it. It has no memory, so the reply needs its own rule too.",
+const buildingLabel = (scene: Scene, id: string): string =>
+  id === "internet" ? "internet" : (scene.buildings.find((b) => b.id === id)?.label ?? id);
+
+const subnetLabel = (scene: Scene, id: string): string => {
+  const b = scene.buildings.find((x) => x.id === id);
+  return scene.districts.find((d) => d.id === b?.district)?.label ?? buildingLabel(scene, id);
 };
+
+// The headline of a connection: where it stopped, AWS term first, analogy in brackets.
+export function verdictLine(car: Car, scene: Scene): string {
+  const b = car.blocked;
+  if (!b) return "✓ Arrives";
+  const src = buildingLabel(scene, car.source);
+  const dst = buildingLabel(scene, car.destination);
+  const srcSubnet = subnetLabel(scene, car.source);
+  const dstSubnet = subnetLabel(scene, car.destination);
+  switch (b.gate) {
+    case "Subnet": return `✕ Blocked: ${src} isn't in a subnet (neighbourhood)`;
+    case "Destination subnet": return `✕ Blocked: ${dst} isn't in a subnet (neighbourhood)`;
+    case "Route table": return `✕ Blocked at ${srcSubnet}'s route table (road signs)`;
+    case "Default route": return `✕ Blocked at ${srcSubnet}'s 0.0.0.0/0 route (road out of town)`;
+    case "Gateway": return "✕ Blocked at the internet gateway (town gate)";
+    case "NAT subnet route": return "✕ Blocked at the NAT gateway (exit booth): its subnet has no route out";
+    case "NAT subnet NACL": return "✕ Blocked at the NAT gateway's network ACL (fence)";
+    case "Same VPC": return "✕ Blocked: the two servers are in different VPCs (towns)";
+    case "Security group": return `✕ Blocked at ${src}'s security group (turnstile)`;
+    case "Security group (destination)": return `✕ Blocked at ${dst}'s security group (turnstile)`;
+    case "NACL": return `✕ Blocked at ${srcSubnet}'s network ACL (fence)`;
+    case "NACL (destination)": return `✕ Blocked at ${dstSubnet}'s network ACL (fence)`;
+    default: return `✕ Blocked at ${b.gate}`;
+  }
+}
+
+// What the editor shows for a blocked connection, or why it shows nothing.
+export function codePointer(car: Car): string | null {
+  const b = car.blocked;
+  if (!b) return null;
+  if (b.lines) return `Highlighted in the editor: ${b.subject}, lines ${b.lines[0]}–${b.lines[1]}.`;
+  switch (b.gate) {
+    case "Route table":
+      return "This subnet has no route table association, so there's no block to highlight: it uses the VPC's main route table.";
+    case "Same VPC":
+      return "The two VPCs aren't linked anywhere in your Terraform, so there's no block to highlight.";
+    case "Gateway":
+      return "The 0.0.0.0/0 route points at no internet gateway in your Terraform, so there's no block to highlight.";
+    default:
+      return "There's no block in your Terraform to highlight for this check.";
+  }
+}
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
   if (text !== undefined) n.textContent = text;
   if (cls) n.className = cls;
   return n;
-}
-
-function short(address: string): string {
-  return address === "internet" ? "internet" : address.split(".").slice(1).join(".") || address;
 }
 
 function dropdown(title: string, open = false): HTMLDetailsElement {
@@ -121,61 +150,56 @@ function renderGate(el: HTMLElement, d: GateDetails, sourceText: string): void {
   }
 }
 
-export function renderPanel(el: HTMLElement, car: Car | null, sourceText: string, gate: GateDetails | null = null): void {
+const MARK = { passed: "✓ ", stopped: "✕ ", unreached: "not reached " } as const;
+
+function checksList(scene: Scene, car: Car): HTMLOListElement {
+  const lane = boardLanes(scene).find((l) => l.id === car.id);
+  const list = node("ol", undefined, "checks");
+  for (const st of lane?.stations ?? []) {
+    if (st.state === "skipped") continue;
+    const item = node("li", undefined, st.state);
+    item.append(node("span", MARK[st.state], "mark"), document.createTextNode(stationName(st.gate, lane!.kind)));
+    if (st.detail) item.append(node("small", st.detail));
+    list.append(item);
+  }
+  return list;
+}
+
+export function renderPanel(el: HTMLElement, car: Car | null, scene: Scene | null, sourceText: string, gate: GateDetails | null = null): void {
   el.replaceChildren();
   if (gate && !car) {
     renderGate(el, gate, sourceText);
     return;
   }
-  if (!car) {
-    el.append(node("h2", "Pick a trip"), node("p", "Click a lane, or a red ✕ on the map.", "muted"));
+  if (!car || !scene) {
+    el.append(node("h2", "Pick a connection"), node("p", "Click a row in the table, or a red ✕ on the map.", "muted"));
     return;
   }
 
-  el.append(node("h2", `${short(car.source)} → ${short(car.destination)} : ${car.port}`));
-  const kind = car.destination === "internet" ? "internet" : "pair";
-
+  el.append(
+    node("p", "Selected connection", "eyebrow"),
+    node("h2", `${buildingLabel(scene, car.source)} → ${buildingLabel(scene, car.destination)} : ${car.port}`),
+    node("p", verdictLine(car, scene), car.blocked ? "verdict blocked" : "verdict ok"),
+  );
   const b = car.blocked;
   if (!b) {
-    el.append(node("p", "✓ Arrives", "verdict ok"), node("p", "Every check on the way allows it.", "lead"));
+    el.append(node("p", "Every check on the way allows it.", "lead"));
   } else {
-    const station = stationFor(b.gate, kind);
-    const verdict = node("p", undefined, "verdict blocked");
-    verdict.append(`✕ Stopped at the ${station.aws}`, node("small", station.analogy));
-    el.append(verdict, node("p", SHORT_WHY[b.gate] ?? b.detail, "lead"));
-    if (b.subject) {
-      el.append(node("p", `${b.subject}${b.lines ? `  ·  lines ${b.lines[0]}-${b.lines[1]}` : ""}`, "culprit"));
-    }
-
-    if (b.fix) {
-      const fix = dropdown("How to fix it", true);
-      fix.append(node("p", b.fix));
-      el.append(fix);
-    }
-
-    if (b.subject && b.lines) {
-      const code = dropdown("Show the Terraform");
-      code.append(codeBlock(sourceText, b.lines));
-      el.append(code);
-    }
-
-    const why = dropdown("Explain it in more detail");
-    why.append(node("p", b.explanation), node("p", b.detail, "muted"));
-    el.append(why);
+    el.append(node("p", b.explanation, "lead"));
+    const pointer = codePointer(car);
+    if (pointer) el.append(node("p", pointer, "culprit"));
   }
 
-  const checks = dropdown(`Every check (${car.checks.length})`);
-  const list = node("ul", undefined, "checks");
-  for (const check of car.checks) {
-    const item = node("li", undefined, check.passed ? "pass" : "fail");
-    const station = stationFor(check.gate, kind);
-    item.append(
-      node("span", check.passed ? "✓ " : "✕ ", "mark"),
-      node("strong", station.aws),
-      document.createTextNode(` (${station.analogy}): ${check.detail}`),
-    );
-    list.appendChild(item);
+  el.append(node("h3", "The checks, in order", "checks-heading"), checksList(scene, car));
+
+  if (b?.fix) {
+    const fix = dropdown("How to fix it", true);
+    fix.append(node("p", b.fix));
+    el.append(fix);
   }
-  checks.append(list);
-  el.append(checks);
+  if (b?.analogy) {
+    const think = dropdown("Think of it like…");
+    think.append(node("p", b.analogy));
+    el.append(think);
+  }
 }

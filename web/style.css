@@ -381,6 +381,8 @@ svg.train-running .route .stop-mark { visibility: hidden; }
 .panel p { margin: 6px 0; line-height: 1.45; font-size: .9rem; }
 .verdict { font-size: 1.25rem !important; font-weight: 700; margin: 4px 0 !important; }
 .verdict small { display: block; font-size: .8rem; font-weight: 400; color: var(--muted); }
+.panel .eyebrow { margin: 0 0 2px; font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.panel .checks-heading { margin: 14px 0 6px; font-size: .85rem; }
 .verdict.ok { color: var(--ok); }
 .verdict.blocked { color: var(--block); }
 .lead { color: #374151; }
@@ -394,8 +396,12 @@ details.more[open] summary { margin-bottom: 4px; }
 .code .line-no { color: #64748b; }
 .checks { list-style: none; padding: 0; margin: 0; font-size: .8rem; }
 .checks li { margin: 4px 0; line-height: 1.35; }
-.checks .pass .mark { color: var(--ok); }
-.checks .fail .mark { color: var(--block); }
+.checks .passed .mark, .checks .pass .mark { color: var(--ok); }
+.checks .stopped, .checks .fail .mark { color: var(--block); }
+.checks .stopped .mark { font-weight: 700; }
+.checks .unreached { color: #9ca3af; }
+ol.checks small { display: block; color: var(--muted); font-size: .75rem; }
+ol.checks .unreached small { color: #9ca3af; }
 
 /* keyboard focus */
 .map-toolbar button:focus-visible,

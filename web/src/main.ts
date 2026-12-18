@@ -188,7 +188,7 @@ function draw(): void {
     roomShown = null;
     svg.replaceChildren();
     connectionsBody.replaceChildren();
-    renderPanel(panel, null, sceneText);
+    renderPanel(panel, null, null, sceneText);
     return;
   }
   const current = scene;
@@ -219,7 +219,7 @@ function draw(): void {
       if ((hovered ?? view.selected) !== drawnRoute) drawMap();
     },
   );
-  renderPanel(panel, selectedCar(), sceneText, view.inspect ? gateDetails(current, view.inspect) : null);
+  renderPanel(panel, selectedCar(), current, sceneText, view.inspect ? gateDetails(current, view.inspect) : null);
 }
 
 // Whether this draw builds the city: only when the network is new, in City,
