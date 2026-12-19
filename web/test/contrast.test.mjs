@@ -4,8 +4,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { SURFACES, MAP_GROUND, ARRIVED } from "../dist/js/palette.js";
 
-const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "style.css"), "utf8");
+// Comments stripped, so a rule's selector list is exactly what precedes its brace.
+const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "style.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
 function lum(hex) {
   const n = parseInt(hex.slice(1), 16);
@@ -70,4 +72,57 @@ test("the focused editor shows a ring that stands out on the dark editor", () =>
   assert.doesNotMatch(rule[1], /outline:\s*none/);
   const colour = rule[1].match(/outline:[^;]*(#[0-9a-fA-F]{6})/)[1];
   assert.ok(ratio(colour, "#282c34") >= 3, colour);
+});
+
+// Map text sits on the ground, the VPC floor, both subnet tops and white.
+const MAP_TEXT = [
+  "svg.iso .internet-label", "svg.iso .city-label", "svg.iso .city-label .aws", "svg.iso .city-label .analogy",
+  "svg.iso .district-label", "svg.iso .district-kind .aws", "svg.iso .district-cidr", "svg.iso .building-label",
+  "svg.iso .sg-label", "svg.iso .gate-label", "svg.iso .booth-label", "svg.iso .analogy-label",
+  "svg.iso .road-label.local", "svg.iso .road-label.igw", "svg.iso .road-label.nat",
+  "svg .look-inside-label",
+  "svg.flat .internet-label", "svg.flat .city-label", "svg.flat .district-label", "svg.flat .district-cidr",
+  "svg.flat .small-label", "svg.flat .aws-analogy .aws", "svg.flat .aws-analogy .analogy",
+  "svg.flat .booth-label", "svg.flat .analogy-label",
+  "svg.flat .road-label.local", "svg.flat .road-label.igw", "svg.flat .road-label.nat", "svg.flat .building-label",
+  "svg.room .room-title.in .aws", "svg.room .room-title.out .aws", "svg.room .room-title .analogy",
+  "svg.room .room-header .aws", "svg.room .room-header .analogy", "svg.room .plaque-text", "svg.room .room-empty",
+  "svg.room .missing-text", "svg.room.through .plaque.lit .plaque-text", "svg.room .room-back-text",
+];
+for (const selector of MAP_TEXT) {
+  test(`${selector} reads on every map surface`, () => {
+    const colour = declared(selector, "fill");
+    for (const [name, bg] of Object.entries(SURFACES)) {
+      assert.ok(ratio(colour, bg) >= 4.5, `${colour} on ${name} ${bg}: ${ratio(colour, bg).toFixed(2)}`);
+    }
+  });
+}
+
+test("the map sits on a light, gridded ground", () => {
+  assert.equal(declared(".map-scroll", "background-color"), MAP_GROUND);
+  const rule = css.match(/\.map-scroll\s*\{([^}]*)\}/)[1];
+  assert.ok(rule.includes("linear-gradient(var(--map-grid)"));
+  assert.ok(!rule.includes("var(--night)"));
+});
+
+test("every map label keeps a white halo", () => {
+  assert.equal(declared("svg.iso text", "stroke"), "#ffffff");
+  assert.equal(declared("svg.flat text", "stroke"), "#ffffff");
+});
+
+test("map focus rings, the arrived trail and road beds show 3:1 on the ground", () => {
+  for (const colour of [
+    declared(":root", "--map-focus"), declared(":root", "--arrived"),
+    declared("svg.iso .road.local .road-bed", "stroke"), declared("svg.flat .road.local .road-bed", "stroke"),
+  ]) {
+    assert.ok(ratio(colour, MAP_GROUND) >= 3, `${colour}: ${ratio(colour, MAP_GROUND).toFixed(2)}`);
+  }
+});
+
+test("--arrived is the palette's ARRIVED", () => {
+  assert.equal(declared(":root", "--arrived"), ARRIVED);
+});
+
+test("no map rule still paints the old yellow ring", () => {
+  assert.doesNotMatch(css, /#facc15/i);
 });
