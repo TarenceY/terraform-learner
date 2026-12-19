@@ -82,7 +82,7 @@ const MAP_TEXT = [
   "svg.iso .road-label.local", "svg.iso .road-label.igw", "svg.iso .road-label.nat",
   "svg .look-inside-label",
   "svg.flat .internet-label", "svg.flat .city-label", "svg.flat .district-label", "svg.flat .district-cidr",
-  "svg.flat .small-label", "svg.flat .aws-analogy .aws", "svg.flat .gate-words .aws", "svg.flat .aws-analogy .analogy",
+  "svg.flat .small-label", "svg.flat .aws-analogy .aws", "svg.flat .aws-analogy.gate-words .aws", "svg.flat .aws-analogy .analogy",
   "svg.flat .booth-label", "svg.flat .analogy-label",
   "svg.flat .road-label.local", "svg.flat .road-label.igw", "svg.flat .road-label.nat", "svg.flat .building-label",
   "svg.room .room-title.in .aws", "svg.room .room-title.out .aws", "svg.room .room-title .analogy",
