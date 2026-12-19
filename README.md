@@ -32,10 +32,15 @@ table (road signs), 0.0.0.0/0 route (road out of town), internet gateway
 (town gate), NAT gateway (exit booth). The internet is a globe whose label
 never fades.
 
-Everything is on one page, **Explore** (`explore.html`), with three columns:
-the Terraform on the left, the map and a connections table in the middle,
-and a panel on the right. (`index.html` and `examples.html` are small pages
-that send you on to it.)
+The site opens on a short **home page** (`index.html`): what CloudVane does,
+a picture of the three-tier example drawn by the real 3D map (made when the
+site is built, so the page runs no script and loads no engine), three steps,
+and two ways in: **Open the explorer** and **Try the three-tier example**.
+
+The work happens on **Explore** (`explore.html`), with three columns: the
+Terraform on the left, the map and a connections table in the middle, and a
+panel on the right. (`examples.html` is a small page that sends you on to
+Explore with three-tier picked.)
 
 - **The Terraform** is a code editor with HCL colouring. The picker in the
   header chooses what it shows: "Your Terraform" (editable; your text is
