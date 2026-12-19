@@ -50,6 +50,16 @@ function access(readOnly: boolean): Extension {
   return [EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly), EditorView.contentAttributes.of(readOnly ? { tabindex: "0" } : {})];
 }
 
+// The editor's colours are the page's: --surface, --line, --raised. One Dark keeps its syntax colours.
+export const editorTheme: Extension = EditorView.theme({
+  "&": { backgroundColor: "#0F1522" },
+  ".cm-gutters": { backgroundColor: "#0F1522", borderRight: "1px solid #1C2433" },
+  ".cm-scroller": { fontFamily: '"JetBrains Mono", ui-monospace, monospace' },
+  ".cm-content": { fontFamily: '"JetBrains Mono", ui-monospace, monospace' },
+  ".cm-activeLine": { backgroundColor: "#131B2B" },
+  ".cm-activeLineGutter": { backgroundColor: "#131B2B" },
+}, { dark: true });
+
 export function createEditor(parent: HTMLElement, options: { label: string; onChange: (text: string) => void }): CodeEditor {
   const accessibility = new Compartment();
   const undoHistory = new Compartment(); // emptied by setText: undo never goes back past new text
@@ -63,6 +73,7 @@ export function createEditor(parent: HTMLElement, options: { label: string; onCh
         keymap.of([...defaultKeymap, ...historyKeymap]),
         hcl(),
         oneDark,
+        editorTheme,
         EditorView.contentAttributes.of({ "aria-label": options.label }),
         accessibility.of(access(false)),
         blockedField,

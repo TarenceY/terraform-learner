@@ -147,3 +147,11 @@ test("a read-only editor is a tab stop", () => {
   editor.setReadOnly(false);
   assert.equal(content.getAttribute("contenteditable"), "true");
 });
+
+test("the editor uses the surface colour and JetBrains Mono", () => {
+  make("a");
+  const rules = [...document.querySelectorAll("style")].map((e) => e.textContent).join("\n").toLowerCase();
+  assert.ok(rules.includes("#0f1522"), "the surface colour is in the editor's theme");
+  assert.ok(rules.includes("#1c2433"), "the gutter border is --line");
+  assert.ok(rules.includes('"jetbrains mono"'), "the mono font");
+});

@@ -15,6 +15,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "..", "dist");
 const template = readFileSync(join(here, "..", "page.html"), "utf8");
 const page = renderPage(template, "abc1234567");
+const BRAND = '<h1><a href="index.html" class="brand"><img src="brand/cloudvane-logo.svg" alt="CloudVane" height="32"></a></h1>';
 const FOOTER = "Shows only what your Terraform can prove: whether traffic is allowed, and where it stops. It doesn't measure load, speed or cost.";
 
 test("Explore is the one page, and it's marked here", () => {
@@ -112,7 +113,26 @@ test("compiled scripts use no leftover words in their strings", () => {
 
 test("the site is called CloudVane", () => {
   assert.match(page, /<title>[^<]*CloudVane[^<]*<\/title>/);
-  assert.match(page, /<h1>CloudVane<\/h1>/);
+  assert.ok(page.includes(BRAND));
+});
+
+test("every page has the favicon", () => {
+  const icon = '<link rel="icon" href="favicon.svg" type="image/svg+xml">';
+  assert.ok(page.includes(icon));
+  assert.ok(home.includes(icon));
+});
+
+test("the header's logo is the brand file, unchanged", () => {
+  for (const html of [page, home]) {
+    const img = html.match(/<header>[\s\S]*?<img ([^>]*)>/)[1];
+    assert.match(img, /src="brand\/cloudvane-logo\.svg"/);
+    assert.match(img, /alt="CloudVane"/);
+    assert.match(img, /height="32"/);
+  }
+  assert.equal(
+    readFileSync(join(dist, "brand", "cloudvane-logo.svg"), "utf8"),
+    readFileSync(join(here, "..", "..", "docs", "brand", "cloudvane-logo.svg"), "utf8"),
+  );
 });
 
 test("the legend keeps its six rows", () => {
@@ -234,7 +254,7 @@ test("the home page uses no leftover words", () => {
 });
 
 test("the home page keeps the site's name and footer", () => {
-  assert.match(home, /<h1>CloudVane<\/h1>/);
+  assert.ok(home.includes(BRAND));
   assert.ok(home.includes(FOOTER));
   assert.match(home, /<title>[^<]*CloudVane[^<]*<\/title>/);
   assert.ok(!home.includes("{{"));

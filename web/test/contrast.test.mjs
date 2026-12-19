@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { SURFACES, MAP_GROUND, ARRIVED, STOPPED, GLOBE, VPC_FLOOR, PUBLIC_TOP, PRIVATE_TOP, EC2_ROOF, GUARD_POST, TOWN_GATE, ROOM_WALL, ROOM_FLOOR } from "../dist/js/palette.js";
 import { css, ratio, vars, declared } from "./css.mjs";
 
-const BACKGROUNDS = { white: "#ffffff", selected: "#e8eefb" };
 const TEXT = [
   [".connections-table tr.ok .conn-result", "color"],
   [".connections-table tr.blocked .conn-result", "color"],
@@ -16,27 +15,26 @@ const TEXT = [
 for (const [selector, prop] of TEXT) {
   test(`${selector} has 4.5:1 contrast`, () => {
     const colour = declared(selector, prop);
-    // The table's rows can be selected; the panel's checks sit on white.
-    const on = selector.includes("conn-result") ? BACKGROUNDS : { white: BACKGROUNDS.white };
-    for (const [name, bg] of Object.entries(on)) {
-      assert.ok(ratio(colour, bg) >= 4.5, `${colour} on ${name}: ${ratio(colour, bg).toFixed(2)}`);
+    const v = vars();
+    for (const on of ["--surface", "--raised"]) {
+      assert.ok(ratio(colour, v[on]) >= 4.5, `${colour} on ${on}: ${ratio(colour, v[on]).toFixed(2)}`);
     }
   });
 }
 
-test("the table's focus ring is blue, not yellow on white", () => {
+test("the table's focus ring is the focus colour, 3:1 on the surface", () => {
   const rule = css.match(/([^{}]*\.connections-table button:focus-visible[^{}]*)\{([^}]*)\}/);
   assert.ok(rule);
-  const colour = rule[2].match(/outline:[^;]*(#[0-9a-fA-F]{6})/)[1];
-  assert.ok(ratio(colour, "#ffffff") >= 3, colour);
+  assert.match(rule[2], /outline:[^;]*var\(--focus\)/);
+  assert.ok(ratio(vars()["--focus"], vars()["--surface"]) >= 3);
 });
 
 test("the focused editor shows a ring that stands out on the dark editor", () => {
   const rule = css.match(/\.editor-body \.cm-editor\.cm-focused\s*\{([^}]*)\}/);
   assert.ok(rule, "rule exists");
   assert.doesNotMatch(rule[1], /outline:\s*none/);
-  const colour = rule[1].match(/outline:[^;]*(#[0-9a-fA-F]{6})/)[1];
-  assert.ok(ratio(colour, "#282c34") >= 3, colour);
+  assert.match(rule[1], /outline:[^;]*var\(--focus\)/);
+  assert.ok(ratio(vars()["--focus"], vars()["--surface"]) >= 3);
 });
 
 // Map text sits on the ground, the VPC floor, both subnet tops and white.
@@ -161,7 +159,7 @@ const HOME_TEXT = [".home-eyebrow", ".home-title", ".home-lead", ".home-assure",
 for (const selector of HOME_TEXT) {
   test(`${selector} reads on the home page`, () => {
     const colour = declared(selector, "color");
-    for (const [name, bg] of Object.entries({ page: PAGE_BG, white: "#ffffff" })) {
+    for (const [name, bg] of Object.entries({ page: PAGE_BG, surface: declared(":root", "--surface") })) {
       assert.ok(ratio(colour, bg) >= 4.5, `${selector} ${colour} on ${name}: ${ratio(colour, bg).toFixed(2)}`);
     }
   });
@@ -174,8 +172,8 @@ test("the primary button's words read on its own fill", () => {
 });
 
 test("the home buttons show a focus ring", () => {
-  const colour = declared(".button:focus-visible", "outline").match(/#[0-9a-fA-F]{6}/)[0];
-  assert.ok(ratio(colour, PAGE_BG) >= 3, colour);
+  assert.match(declared(".button:focus-visible", "outline"), /var\(--focus\)/);
+  assert.ok(ratio(vars()["--focus"], PAGE_BG) >= 3);
 });
 
 // --- the dark look's role colours (Task 2) ---
@@ -196,8 +194,7 @@ test("the roles are defined once, in :root", () => {
   }
 });
 
-// --bg and --surface stay light until Task 8 darkens the chrome; it adds them to SURFACES_NOW.
-const SURFACES_NOW = ["--raised"];
+const SURFACES_NOW = ["--bg", "--surface", "--raised"];
 test("text roles read on every page surface", () => {
   const v = vars();
   for (const role of ["--text-strong", "--text", "--text-dim", "--accent", "--stopped", "--arrived"]) {
@@ -293,4 +290,39 @@ test("the room's walls stay visible against its floor and the map ground", () =>
   for (const [name, wall] of Object.entries(ROOM_WALL)) {
     assert.ok(ratio(wall, ROOM_FLOOR.top) >= 1.1, `${name} wall vs floor ${ratio(wall, ROOM_FLOOR.top).toFixed(2)}`);
   }
+});
+
+const OLD = ["--ink", "--muted", "--line-soft", "--block", "--ok", "--ok-text", "--block-text", "--night", "--map-focus", "--editor-bg"];
+test("no rule uses a light-world property", () => {
+  for (const name of OLD) {
+    assert.doesNotMatch(css, new RegExp(`${name}(?![\\w-])`), name);
+  }
+});
+
+test("no chrome rule paints white", () => {
+  for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+    if (/svg/.test(m[1])) continue;
+    assert.doesNotMatch(m[2], /background[^;]*#(?:f[0-9a-f]{5}|fff)\b/i, `${m[1].trim()} paints a light background`);
+  }
+});
+
+test("the nav and footer read", () => {
+  const v = vars();
+  const on = (sel, bg) => {
+    const r = ratio(declared(sel, "color"), bg);
+    assert.ok(r >= 4.5, `${sel} ${r.toFixed(2)}`);
+  };
+  on("header nav a", v["--bg"]);
+  on("header nav a.here", v["--bg"]);
+  on("footer", v["--bg"]);
+  on(".source-pick", declared(".source-pick", "background"));
+  on(".status", declared(".status", "background"));
+  on(".status.error", declared(".status.error", "background"));
+  on(".notes", declared(".notes", "background"));
+});
+
+test("the header's logo is 32px tall with clear space round it", () => {
+  assert.match(css, /\.brand img\s*\{[^}]*height:\s*32px/);
+  const pad = css.match(/header\s*\{[^}]*padding:\s*(\d+)px/);
+  assert.ok(pad && Number(pad[1]) >= 12, "at least 12px above and below the logo");
 });
