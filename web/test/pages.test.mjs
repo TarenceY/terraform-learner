@@ -158,3 +158,11 @@ test("the built Explore page is the template filled in", () => {
   assert.ok(built.includes('id="source-pick"'));
   assert.doesNotMatch(built, /\{\{/);
 });
+
+test("the legend's turnstile swatch matches the map: white box, slate outline", () => {
+  const legend = page.match(/<details class="legend">([\s\S]*?)<\/details>/)[1];
+  const row = legend.split("<div>").find((r) => r.includes("<b>Turnstile lights</b>"));
+  const box = row.match(/<rect [^>]*>/)[0];
+  assert.match(box, /fill="#ffffff"/);
+  assert.match(box, /stroke="#334155"/);
+});

@@ -102,3 +102,51 @@ test("the legend shows the town gate", () => {
   const html = readFileSync(join(here, "..", "page.html"), "utf8");
   assert.ok(html.includes("<b>Internet gateway (town gate)</b>"));
 });
+
+test("2D: the road out has a hover card like any igw road", () => {
+  useDom();
+  const scene = scenes["three-tier"];
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  renderPlain(svg, scene, layout(scene), opts);
+  const out = svg.querySelector(".road-out");
+  assert.ok(out.hasAttribute("data-card"), "road out has a card");
+  assert.ok(svg.querySelector(".roads .road.igw").hasAttribute("data-card"));
+});
+
+test("2D: a transparent hit rect spans the arch, between the arriving roads and the climb", () => {
+  useDom();
+  const scene = scenes["three-tier"];
+  const lay = layout(scene);
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  renderPlain(svg, scene, lay, opts);
+  const gg = svg.querySelector(".city-gate");
+  const hits = gg.querySelectorAll("rect.gate-hit");
+  assert.equal(hits.length, 1);
+  assert.equal(gg.firstElementChild, hits[0], "drawn first");
+  const gate = lay.cityGates[scene.cities[0].id];
+  const n = (r, a) => Number(r.getAttribute(a));
+  const hx = n(hits[0], "x"), hy = n(hits[0], "y"), hw = n(hits[0], "width"), hh = n(hits[0], "height");
+  assert.ok(hx > gate.x - GATE_STEP && hx + hw < gate.x, "strictly between climb and arriving roads");
+  for (const r of gg.querySelectorAll("rect.gate-post, rect.gate-beam")) {
+    assert.ok(n(r, "x") >= hx && n(r, "x") + n(r, "width") <= hx + hw, "x inside hit rect");
+    assert.ok(n(r, "y") >= hy && n(r, "y") + n(r, "height") <= hy + hh, "y inside hit rect");
+  }
+});
+
+test("2D: gate words are tagged with the gate colour class, and the wall says its words", () => {
+  useDom();
+  const scene = scenes["three-tier"];
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  renderPlain(svg, scene, layout(scene), opts);
+  const t = svg.querySelector(".city-gate text");
+  assert.ok(t.classList.contains("gate-words"));
+  assert.ok(t.textContent.includes("internet gateway") && t.textContent.includes("town gate"));
+  const bare = structuredClone(scene);
+  bare.cities[0].gate = null;
+  const svg2 = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  renderPlain(svg2, bare, layout(bare), opts);
+  const w = svg2.querySelector(".city-wall text");
+  assert.ok(w.classList.contains("gate-words"));
+  assert.ok(w.textContent.includes("no internet gateway"));
+  assert.ok(w.textContent.includes("(no town gate)"));
+});

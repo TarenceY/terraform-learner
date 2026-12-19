@@ -191,6 +191,8 @@ svg.flat .internet-label { fill: #075985; font-size: 13px; text-anchor: middle; 
 svg.flat .city > rect { fill: #f5f0ff; stroke: #8c4fff; stroke-width: 2; }
 svg.flat .city-label { fill: #0f172a; font-size: 13px; font-weight: 600; }
 svg.flat .street { stroke: #94a3b8; stroke-width: 4; }
+svg.flat .city-gate .gate-hit { fill: transparent; stroke: none; }
+svg.flat .gate-words .aws { fill: #5b21b6; }
 svg.flat .city-gate .gate-post { fill: #6d28d9; stroke: none; }
 svg.flat .city-gate .gate-beam { fill: #8b5cf6; stroke: none; }
 svg.flat .city-wall rect { fill: #64748b; }
