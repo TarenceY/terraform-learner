@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { redirectPage, renderPage } from "./pages.mjs";
+import { cityMapSvg } from "./snapshot.mjs";
 import { buildVersion, stampImports } from "./stamp.mjs";
 
 const web = dirname(fileURLToPath(import.meta.url));
@@ -51,8 +52,8 @@ function filesUnder(dir, prefix = "") {
 }
 const version = buildVersion(filesUnder(dist));
 
-// Stamp the modules' imports of each other, then the Explore page and the
-// redirects from the old addresses (index.html until the home page lands).
+// Stamp the modules' imports of each other, then the pages: Home (with the
+// three-tier map drawn as its picture), Explore, and the old examples address.
 const jsDir = join(dist, "js");
 for (const file of readdirSync(jsDir).filter((f) => f.endsWith(".js"))) {
   const path = join(jsDir, file);
@@ -61,7 +62,10 @@ for (const file of readdirSync(jsDir).filter((f) => f.endsWith(".js"))) {
 const template = readFileSync(join(web, "page.html"), "utf8");
 const TITLE = "CloudVane: see where your traffic stops";
 writeFileSync(join(dist, "explore.html"), renderPage(template, version));
-writeFileSync(join(dist, "index.html"), redirectPage("explore.html", TITLE));
+const threeTier = JSON.parse(readFileSync(join(web, "test", "three-tier.scene.json"), "utf8"));
+const MAP_LABEL = "A three-tier VPC drawn as a small town: three subnets, three servers, and the town gate out to the internet";
+const home = readFileSync(join(web, "home.html"), "utf8");
+writeFileSync(join(dist, "index.html"), renderPage(home, version, { MAP: cityMapSvg(threeTier, MAP_LABEL) }));
 writeFileSync(join(dist, "examples.html"), redirectPage("explore.html#example=three-tier", TITLE));
 
 console.log(`built ${dist} (version ${version})`);

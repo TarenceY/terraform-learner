@@ -16,7 +16,6 @@ const FOOTER = "Shows only what your Terraform can prove: whether traffic is all
 
 test("Explore is the one page, and it's marked here", () => {
   assert.ok(page.includes('<a href="explore.html" class="here">Explore</a>'));
-  assert.ok(!page.includes('href="index.html"'));
   assert.ok(!page.includes('href="examples.html"'));
   assert.ok(!page.includes("<textarea"));
 });
@@ -138,19 +137,16 @@ test("the page loads nothing from other sites", () => {
   assert.doesNotMatch(page, /href="http/);
 });
 
-test("old addresses go to Explore", () => {
+test("the old examples address goes to Explore, with three-tier picked", () => {
   const redirect = redirectPage("explore.html", "CloudVane");
   assert.ok(redirect.includes('<meta http-equiv="refresh" content="0; url=explore.html">'));
   assert.ok(redirect.includes('<a href="explore.html">'));
   assert.match(redirect, /<title>CloudVane<\/title>/);
   assert.ok(!redirect.includes("<script"));
-  const index = readFileSync(join(dist, "index.html"), "utf8");
-  assert.ok(index.includes('content="0; url=explore.html"'));
-  assert.ok(index.includes('<a href="explore.html">'));
   const examples = readFileSync(join(dist, "examples.html"), "utf8");
   assert.ok(examples.includes('content="0; url=explore.html#example=three-tier"'));
   assert.ok(examples.includes('<a href="explore.html#example=three-tier">'));
-  for (const old of [index, examples]) assert.match(old, /<title>[^<]*CloudVane[^<]*<\/title>/);
+  assert.match(examples, /<title>[^<]*CloudVane[^<]*<\/title>/);
 });
 
 test("the built Explore page is the template filled in", () => {
@@ -165,4 +161,87 @@ test("the legend's turnstile swatch matches the map: white box, slate outline", 
   const box = row.match(/<rect [^>]*>/)[0];
   assert.match(box, /fill="#ffffff"/);
   assert.match(box, /stroke="#334155"/);
+});
+
+// --- the home page (home.html) ---
+const homeTemplate = readFileSync(join(here, "..", "home.html"), "utf8");
+const home = renderPage(homeTemplate, "abc1234567", { MAP: '<svg class="iso home-map"></svg>' });
+const homeText = home.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+test("the home page says what the spec says, in order", () => {
+  const lines = [
+    "For students learning Terraform on AWS",
+    "See whether your AWS network lets traffic through, and why not.",
+    "Open the explorer",
+    "Try the three-tier example",
+    "No AWS account needed · nothing is deployed · runs in your browser",
+    "Paste your Terraform",
+    "See every connection",
+    "Find the line",
+  ];
+  let at = -1;
+  for (const line of lines) {
+    const next = homeText.indexOf(line, at + 1);
+    assert.ok(next > at, `"${line}" missing or out of order`);
+    at = next;
+  }
+});
+
+test("the home buttons go to Explore, and to three-tier", () => {
+  assert.match(home, /<a class="button primary" href="explore.html">Open the explorer<\/a>/);
+  assert.match(home, /<a class="button" href="explore.html#example=three-tier">Try the three-tier example<\/a>/);
+});
+
+test("the home page runs no script and loads nothing from other sites", () => {
+  assert.doesNotMatch(home, /<script/);
+  assert.doesNotMatch(home, /pyodide/i);
+  assert.doesNotMatch(home, /(src|href)="https?:/);
+});
+
+test("the home page loads its styles with the build version", () => {
+  assert.ok(home.includes('href="style.css?v=abc1234567"'));
+});
+
+test("the home page uses no leftover words", () => {
+  assert.doesNotMatch(homeText, STALE_WORDS);
+});
+
+test("the home page keeps the site's name and footer", () => {
+  assert.match(home, /<h1>CloudVane<\/h1>/);
+  assert.ok(home.includes(FOOTER));
+  assert.match(home, /<title>[^<]*CloudVane[^<]*<\/title>/);
+  assert.ok(!home.includes("{{"));
+});
+
+test("Home and Explore link to each other", () => {
+  assert.ok(home.includes('<a href="index.html" class="here">Home</a>'));
+  assert.ok(home.includes('<a href="explore.html">Explore</a>'));
+  assert.ok(page.includes('<a href="index.html">Home</a>'));
+  assert.ok(page.indexOf('href="index.html">Home') < page.indexOf('href="explore.html" class="here">Explore'));
+});
+
+test("renderPage fills given values and refuses unknown ones", () => {
+  assert.equal(renderPage("a{{MAP}}b{{VERSION}}", "v1", { MAP: "<svg></svg>" }), "a<svg></svg>bv1");
+  assert.throws(() => renderPage("{{NOPE}}"), /unknown placeholder \{\{NOPE\}\}/);
+});
+
+test("the built home page holds the real map", () => {
+  const built = readFileSync(join(dist, "index.html"), "utf8");
+  assert.ok(built.includes('class="iso home-map"'));
+  assert.ok(built.includes('class="city-gate"'));
+  assert.ok(built.includes('role="img"'));
+  assert.ok(!built.includes("{{"));
+  assert.ok(!built.includes('http-equiv="refresh"'));
+  assert.doesNotMatch(built, /<script/);
+});
+
+test("the home page stacks to one column under 960px", () => {
+  const css = readFileSync(join(here, "..", "style.css"), "utf8");
+  const wide = css.match(/@media \(min-width: 960px\)\s*\{([\s\S]*?)\n\}/);
+  assert.ok(wide, "a min-width: 960px rule");
+  assert.match(wide[1], /main\.home\s*\{[^}]*grid-template-columns/);
+  // Outside it, the home page has one track.
+  const base = css.replace(wide[0], "").match(/main\.home\s*\{[^}]*grid-template-columns:\s*([^;]+);/);
+  assert.ok(base, "a base main.home grid");
+  assert.equal(base[1].trim(), "minmax(0, 1fr)");
 });
