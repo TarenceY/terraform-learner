@@ -46,7 +46,7 @@ body { margin: 0; height: 100vh; display: flex; flex-direction: column; }
 /* --- header: the logo, sections, and the picker on the right --- */
 header {
   display: flex; align-items: center; gap: 28px;
-  padding: 12px 22px; min-height: 56px;
+  padding: 19px 22px; min-height: 70px;
   background: var(--bg); border-bottom: 1px solid var(--line);
 }
 header h1 { margin: 0; font-size: 1.1rem; line-height: 0; }

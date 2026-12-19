@@ -1,6 +1,6 @@
 // The Terraform editor: CodeMirror 6 with HCL colouring and a red band over the
 // lines of the block that stops a connection. Bundled by esbuild (see build.mjs).
-import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, StateField } from "@codemirror/state";
+import { Annotation, Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField } from "@codemirror/state";
 import type { Extension } from "@codemirror/state";
 import { Decoration, EditorView, keymap, lineNumbers } from "@codemirror/view";
 import type { DecorationSet } from "@codemirror/view";
@@ -73,7 +73,7 @@ export function createEditor(parent: HTMLElement, options: { label: string; onCh
         keymap.of([...defaultKeymap, ...historyKeymap]),
         hcl(),
         oneDark,
-        editorTheme,
+        Prec.highest(editorTheme),
         EditorView.contentAttributes.of({ "aria-label": options.label }),
         accessibility.of(access(false)),
         blockedField,

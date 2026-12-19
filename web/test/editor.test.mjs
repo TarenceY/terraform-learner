@@ -148,10 +148,11 @@ test("a read-only editor is a tab stop", () => {
   assert.equal(content.getAttribute("contenteditable"), "true");
 });
 
-test("the editor uses the surface colour and JetBrains Mono", () => {
-  make("a");
-  const rules = [...document.querySelectorAll("style")].map((e) => e.textContent).join("\n").toLowerCase();
-  assert.ok(rules.includes("#0f1522"), "the surface colour is in the editor's theme");
-  assert.ok(rules.includes("#1c2433"), "the gutter border is --line");
-  assert.ok(rules.includes('"jetbrains mono"'), "the mono font");
+test("the editor uses the surface colour and JetBrains Mono, and oneDark does not win", () => {
+  const { div } = make("a");
+  // jsdom resolves the real cascade, so this fails when oneDark's #282c34 wins.
+  const scroller = div.querySelector(".cm-scroller");
+  assert.match(getComputedStyle(scroller).fontFamily, /^"?JetBrains Mono"?/);
+  assert.equal(getComputedStyle(div.querySelector(".cm-editor")).backgroundColor.replace(/\s/g, ""), "rgb(15,21,34)");
+  assert.equal(getComputedStyle(div.querySelector(".cm-gutters")).backgroundColor.replace(/\s/g, ""), "rgb(15,21,34)");
 });

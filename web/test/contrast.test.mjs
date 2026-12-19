@@ -324,5 +324,6 @@ test("the nav and footer read", () => {
 test("the header's logo is 32px tall with clear space round it", () => {
   assert.match(css, /\.brand img\s*\{[^}]*height:\s*32px/);
   const pad = css.match(/header\s*\{[^}]*padding:\s*(\d+)px/);
-  assert.ok(pad && Number(pad[1]) >= 12, "at least 12px above and below the logo");
+  const capital = Math.ceil(0.58 * 32); // brand README: clear space is at least the capital C, 0.58 of the symbol
+  assert.ok(pad && Number(pad[1]) >= capital, `at least ${capital}px above and below the logo`);
 });
