@@ -1,6 +1,18 @@
 /* Layout D: a white header bar, the dark editor on the left, the map with
    its toolbar and connections in the middle, the selected connection on
    the right. Light chrome around a light, gridded map and a dark editor. */
+@font-face {
+  font-family: "Outfit"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("fonts/outfit-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono"; font-style: normal; font-weight: 500; font-display: swap;
+  src: url("fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2");
+}
 :root {
   --bg: #f4f5f7;
   --surface: #fff;
@@ -18,8 +30,9 @@
   --map-focus: #2563eb;
   --arrived: #15803d; /* palette.ts ARRIVED */
   --editor-bg: #282c34; /* CodeMirror's oneDark */
-  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font: "Outfit", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--font);
   color: var(--ink);
   background: var(--bg);
 }
@@ -181,7 +194,7 @@ svg.no-anim text, svg.no-anim tspan { transition: none; } /* a fresh drawing (ca
 /* --- the map (light ground, dark labels on a white halo) --- */
 svg.flat { display: block; }
 svg.flat text {
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font);
   paint-order: stroke; stroke: var(--map-halo); stroke-width: 3px; stroke-linejoin: round;
 }
 svg.flat .light-symbol, svg.flat .stop-count-label { stroke: none; }
@@ -252,7 +265,7 @@ svg.flat .building.highlight > rect { stroke: var(--map-focus); stroke-width: 3;
 /* --- the city view (isometric) --- */
 svg.iso { display: block; }
 svg.iso text {
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font);
   paint-order: stroke; stroke: var(--map-halo); stroke-width: 4px; stroke-linejoin: round; /* a white halo */
 }
 svg.iso .layer-labels { pointer-events: none; }
@@ -399,7 +412,7 @@ svg.train-running .route .stop-mark { visibility: hidden; }
 .verdict.ok { color: var(--ok); }
 .verdict.blocked { color: var(--block); }
 .lead { color: #374151; }
-.culprit { font: 12px ui-monospace, Menlo, Consolas, monospace; background: #f3f4f6; border-radius: 6px; padding: 4px 8px; display: inline-block; }
+.culprit { font: 12px var(--mono); background: #f3f4f6; border-radius: 6px; padding: 4px 8px; display: inline-block; }
 .muted { color: var(--muted); }
 details.more { border-top: 1px solid var(--line-soft); padding: 8px 0; }
 details.more:first-of-type { margin-top: 12px; }
@@ -513,7 +526,7 @@ svg .turnstile.look-inside.settled .turnstile-box { animation: none; }
 svg .look-inside-label {
   fill: #1d4ed8; font-size: 11px; font-weight: 700; cursor: pointer;
   paint-order: stroke; stroke: var(--map-halo); stroke-width: 4px; stroke-linejoin: round;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font);
 }
 @media (prefers-reduced-motion: reduce) {
   svg.room *, svg.room .room-scene, svg .turnstile.look-inside .turnstile-box, svg.iso .building .roof { transition: none !important; animation: none !important; }

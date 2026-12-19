@@ -30,6 +30,16 @@ for (const ex of EXAMPLES) copy(join(repo, "examples", ex, "main.tf"), join(dist
 
 copy(join(web, "style.css"), join(dist, "style.css"));
 
+// Fonts (Outfit, JetBrains Mono: OFL) and the owner's logo files, copied unchanged.
+const FONTS = [
+  ["@fontsource-variable/outfit", "outfit-latin-wght-normal.woff2"],
+  ["@fontsource/jetbrains-mono", "jetbrains-mono-latin-400-normal.woff2"],
+  ["@fontsource/jetbrains-mono", "jetbrains-mono-latin-500-normal.woff2"],
+];
+for (const [pkg, file] of FONTS) copy(join(web, "node_modules", pkg, "files", file), join(dist, "fonts", file));
+for (const f of ["cloudvane-logo.svg", "cloudvane-symbol.svg"]) copy(join(repo, "docs", "brand", f), join(dist, "brand", f));
+copy(join(repo, "docs", "brand", "favicon.svg"), join(dist, "favicon.svg"));
+
 // The editor is the one bundled module: esbuild overwrites tsc's unbundled
 // dist/js/editor.js with a single self-contained file (before hashing/stamping).
 await build({
