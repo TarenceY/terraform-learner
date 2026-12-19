@@ -151,7 +151,7 @@ test("2D: gate words are tagged with the gate colour class, and the wall says it
   assert.ok(w.textContent.includes("(no town gate)"));
 });
 
-test("2D: the gate's AWS words render purple once the stylesheet cascades", () => {
+test("2D: the gate's AWS words render lilac once the stylesheet cascades", () => {
   useDom();
   const style = document.createElement("style");
   style.textContent = readFileSync(join(here, "..", "style.css"), "utf8");
@@ -162,7 +162,7 @@ test("2D: the gate's AWS words render purple once the stylesheet cascades", () =
   document.body.append(svg);
   renderPlain(svg, scene, layout(scene), opts);
   const fill = getComputedStyle(svg.querySelector(".city-gate .aws")).fill;
-  assert.ok(fill === "#5b21b6" || fill === "rgb(91, 33, 182)", `rendered fill ${fill}`);
+  assert.ok(fill === "#A99CF0" || fill.toLowerCase() === "#a99cf0" || fill === "rgb(169, 156, 240)", `rendered fill ${fill}`);
   const other = getComputedStyle(svg.querySelector(".building .aws")).fill;
   assert.ok(other !== fill, "other AWS words keep their own colour");
 });

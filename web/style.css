@@ -203,76 +203,76 @@ svg.no-anim text, svg.no-anim tspan { transition: none; } /* a fresh drawing (ca
   svg text, svg tspan { transition: none; }
 }
 
-/* --- the map (light ground, dark labels on a white halo) --- */
+/* --- the map (night ground, light labels on a dark halo) --- */
 svg.flat { display: block; }
 svg.flat text {
   font-family: var(--font);
   paint-order: stroke; stroke: var(--map-halo); stroke-width: 3px; stroke-linejoin: round;
 }
 svg.flat .light-symbol, svg.flat .stop-count-label { stroke: none; }
-svg.flat .internet .globe { fill: #0c4a6e; stroke: #38bdf8; stroke-width: 2; }
-svg.flat .internet .globe-line { fill: none; stroke: #38bdf8; stroke-width: 1.5; }
-svg.flat .internet-label { fill: #075985; font-size: 13px; text-anchor: middle; font-weight: 600; }
-svg.flat .city > rect { fill: #f5f0ff; stroke: #8c4fff; stroke-width: 2; }
-svg.flat .city-label { fill: #0f172a; font-size: 13px; font-weight: 600; }
-svg.flat .street { stroke: #94a3b8; stroke-width: 4; }
+svg.flat .internet .globe { fill: #0A3A4A; stroke: #1BB5CC; stroke-width: 2; }
+svg.flat .internet .globe-line { fill: none; stroke: #1BB5CC; stroke-width: 1.5; }
+svg.flat .internet-label { fill: #5ED3E6; font-size: 13px; text-anchor: middle; font-weight: 600; }
+svg.flat .city > rect { fill: #151A33; stroke: #8B7BE0; stroke-width: 2; }
+svg.flat .city-label { fill: var(--map-label); font-size: 13px; font-weight: 600; }
+svg.flat .street { stroke: #6B778C; stroke-width: 4; }
 svg.flat .city-gate .gate-hit { fill: transparent; stroke: none; }
-svg.flat .aws-analogy.gate-words .aws { fill: #5b21b6; }
-svg.flat .city-gate .gate-post { fill: #6d28d9; stroke: none; }
-svg.flat .city-gate .gate-beam { fill: #8b5cf6; stroke: none; }
-svg.flat .city-wall rect { fill: #64748b; }
-svg.flat .small-label { fill: #475569; font-size: 11px; }
-svg.flat .district.public > rect { fill: #eef6e2; stroke: #5b7d10; }
-svg.flat .district.private > rect { fill: #e5f1fa; stroke: #147eba; }
-svg.flat .district-label { fill: #0f172a; font-size: 12px; font-weight: 600; }
-svg.flat .district-cidr { fill: #475569; font-size: 11px; }
+svg.flat .aws-analogy.gate-words .aws { fill: #A99CF0; }
+svg.flat .city-gate .gate-post { fill: #5E4FB8; stroke: none; }
+svg.flat .city-gate .gate-beam { fill: #A99CF0; stroke: none; }
+svg.flat .city-wall rect { fill: #566175; }
+svg.flat .small-label { fill: var(--text-dim); font-size: 11px; }
+svg.flat .district.public > rect { fill: #16240A; stroke: #6E9F2A; }
+svg.flat .district.private > rect { fill: #0A2433; stroke: #2D8FC0; }
+svg.flat .district-label { fill: var(--map-label); font-size: 12px; font-weight: 600; }
+svg.flat .district-cidr { fill: var(--text-dim); font-size: 11px; }
 /* AWS words first, analogy words second and smaller (never under 11px) */
 svg.flat .aws-analogy { font-size: 12px; }
-svg.flat .aws-analogy .aws { fill: #334155; }
-svg.flat .aws-analogy .analogy { fill: #57534e; font-size: 11px; font-style: italic; }
-svg.flat .city-label .aws { fill: #334155; font-weight: 400; font-size: 12px; }
-svg.flat .city-label .analogy { fill: #57534e; font-weight: 400; font-size: 11px; font-style: italic; }
+svg.flat .aws-analogy .aws { fill: var(--text); }
+svg.flat .aws-analogy .analogy { fill: var(--text-dim); font-size: 11px; font-style: italic; }
+svg.flat .city-label .aws { fill: var(--text); font-weight: 400; font-size: 12px; }
+svg.flat .city-label .analogy { fill: var(--text-dim); font-weight: 400; font-size: 11px; font-style: italic; }
 
 /* roads: grey local, cyan to an internet gateway, orange one-way to a NAT */
 svg.flat .road-bed { stroke-linecap: round; stroke-linejoin: round; }
-svg.flat .road.local .road-bed { stroke: #64748b; }
-svg.flat .road.igw .road-bed { stroke: #0e7490; }
-svg.flat .road.nat .road-bed { stroke: #c2410c; }
+svg.flat .road.local .road-bed { stroke: #7F8BA0; }
+svg.flat .road.igw .road-bed { stroke: #1BB5CC; }
+svg.flat .road.nat .road-bed { stroke: #E8803A; }
 svg.flat .chevron { stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-svg.flat .road.local .chevron { stroke: #ffffff; }
-svg.flat .road.igw .chevron { stroke: #cffafe; }
-svg.flat .road.nat .chevron { stroke: #ffedd5; }
+svg.flat .road.local .chevron { stroke: var(--map-ground); }
+svg.flat .road.igw .chevron { stroke: var(--map-ground); }
+svg.flat .road.nat .chevron { stroke: var(--map-ground); }
 svg.flat .road-label { font-size: 11px; }
-svg.flat .road-label.local { fill: #334155; }
-svg.flat .road-label.igw { fill: #0e7490; }
-svg.flat .road-label.nat { fill: #c2410c; }
+svg.flat .road-label.local { fill: #A3B1C2; }
+svg.flat .road-label.igw { fill: #5ED3E6; }
+svg.flat .road-label.nat { fill: #F2994A; }
 
 /* fences: a low picket lets everything through; metal has a guard post */
 svg.flat .fence-line { stroke-linejoin: round; }
-svg.flat .fence.picket .fence-line { stroke: #78716c; stroke-width: 2.5; stroke-dasharray: 2 7; stroke-opacity: .8; }
-svg.flat .fence.metal .fence-line { stroke: #475569; stroke-width: 4; }
-svg.flat .guard-post { fill: #94a3b8; stroke: #475569; stroke-width: 1.5; }
+svg.flat .fence.picket .fence-line { stroke: #7F8BA0; stroke-width: 2.5; stroke-dasharray: 2 7; stroke-opacity: .8; }
+svg.flat .fence.metal .fence-line { stroke: #7F8BA0; stroke-width: 4; }
+svg.flat .guard-post { fill: #8793A8; stroke: #3E485A; stroke-width: 1.5; }
 svg.flat .fence { cursor: pointer; }
-svg.flat .fence:hover .fence-line { stroke-opacity: 1; filter: drop-shadow(0 0 4px rgba(37, 99, 235, .5)); }
+svg.flat .fence:hover .fence-line { stroke-opacity: 1; filter: drop-shadow(0 0 4px rgba(94, 211, 230, .5)); }
 
 /* the NAT gateway's booth */
-svg.flat .nat-booth rect { fill: #fb923c; stroke: #7c2d12; stroke-width: 1.5; }
-svg.flat .booth-label { fill: #9a3412; font-size: 12px; font-weight: 600; text-anchor: end; }
-svg.flat .analogy-label { fill: #57534e; font-size: 11px; font-style: italic; text-anchor: end; }
+svg.flat .nat-booth rect { fill: #F2994A; stroke: #9A4A12; stroke-width: 1.5; }
+svg.flat .booth-label { fill: #F2994A; font-size: 12px; font-weight: 700; text-anchor: end; }
+svg.flat .analogy-label { fill: var(--text-dim); font-size: 11px; font-style: italic; text-anchor: end; }
 
 /* a server's turnstile: in light on the left, out light on the right */
 svg.flat .turnstile { cursor: pointer; }
-svg.flat .turnstile-box { fill: #ffffff; stroke: #334155; stroke-width: 1.5; }
-svg.flat .turnstile .light { stroke: #0f172a; stroke-width: 1; }
-svg.flat .light-symbol { fill: #0f172a; font-size: 11px; font-weight: 700; pointer-events: none; }
-svg.flat .turnstile:hover .turnstile-box { stroke: var(--map-focus); }
-svg.flat .building > rect { fill: #ffffff; stroke: #ed7100; stroke-width: 3; }
-svg.flat .building-label { fill: #0f172a; font-size: 12px; font-weight: 700; }
-svg.flat .building .aws-analogy .aws { fill: #334155; }
-svg.flat .building .aws-analogy .analogy { fill: #57534e; }
+svg.flat .turnstile-box { fill: var(--raised); stroke: #7F8BA0; stroke-width: 1.5; }
+svg.flat .turnstile .light { stroke: var(--map-ground); stroke-width: 1; }
+svg.flat .light-symbol { fill: #0A0E17; font-size: 11px; font-weight: 700; pointer-events: none; }
+svg.flat .turnstile:hover .turnstile-box { stroke: var(--focus); }
+svg.flat .building > rect { fill: var(--raised); stroke: #D9651C; stroke-width: 3; }
+svg.flat .building-label { fill: var(--map-label); font-size: 12px; font-weight: 700; }
+svg.flat .building .aws-analogy .aws { fill: var(--text); }
+svg.flat .building .aws-analogy .analogy { fill: var(--text-dim); }
 svg.flat .building.clickable { cursor: pointer; }
-svg.flat .building.clickable:hover > rect { filter: drop-shadow(0 0 6px rgba(37, 99, 235, .5)); }
-svg.flat .building.highlight > rect { stroke: var(--map-focus); stroke-width: 3; }
+svg.flat .building.clickable:hover > rect { filter: drop-shadow(0 0 6px rgba(94, 211, 230, .5)); }
+svg.flat .building.highlight > rect { stroke: var(--focus); stroke-width: 3; }
 
 /* --- the city view (isometric) --- */
 svg.iso { display: block; }
@@ -365,7 +365,7 @@ svg:not(.train-running) .fence.trip-stop .fence-panel { fill: rgba(224, 106, 106
 /* the train on the selected trip; while it runs, the stations, the end
    mark and the road past a stop wait until it pulls in */
 svg.flat .train, svg.iso .train { pointer-events: none; }
-svg.flat .train-car { fill: #93c5fd; stroke: #1d4ed8; stroke-width: 2.5; }
+svg.flat .train-car { fill: #7DB4F5; stroke: #1E4FA8; stroke-width: 2.5; }
 svg.iso .train .top { stroke: #1e3a8a; stroke-width: .8; }
 svg.train-running .route-station,
 svg.train-running .route-end,
@@ -452,7 +452,7 @@ ol.checks .unreached small { color: #6b7280; }
 svg.flat .stop-mark:focus-visible,
 svg.flat .building.clickable:focus-visible,
 svg.flat .turnstile:focus-visible,
-svg.flat .fence:focus-visible { outline: 2px solid var(--map-focus); outline-offset: 2px; }
+svg.flat .fence:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 footer { padding: 4px 22px 10px; font-size: .75rem; color: var(--muted); }
 

@@ -1,7 +1,7 @@
 // New text must reach 4.5:1 on the light surfaces it sits on; focus rings 3:1.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SURFACES, MAP_GROUND, ARRIVED, STOPPED, GLOBE } from "../dist/js/palette.js";
+import { SURFACES, MAP_GROUND, ARRIVED, STOPPED, GLOBE, VPC_FLOOR, PUBLIC_TOP, PRIVATE_TOP, EC2_ROOF } from "../dist/js/palette.js";
 import { css, ratio, vars, declared } from "./css.mjs";
 
 const BACKGROUNDS = { white: "#ffffff", selected: "#e8eefb" };
@@ -124,6 +124,31 @@ test("the 3D map paints no light-world literal", () => {
     if (!/svg\.iso/.test(m[1])) continue;
     assert.doesNotMatch(m[2], /#fff(fff)?\b|#0f172a/i, `${m[1].trim()} paints a light-world literal`);
   }
+});
+
+test("the 2D view paints no light-world literal", () => {
+  for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+    if (!/svg\.flat/.test(m[1])) continue;
+    assert.doesNotMatch(m[2], /#fff(fff)?\b|#0f172a/i, `${m[1].trim()} paints a light-world literal`);
+    assert.doesNotMatch(m[2], /var\(--(ink|muted|line-soft|block|night|map-focus)\)/, `${m[1].trim()} uses an old property`);
+  }
+});
+
+test("2D and 3D agree on each road's colour", () => {
+  for (const k of ["local", "igw", "nat"]) {
+    assert.equal(declared(`svg.flat .road.${k} .road-bed`, "stroke"), declared(`svg.iso .road.${k} .road-bed`, "stroke"), k);
+  }
+});
+
+test("the 2D city, districts and buildings use the palette", () => {
+  assert.equal(declared("svg.flat .city > rect", "fill"), VPC_FLOOR.top);
+  assert.equal(declared("svg.flat .city > rect", "stroke"), VPC_FLOOR.edge);
+  assert.equal(declared("svg.flat .district.public > rect", "fill"), PUBLIC_TOP.top);
+  assert.equal(declared("svg.flat .district.public > rect", "stroke"), PUBLIC_TOP.edge);
+  assert.equal(declared("svg.flat .district.private > rect", "fill"), PRIVATE_TOP.top);
+  assert.equal(declared("svg.flat .district.private > rect", "stroke"), PRIVATE_TOP.edge);
+  assert.equal(declared("svg.flat .building > rect", "stroke"), EC2_ROOF.top);
+  assert.equal(declared("svg.flat .internet .globe-line", "stroke"), GLOBE);
 });
 
 test("no map rule still paints the old yellow ring", () => {
