@@ -54,9 +54,9 @@ export function fenceLabelLines(aws: string, analogy: string, maxPx: number): La
 // Always a colour and a symbol, so a light never relies on colour alone.
 // `colour` paints the lamp; `text` is the dark variant for words on the light map (4.5:1).
 export const LIGHT: Record<Light, { colour: string; text: string; symbol: string; words: string }> = {
-  anything: { colour: "#22c55e", text: "#166534", symbol: "✓", words: "anything" },
-  some: { colour: "#f59e0b", text: "#92400e", symbol: "~", words: "some" },
-  nothing: { colour: "#ef4444", text: "#b91c1c", symbol: "✕", words: "nothing" },
+  anything: { colour: "#22c55e", text: "#5EE08A", symbol: "✓", words: "anything" },
+  some: { colour: "#f59e0b", text: "#FBBF24", symbol: "~", words: "some" },
+  nothing: { colour: "#ef4444", text: "#F38B8B", symbol: "✕", words: "nothing" },
 };
 
 export const ROAD_LABEL: Record<Road["kind"], string> = {

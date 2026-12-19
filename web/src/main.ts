@@ -9,7 +9,7 @@ import { attachHoverCard } from "./card.js";
 import { createEditor } from "./editor.js";
 import { highlightFor } from "./highlight.js";
 import { BUTTON_STEP, attachCamera, refitAfterRedraw, type Box, type Camera } from "./camera.js";
-import { portColours } from "./colours.js";
+import { FIXED_COLOURS, portColours } from "./colours.js";
 import { loadEngine, type Engine } from "./engine.js";
 import { TRAIN_HALT as CITY_HALT, cityBuildingBox, cityPoint, cityTrain, renderCity } from "./city.js";
 import { layout, routeFor } from "./layout.js";
@@ -280,7 +280,7 @@ function drawMap(): void {
   const drawn = render(svg, current, lay, {
     build,
     highlight: view.filter?.kind === "building" ? view.filter.buildingId : null,
-    route: routeCar ? { carId: routeCar.id, colour: portColours(current)[routeCar.port] ?? "#2563eb" } : null,
+    route: routeCar ? { carId: routeCar.id, colour: portColours(current)[routeCar.port] ?? FIXED_COLOURS[443] } : null,
     onBuildingClick: (id) => {
       view = clickBuilding(view, id);
       draw();
