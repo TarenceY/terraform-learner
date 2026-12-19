@@ -14,8 +14,20 @@
   src: url("fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2");
 }
 :root {
-  --bg: #f4f5f7;
-  --surface: #fff;
+  --bg: #f4f5f7; /* dark #0A0E17 arrives with the chrome (Task 8) */
+  --surface: #ffffff; /* dark #0F1522 arrives with the chrome (Task 8) */
+  --raised: #131B2B;
+  --line: #1C2433;
+  --line-strong: #2A3547;
+  --text-strong: #E4E9F0;
+  --text: #A3B1C2;
+  --text-dim: #7D8BA0;
+  --accent: #5ED3E6;
+  --accent-fill: #1BB5CC;
+  --on-accent: #06121A;
+  --map-label: #D5DCE6;
+  --stopped: #E06A6A;
+  --focus: #5ED3E6;
   --ink: #1f2937;
   --muted: #6b7280;
   --line-soft: #e3e5e8;
@@ -395,7 +407,7 @@ svg.train-running .route .stop-mark { visibility: hidden; }
 .connections-table tbody tr.selected { background: #e8eefb; box-shadow: inset 3px 0 0 #2563eb; }
 .connections-table td.conn-trip { padding: 0 8px; }
 .connections-table td.conn-trip button { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 28px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-.connections-table .swatch { width: 10px; height: 10px; border-radius: 50%; background: var(--line); flex: none; }
+.connections-table .swatch { width: 10px; height: 10px; border-radius: 50%; background: var(--port); flex: none; }
 .connections-table .conn-port { font-variant-numeric: tabular-nums; }
 .connections-table tr.ok .conn-result { color: var(--ok-text); font-weight: 600; }
 .connections-table tr.blocked .conn-result { color: var(--block-text); font-weight: 600; }

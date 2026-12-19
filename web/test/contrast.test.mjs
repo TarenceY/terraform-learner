@@ -149,3 +149,45 @@ test("the home buttons show a focus ring", () => {
   const colour = declared(".button:focus-visible", "outline").match(/#[0-9a-fA-F]{6}/)[0];
   assert.ok(ratio(colour, PAGE_BG) >= 3, colour);
 });
+
+// --- the dark look's role colours (Task 2) ---
+const ROLES = [
+  "--bg", "--surface", "--raised", "--line", "--line-strong",
+  "--text-strong", "--text", "--text-dim", "--accent", "--accent-fill", "--on-accent",
+  "--map-ground", "--map-grid", "--map-halo", "--map-label",
+  "--stopped", "--arrived", "--focus",
+];
+
+test("the roles are defined once, in :root", () => {
+  const blocks = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)];
+  for (const role of ROLES) {
+    const decl = new RegExp(`(?:^|[;\\s])${role}\\s*:\\s*([^;]+)`);
+    const where = blocks.filter((m) => decl.test(m[2])).map((m) => m[1].trim());
+    assert.deepEqual(where, [":root"], `${role} is declared in ${JSON.stringify(where)}`);
+    assert.match(css.match(new RegExp(`${role}\\s*:\\s*([^;]+)`))[1].trim(), /^#[0-9a-fA-F]{6}\b/, `${role} is a 6-digit hex`);
+  }
+});
+
+// --arrived stays light until Task 4 darkens the map, so it is left out here.
+// --bg and --surface stay light until Task 8 darkens the chrome; it adds them to SURFACES_NOW.
+const SURFACES_NOW = ["--raised"];
+test("text roles read on every page surface", () => {
+  const v = vars();
+  for (const role of ["--text-strong", "--text", "--text-dim", "--accent", "--stopped"]) {
+    for (const on of SURFACES_NOW) {
+      assert.ok(ratio(v[role], v[on]) >= 4.5, `${role} ${v[role]} on ${on} ${v[on]}: ${ratio(v[role], v[on]).toFixed(2)}`);
+    }
+  }
+});
+
+test("the primary fill carries its text", () => {
+  const v = vars();
+  assert.ok(ratio(v["--on-accent"], v["--accent-fill"]) >= 4.5, ratio(v["--on-accent"], v["--accent-fill"]).toFixed(2));
+});
+
+test("--focus shows 3:1 on every surface", () => {
+  const v = vars();
+  for (const on of SURFACES_NOW) {
+    assert.ok(ratio(v["--focus"], v[on]) >= 3, `--focus on ${on}: ${ratio(v["--focus"], v[on]).toFixed(2)}`);
+  }
+});
