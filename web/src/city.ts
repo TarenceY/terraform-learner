@@ -7,7 +7,7 @@
 // from the Python engine.
 
 import { CLOSED_WALL, EC2_ROOF, GUARD_CAP, GUARD_POST, NAT_BOOTH, PRIVATE_TOP, PUBLIC_TOP, TOWN_GATE, TRAIN as TRAIN_COLOURS, VPC_FLOOR, WALLS, type Faces } from "./palette.js";
-import { routeFor, stopClusters, type Layout, type Point, type Rect, type Road, type Role, type StopCluster } from "./layout.js";
+import { GATE_STEP, routeFor, stopClusters, type Layout, type Point, type Rect, type Road, type Role, type StopCluster } from "./layout.js";
 import {
   LIGHT,
   LIGHT_R,
@@ -152,7 +152,7 @@ export type GateArch = { pillars: [Rect, Rect]; lintel: Rect; pillarH: number; l
 export function cityGateArch(gate: Point): GateArch {
   // Centred 10 left of the gate: between the roads arriving at x = gate.x
   // and the trip's climb to the internet at x = gate.x - GATE_STEP.
-  const x = gate.x - 14;
+  const x = gate.x - GATE_STEP + 6;
   const pillar = (y: number): Rect => ({ id: "gate-pillar", x, y, w: 8, h: 6 });
   return {
     pillars: [pillar(gate.y - 12 - 6), pillar(gate.y + 12)],
@@ -500,7 +500,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
   }
   for (const rect of lay.cities) {
     const gate = lay.cityGates[rect.id];
-    items.push({ depth: gateDepth(gate), draw: () => drawGateway(L, vpcById[rect.id], gate) });
+    items.push({ depth: gateDepth(gate), draw: () => drawGateway(L, lay, vpcById[rect.id], gate) });
   }
   items.sort((a, b) => a.depth - b.depth).forEach((item, i) => {
     const before = L.buildings.children.length;
@@ -678,10 +678,19 @@ function drawBooth(L: Layers, nat: Gateway, at: Point): void {
 
 // A VPC's internet gateway: a town gate, an archway the road out runs
 // through, where its roads meet. With no gateway, a low grey wall.
-function drawGateway(L: Layers, vpc: City, gate: Point): void {
+function drawGateway(L: Layers, lay: Layout, vpc: City, gate: Point): void {
   const at = shift(cityPoint(gate), GATE_LABEL_DX, GATE_WORDS_DY);
   if (vpc.gate) {
     const g = el("g", { class: "city-gate" }, L.buildings);
+    // The road out, where trips leave the gate and climb to the internet.
+    const out = el("g", { class: "road igw road-out" }, L.ground);
+    setCard(out, noteCard(ROAD_LABEL.igw));
+    el("path", {
+      d: pathD(lift(lay, [gate, { x: gate.x - GATE_STEP, y: gate.y }]).map(({ p, z }) => cityPoint(p, z))),
+      class: "road-bed",
+      fill: "none",
+      "stroke-width": ROAD_WIDTH.igw,
+    }, out);
     const arch = cityGateArch(gate);
     const [far, near] = arch.pillars;
     box(g, far, 0, arch.pillarH, TOWN_GATE).setAttribute("class", "gate-pillar");
