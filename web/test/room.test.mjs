@@ -19,7 +19,7 @@ test("titles and empty texts are the spec's", () => {
   assert.equal(m.walls.out.title, "Security group (turnstile): Out");
   assert.equal(m.walls.in.dir, "in");
   assert.equal(m.walls.out.dir, "out");
-  assert.equal(m.walls.out.empty, "no outbound rules");
+  assert.equal(m.walls.out.empty, "No outbound rules");
   assert.equal(m.walls.in.empty, null);
 });
 
@@ -42,7 +42,7 @@ test("stopped trip: out door, missing slot, nothing lit", () => {
   const m = roomModel(scene, DB, stopped);
   assert.deepEqual(
     { ...m.story, path: undefined },
-    { door: "out", outcome: "stopped", missing: "missing: tcp 8080 → app", noGroup: false, path: undefined },
+    { door: "out", outcome: "stopped", missing: "Missing: tcp 8080 → app", noGroup: false, path: undefined },
   );
   for (const w of [m.walls.in, m.walls.out]) assert.ok(w.plaques.every((p) => !p.lit));
 });
@@ -94,17 +94,17 @@ test("no security group", () => {
   b.gate.groups = [];
   b.doors = [];
   const c = s.cars.find((x) => x.id === stopped.id);
-  c.checks.find((k) => k.gate === "Security group").detail = "no security group attached";
+  c.checks.find((k) => k.gate === "Security group").detail = "No security group attached";
   let m = roomModel(s, DB, c);
   assert.equal(m.story.noGroup, true);
-  assert.equal(m.story.missing, "missing: a security group");
-  assert.equal(m.noGroupText, "no security group attached");
+  assert.equal(m.story.missing, "Missing: a security group");
+  assert.equal(m.noGroupText, "No security group attached");
   assert.equal(m.walls.in.plaques.length, 0);
   assert.equal(m.walls.out.plaques.length, 0);
   b.doors = ["aws_security_group.gone"];
   m = roomModel(s, DB, c);
   assert.equal(m.noGroupText, "aws_security_group.gone isn't in this plan");
-  assert.equal(m.story.missing, "missing: a security group");
+  assert.equal(m.story.missing, "Missing: a security group");
 });
 
 test("every path segment is axis-aligned; a stopped path ends at the door", () => {
@@ -129,7 +129,7 @@ test("an inbound stop ends at the in door; an inbound pass ends at the server", 
   c.blocked = { gate: "Security group (destination)", subject: k.subject, explanation: "", detail: k.detail, fix: null, lines: null };
   const m = roomModel(s, DB, c);
   assert.equal(m.story.outcome, "stopped");
-  assert.equal(m.story.missing, "missing: tcp 5432 from app");
+  assert.equal(m.story.missing, "Missing: tcp 5432 from app");
   assert.deepEqual(m.story.path.at(-1), m.walls.in.door);
   const ok = roomModel(scene, DB, arrives);
   assert.deepEqual(ok.story.path.at(-1), { x: ok.size.w / 2, y: ok.size.d / 2 });
@@ -170,7 +170,7 @@ test("internet trip says the internet", () => {
   c.reachable = false;
   c.blocked = { gate: "Security group", subject: k.subject, explanation: "", detail: k.detail, fix: null, lines: null };
   const m = roomModel(s, APP, c);
-  assert.equal(m.story.missing, "missing: tcp 443 → the internet");
+  assert.equal(m.story.missing, "Missing: tcp 443 → the internet");
   assert.equal(roomModel(s, DB, c).story, null);
 });
 

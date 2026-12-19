@@ -166,12 +166,12 @@ function setBanner(message: string | null): void {
 function errorMessage(error: EngineError): string {
   switch (error.kind) {
     case "parse": {
-      const tail = scene ? ", showing your last working map." : ".";
-      return error.line ? `Can't read line ${error.line} yet${tail}` : `Can't read this Terraform yet${tail}`;
+      const tail = scene ? " Showing your last working map." : "";
+      return error.line ? `Can't read line ${error.line} yet.${tail}` : `Can't read this Terraform yet.${tail}`;
     }
     case "unsupported":
-      // The engine's message already names the construct and says "not supported yet".
-      return `${error.message}${error.line ? ` (line ${error.line})` : ""}`;
+      // The engine's message already names the construct and says "isn't supported yet".
+      return `${error.line ? `Line ${error.line}: ` : ""}${error.message}`;
     case "empty":
       return error.message;
     default:
@@ -559,7 +559,7 @@ function fillCustomForm(current: Scene): void {
   const options = (select: HTMLSelectElement, withInternet: boolean) => {
     select.replaceChildren();
     for (const b of current.buildings) select.add(new Option(`${b.label} (${b.id})`, b.id));
-    if (withInternet) select.add(new Option("the internet", "internet"));
+    if (withInternet) select.add(new Option("The internet", "internet"));
   };
   options(customSource, false);
   options(customDest, true);

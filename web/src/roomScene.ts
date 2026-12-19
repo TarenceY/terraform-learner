@@ -40,7 +40,7 @@ const OUTSIDE = 40; // how far a passing train walks on past the Out door
 const HALT = 18; // a stopped train halts this far short of its door
 const CHAR = 12 * 0.6; // a 12px character, estimated
 const TITLE_CHAR = 13 * 0.62;
-const BACK = { w: 150, h: 28, words: "← Back to the city" };
+const BACK = { w: 150, h: 28, words: "← Back to the town" };
 const MARGIN = 14;
 const SLOT_SHIFT = 13; // half a plaque pitch
 
@@ -109,7 +109,7 @@ export function roomParts(model: RoomModel) {
   });
   const headers = walls.flatMap((wall) => wall.groups.map((g) => ({ wall, g, label: wallLabel(wall, g.at, g.label + HEADER_ANALOGY) })));
   const plaques = walls.flatMap((wall) => wall.plaques.map((p) => ({ wall, p, label: wallLabel(wall, p.at, (p.lit ? "✓ " : "") + p.text) })));
-  // "no outbound rules" (or no group at all) sits in the wall's free slot.
+  // "No outbound rules" (or no group at all) sits in the wall's free slot.
   // Where the missing rule's dashed slot will take that spot, it yields:
   // it shows while the train walks and fades as the slot appears.
   const empties = walls.flatMap((wall) => {
@@ -338,7 +338,7 @@ export function renderRoom(svg: SVGSVGElement, model: RoomModel, opts: { reduced
   const back = el("g", { class: "room-back" }, root);
   el("rect", { x: parts.back.x, y: parts.back.y.toFixed(1), width: parts.back.w, height: parts.back.h, rx: 14 }, back);
   keep(text(back, { at: { x: parts.back.x + parts.back.w / 2, y: parts.back.y + 18 }, text: BACK.words, anchor: "middle", size: 12 }, "room-back-text"));
-  actionable(back, "Back to the city", opts.onBack);
+  actionable(back, "Back to the town", opts.onBack);
 
   const track = parts.track;
   if (!story || !track) return bounds;

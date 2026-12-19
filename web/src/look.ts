@@ -60,7 +60,7 @@ export const LIGHT: Record<Light, { colour: string; text: string; symbol: string
 };
 
 export const ROAD_LABEL: Record<Road["kind"], string> = {
-  local: "local route · two-way inside the VPC",
+  local: "Local route · two-way inside the VPC",
   igw: "0.0.0.0/0 → internet gateway · two-way",
   nat: "0.0.0.0/0 → NAT gateway · one-way out",
 };
@@ -155,7 +155,7 @@ export function turnstileTitle(b: Building): string {
   return [
     `Security groups (turnstile) of ${b.label}`,
     `In: ${inn.symbol} ${inn.words} · Out: ${out.symbol} ${out.words}`,
-    ...(groups.length ? groups : ["No security group: nothing in or out"]),
+    ...(groups.length ? groups : ["No security group, so nothing gets in or out"]),
   ].join("\n");
 }
 
@@ -167,8 +167,8 @@ export function fenceTitle(d: District, guards: GuardRules[]): string {
   const metal = fenceStyle(d, guards) === "metal";
   const rules = d.guard ? guards.find((r) => r.id === d.guard) : undefined;
   const what = d.guard
-    ? `Network ACL (${fenceAnalogyWord(d, guards)}) ${d.guard}: ${metal ? "a guard checks its rules" : "lets everything through both ways"}`
-    : "Default network ACL (low fence): lets everything through both ways";
+    ? `Network ACL (${fenceAnalogyWord(d, guards)}) ${d.guard}: ${metal ? "a guard checks its rules" : "lets everything through, both ways"}`
+    : "Default network ACL (low fence): lets everything through, both ways";
   const lines = rules ? [`In:`, ...rules.rules_in.map((r) => `  ${r}`), `Out:`, ...rules.rules_out.map((r) => `  ${r}`)] : [];
   return [what, ...lines].join("\n");
 }

@@ -12,7 +12,7 @@
 // guard, door); everything a person reads leads with the AWS word and puts
 // the analogy word second, in brackets.
 
-import { stationFor } from "./board.js";
+import { stationName } from "./board.js";
 import { GATE_STEP, routeFor, stopClusters, type Layout, type Point, type Rect, type Road, type Role, type StopCluster } from "./layout.js";
 import {
   LIGHT,
@@ -244,7 +244,7 @@ function drawGround(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOpti
     const g = el("g", { class: `district ${d.public ? "public" : "private"}` }, ground);
     el("rect", { x: rect.x, y: rect.y, width: rect.w, height: rect.h, rx: 4 }, g);
     keep(text(g, rect.x + 10, rect.y + 17, d.label, "district-label"));
-    awsThenAnalogy(g, rect.x + 10, rect.y + 31, `${d.public ? "public" : "private"} subnet`, "neighbourhood");
+    awsThenAnalogy(g, rect.x + 10, rect.y + 31, `${d.public ? "Public" : "Private"} subnet`, "neighbourhood");
     if (d.cidr) text(g, rect.x + 10, rect.y + 45, d.cidr, "district-cidr");
     setCard(g, subnetCard(d));
 
@@ -319,12 +319,12 @@ function drawGateways(parent: Element, scene: Scene, lay: Layout): void {
       const arch = plainGateArch(gate);
       for (const r of arch.posts) el("rect", { x: r.x, y: r.y, width: r.w, height: r.h, class: "gate-post" }, gg);
       el("rect", { x: arch.beam.x, y: arch.beam.y, width: arch.beam.w, height: arch.beam.h, class: "gate-beam" }, gg);
-      awsThenAnalogy(gg, gate.x - 12, under, "internet gateway", "town gate", "gate-words");
+      awsThenAnalogy(gg, gate.x - 12, under, "Internet gateway", "town gate", "gate-words");
       setCard(gg, internetGatewayCard(vpc));
     } else {
       const gg = el("g", { class: "city-wall" }, parent);
       el("rect", { x: gate.x - 4, y: gate.y - 14, width: 8, height: 28 }, gg);
-      awsThenAnalogy(gg, gate.x - 4, under, "no internet gateway", "no town gate", "gate-words");
+      awsThenAnalogy(gg, gate.x - 4, under, "No internet gateway", "no town gate", "gate-words");
       setCard(gg, internetGatewayCard(vpc));
     }
   }
@@ -475,10 +475,10 @@ export function drawStopBadge(
   actionable(g, count, () => onStopClick(carIds));
   const rows = carIds.map((id): [string, string] => {
     const car = carById[id];
-    const stop = car.blocked ? stationFor(car.blocked.gate, car.destination === "internet" ? "internet" : "pair") : null;
+    const stop = car.blocked ? stationName(car.blocked.gate, car.destination === "internet" ? "internet" : "pair") : null;
     return [
       `${labels[car.source] ?? car.source} → ${labels[car.destination] ?? car.destination}:${car.port}`,
-      stop ? `${stop.aws} (${stop.analogy})` : "stopped",
+      stop ?? "Stopped",
     ];
   });
   setCard(g, noteCard(count, rows, "Click to see why"));

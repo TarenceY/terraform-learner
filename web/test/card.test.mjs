@@ -21,7 +21,7 @@ test("a server's card: its subnet, private IP, turnstile and how many connection
   const card = serverCard(threeTier, building(threeTier, "aws_instance.db"));
   assert.equal(card.title, `${named("instance")} · db`);
   assert.equal(row(card, "Subnet"), "three-tier-db-subnet · 10.0.3.0/24");
-  assert.equal(row(card, "Private IP"), "not set");
+  assert.equal(row(card, "Private IP"), "Not set");
   assert.equal(row(card, "Security groups (turnstile)"), "db_sg");
   assert.equal(row(card, "Reached by"), "1 of 2 connections");
   assert.equal(card.hint, "Click its turnstile to look inside");
@@ -34,11 +34,11 @@ test("a server with a literal private IP shows it", () => {
 
 test("a server in no subnet says so", () => {
   const lost = { ...building(threeTier, "aws_instance.db"), district: "aws_subnet.nowhere" };
-  assert.equal(row(serverCard(threeTier, lost), "Subnet"), "none");
+  assert.equal(row(serverCard(threeTier, lost), "Subnet"), "None");
 });
 
 test("a server no connection is aimed at says so, not 0 of 0", () => {
-  assert.equal(row(serverCard(threeTier, building(threeTier, "aws_instance.web")), "Reached by"), "no connections aimed at it");
+  assert.equal(row(serverCard(threeTier, building(threeTier, "aws_instance.web")), "Reached by"), "No connections aimed at it");
 });
 
 test("a turnstile card shows at most 3 rules a direction, then how many more", () => {
@@ -53,8 +53,8 @@ test("a turnstile card shows at most 3 rules a direction, then how many more", (
 
 test("the default network ACL's card says it lets everything through", () => {
   const card = fenceCard(district(guarded, "aws_subnet.app"), guarded.guard_rules);
-  assert.equal(card.title, "Network ACL (low fence) · default");
-  assert.equal(row(card, "Rules"), "lets everything through both ways");
+  assert.equal(card.title, "Default network ACL (low fence)");
+  assert.equal(row(card, "Rules"), "Lets everything through, both ways");
 });
 
 test("a custom network ACL's card counts its rules", () => {
@@ -68,13 +68,13 @@ test("a subnet's card: CIDR, route table and its road out", () => {
   assert.ok(pub.title.startsWith(named("publicSubnet")), pub.title);
   assert.equal(row(pub, "CIDR"), district(guarded, "aws_subnet.public").cidr);
   assert.equal(row(pub, "Route table (road signs)"), "aws_route_table.public");
-  assert.equal(row(pub, "Road out"), "two-way, through the internet gateway");
+  assert.equal(row(pub, "Road out"), "Two-way, through the internet gateway");
   const app = subnetCard(district(guarded, "aws_subnet.app"));
   assert.ok(app.title.startsWith(named("privateSubnet")), app.title);
-  assert.equal(row(app, "Road out"), "one-way, through a NAT gateway");
-  assert.equal(row(subnetCard(district(guarded, "aws_subnet.db")), "Road out"), "none");
+  assert.equal(row(app, "Road out"), "One-way, through a NAT gateway");
+  assert.equal(row(subnetCard(district(guarded, "aws_subnet.db")), "Road out"), "None");
   const unassociated = { ...district(guarded, "aws_subnet.db"), exit: { kind: null, via: null, route_table: null } };
-  assert.equal(row(subnetCard(unassociated), "Route table (road signs)"), "the VPC's main route table");
+  assert.equal(row(subnetCard(unassociated), "Route table (road signs)"), "The VPC's main route table");
 });
 
 test("the VPC, gateway, NAT gateway and internet cards lead with the AWS term", () => {

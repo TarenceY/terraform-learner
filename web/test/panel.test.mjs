@@ -22,7 +22,7 @@ const SUBNET = "three-tier-";
 
 test("a turnstile's details: its groups' rules and the two lights", () => {
   const d = gateDetails(guardedDb, { kind: "turnstile", buildingId: "aws_instance.db" });
-  assert.equal(d.title, "db · security groups");
+  assert.equal(d.title, "Security groups · db");
   assert.equal(d.subtitle, "In: some. Out: nothing.");
   assert.ok(d.sections.some((s) => s.lines.includes("tcp 5432 from app_sg")));
   assert.ok(d.sections.some((s) => s.lines.includes("nothing")));
@@ -38,8 +38,8 @@ test("a custom fence's details: the network ACL's rules", () => {
 
 test("the default fence says it lets everything through", () => {
   const d = gateDetails(guardedDb, { kind: "fence", districtId: "aws_subnet.app" });
-  assert.equal(d.title, "default network ACL");
-  assert.deepEqual(d.sections.flatMap((s) => s.lines), ["lets all traffic in and out"]);
+  assert.equal(d.title, "Default network ACL");
+  assert.deepEqual(d.sections.flatMap((s) => s.lines), ["Lets all traffic in and out"]);
   assert.equal(d.codeLines, null);
 });
 
@@ -180,7 +180,7 @@ test("checks after the stop are greyed 'not reached'; no pair-only stations on a
   const items = [...el.querySelectorAll("ol.checks li")];
   const stopped = items.findIndex((li) => li.classList.contains("stopped"));
   assert.ok(items.slice(stopped + 1).length > 0);
-  assert.ok(items.slice(stopped + 1).every((li) => li.classList.contains("unreached") && li.textContent.startsWith("not reached ")));
+  assert.ok(items.slice(stopped + 1).every((li) => li.classList.contains("unreached") && li.textContent.startsWith("Not reached: ")));
   assert.ok(items.every((li) => !/destination/i.test(li.textContent)));
 });
 

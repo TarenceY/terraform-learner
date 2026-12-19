@@ -71,7 +71,7 @@ export function renderConnections(
 
   const table = node("table", "connections-table");
   const headRow = node("tr");
-  for (const title of ["From → To", "Port", "Result", "Stopped at"]) {
+  for (const title of ["From → to", "Port", "Result", "Stopped at"]) {
     const th = node("th", undefined, title);
     th.scope = "col";
     headRow.append(th);

@@ -23,7 +23,7 @@ export function gateDetails(scene: Scene, target: Inspect): GateDetails | null {
     const b = scene.buildings.find((x) => x.id === target.buildingId);
     if (!b) return null;
     return {
-      title: `${b.label} · security groups`,
+      title: `Security groups · ${b.label}`,
       subtitle: `In: ${LIGHT[b.gate.inbound].words}. Out: ${LIGHT[b.gate.outbound].words}.`,
       sections: b.gate.groups.length
         ? b.gate.groups.map((g) => ({
@@ -31,7 +31,7 @@ export function gateDetails(scene: Scene, target: Inspect): GateDetails | null {
             lines: ["In:", ...orNothing(g.rules_in), "Out:", ...orNothing(g.rules_out)],
             codeLines: g.lines,
           }))
-        : [{ heading: "No security group", lines: ["nothing in or out"] }],
+        : [{ heading: "No security group", lines: ["Nothing gets in or out"] }],
       // One group: its lines. Several: each section carries its own, since the
       // span between them can hold groups that aren't on this server.
       codeLines: b.gate.groups.length === 1 ? b.gate.groups[0].lines : null,
@@ -41,9 +41,9 @@ export function gateDetails(scene: Scene, target: Inspect): GateDetails | null {
   if (!d) return null;
   const rules = d.guard ? scene.guard_rules.find((r) => r.id === d.guard) : undefined;
   const metal = fenceStyle(d, scene.guard_rules) === "metal";
-  const subtitle = `${d.label}: ${metal ? "a guard checks these rules." : "lets everything through both ways."}`;
+  const subtitle = `${d.label}: ${metal ? "a guard checks these rules." : "lets everything through, both ways."}`;
   if (!d.guard || !rules) {
-    return { title: "default network ACL", subtitle, sections: [{ heading: "Rules", lines: ["lets all traffic in and out"] }], codeLines: null };
+    return { title: "Default network ACL", subtitle, sections: [{ heading: "Rules", lines: ["Lets all traffic in and out"] }], codeLines: null };
   }
   return {
     title: d.guard,
@@ -150,7 +150,13 @@ function renderGate(el: HTMLElement, d: GateDetails, sourceText: string): void {
   }
 }
 
-const MARK = { passed: "✓ ", stopped: "✕ ", unreached: "not reached " } as const;
+const MARK = { passed: "✓ ", stopped: "✕ ", unreached: "Not reached: " } as const;
+
+// "Security group (turnstile)" → "security group (turnstile)"; an acronym
+// ("NAT subnet route", "VPC") keeps its capitals.
+function lowerFirst(text: string): string {
+  return /^[A-Z][^A-Z]/.test(text) ? text[0].toLowerCase() + text.slice(1) : text;
+}
 
 function checksList(scene: Scene, car: Car): HTMLOListElement {
   const lane = boardLanes(scene).find((l) => l.id === car.id);
@@ -161,7 +167,10 @@ function checksList(scene: Scene, car: Car): HTMLOListElement {
     if (st.state === "skipped") continue;
     if (st.gate.startsWith("NAT subnet") && !viaNat) continue;
     const item = node("li", undefined, st.state);
-    item.append(node("span", MARK[st.state], "mark"), document.createTextNode(stationName(st.gate, lane!.kind)));
+    // After "Not reached:" the name carries on the sentence, so it starts lower case.
+    const name = stationName(st.gate, lane!.kind);
+    const words = st.state === "unreached" ? lowerFirst(name) : name;
+    item.append(node("span", MARK[st.state], "mark"), document.createTextNode(words));
     if (st.detail) item.append(node("small", st.detail));
     list.append(item);
   }
@@ -181,7 +190,7 @@ export function renderPanel(el: HTMLElement, car: Car | null, scene: Scene | nul
 
   el.append(
     node("p", "Selected connection", "eyebrow"),
-    node("h2", `${buildingLabel(scene, car.source)} → ${buildingLabel(scene, car.destination)} : ${car.port}`),
+    node("h2", `${buildingLabel(scene, car.source)} → ${buildingLabel(scene, car.destination)}:${car.port}`),
     node("p", verdictLine(car, scene), car.blocked ? "verdict blocked" : "verdict ok"),
   );
   const b = car.blocked;

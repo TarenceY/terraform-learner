@@ -74,7 +74,7 @@ const template = readFileSync(join(web, "page.html"), "utf8");
 const TITLE = "CloudVane: see where your traffic stops";
 writeFileSync(join(dist, "explore.html"), renderPage(template, version));
 const threeTier = JSON.parse(readFileSync(join(web, "test", "three-tier.scene.json"), "utf8"));
-const MAP_LABEL = "A three-tier VPC drawn as a small town: three subnets, three servers, and the town gate out to the internet";
+const MAP_LABEL = "A three-tier VPC drawn as a small town: three subnets, three EC2 instances, and an internet gateway (town gate) to the internet";
 const home = readFileSync(join(web, "home.html"), "utf8");
 writeFileSync(join(dist, "index.html"), renderPage(home, version, { MAP: cityMapSvg(threeTier, MAP_LABEL), GLOSSARY: glossaryHtml() }));
 writeFileSync(join(dist, "examples.html"), redirectPage("explore.html#example=three-tier", TITLE));

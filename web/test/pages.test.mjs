@@ -16,7 +16,7 @@ const dist = join(here, "..", "dist");
 const template = readFileSync(join(here, "..", "page.html"), "utf8");
 const page = renderPage(template, "abc1234567");
 const BRAND = '<h1><a href="index.html" class="brand"><img src="brand/cloudvane-logo.svg" alt="CloudVane" height="32"></a></h1>';
-const FOOTER = "Shows only what your Terraform can prove: whether traffic is allowed, and where it stops. It doesn't measure load, speed or cost.";
+const FOOTER = "CloudVane shows only what your Terraform can prove: whether traffic is allowed, and where it stops. It doesn't measure load, speed or cost.";
 
 test("Explore is the one page, and it's marked here", () => {
   assert.ok(page.includes('<a href="explore.html" class="here">Explore</a>'));
@@ -139,10 +139,10 @@ test("the legend keeps its six rows", () => {
   const legend = page.match(/<details class="legend">([\s\S]*?)<\/details>/);
   assert.ok(legend, "a collapsible legend");
   assert.equal(legend[1].match(/<div><svg /g).length, 6);
-  for (const words of ["Internet gateway (town gate)", "Two-way road", "One-way road (NAT gateway)", "Low fence", "Fence + guard", "Turnstile lights"]) {
+  for (const words of ["Internet gateway (town gate)", "Two-way road", "One-way road (NAT gateway)", "Low fence", "Fence and guard", "Turnstile lights"]) {
     assert.ok(legend[1].includes(`<b>${words}</b>`), words);
   }
-  const fenceRow = legend[1].split("<div>").find((row) => row.includes("<b>Fence + guard</b>"));
+  const fenceRow = legend[1].split("<div>").find((row) => row.includes("<b>Fence and guard</b>"));
   assert.ok(fenceRow.includes("network ACL (fence)"), fenceRow);
 });
 
@@ -225,15 +225,15 @@ test("the home page says what the spec says, in order", () => {
     "Paste your Terraform. CloudVane draws your network as a small town, follows every connection the way AWS checks it, and points to the line that blocks one.",
     "Open the explorer",
     "Try the three-tier example",
-    "No AWS account · nothing is deployed · runs in your browser",
+    "No AWS account · Nothing is deployed · Runs in your browser",
     "Explore · three-tier",
     "The three-tier example, drawn by CloudVane.",
     "01", "Paste your Terraform", "02", "See every connection", "03", "Find the line",
     "Every AWS term has a place in town.",
-    "The AWS name always comes first. The town name is there to help it stick.",
+    "The AWS name always comes first; the town name helps it stick.",
     "VPC (town)",
     "NAT gateway (exit booth)",
-    "Paste your Terraform and see where it stops.",
+    "Paste your Terraform and see where your traffic stops.",
     "Open the explorer",
     FOOTER,
     "Source on GitHub",

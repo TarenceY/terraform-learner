@@ -140,14 +140,14 @@ test("2D: gate words are tagged with the gate colour class, and the wall says it
   renderPlain(svg, scene, layout(scene), opts);
   const t = svg.querySelector(".city-gate text");
   assert.ok(t.classList.contains("gate-words"));
-  assert.ok(t.textContent.includes("internet gateway") && t.textContent.includes("town gate"));
+  assert.ok(t.textContent.includes("Internet gateway") && t.textContent.includes("town gate"));
   const bare = structuredClone(scene);
   bare.cities[0].gate = null;
   const svg2 = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   renderPlain(svg2, bare, layout(bare), opts);
   const w = svg2.querySelector(".city-wall text");
   assert.ok(w.classList.contains("gate-words"));
-  assert.ok(w.textContent.includes("no internet gateway"));
+  assert.ok(w.textContent.includes("No internet gateway"));
   assert.ok(w.textContent.includes("(no town gate)"));
 });
 

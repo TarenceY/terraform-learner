@@ -131,7 +131,7 @@ test("db's turnstile title lists db_sg and its rules", () => {
 
 test("a server with no security group gets the fallback", () => {
   const bare = { ...building(guarded, "aws_instance.db"), gate: { inbound: "nothing", outbound: "nothing", groups: [] } };
-  assert.equal(turnstileTitle(bare), "Security groups (turnstile) of db\nIn: ✕ nothing · Out: ✕ nothing\nNo security group: nothing in or out");
+  assert.equal(turnstileTitle(bare), "Security groups (turnstile) of db\nIn: ✕ nothing · Out: ✕ nothing\nNo security group, so nothing gets in or out");
 });
 
 test("db's fence title names its NACL and its rules", () => {
@@ -146,7 +146,7 @@ test("db's fence title names its NACL and its rules", () => {
 test("the default NACL's fence title says it lets everything through", () => {
   assert.equal(
     fenceTitle(district(guarded, "aws_subnet.app"), guarded.guard_rules),
-    "Default network ACL (low fence): lets everything through both ways",
+    "Default network ACL (low fence): lets everything through, both ways",
   );
 });
 

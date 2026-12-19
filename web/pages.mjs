@@ -27,7 +27,7 @@ export function redirectPage(target, title) {
   <title>${escapeHtml(title)}</title>
 </head>
 <body>
-  <p>CloudVane has moved to one page: <a href="${url}">open the explorer</a>.</p>
+  <p>CloudVane has moved to a single page: <a href="${url}">open the explorer</a>.</p>
 </body>
 </html>
 `;

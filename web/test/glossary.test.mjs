@@ -9,13 +9,13 @@ import { css, declared, ratio, vars } from "./css.mjs";
 
 const CARDS = [
   ["vpc", "Your own private network. Everything else sits inside it.", VPC_FLOOR.edge],
-  ["subnet", "A block of addresses in the town. A public one has a route to the internet.", PUBLIC_TOP.edge],
-  ["instance", "A server. Trips start and end at one.", EC2_ROOF.top],
-  ["securityGroup", "At the building's door. Lets in only what its rules allow; replies always get back out.", LIGHT.anything.colour],
-  ["networkAcl", "Around the neighbourhood. Checks every trip both ways, replies included.", GUARD_POST.top],
-  ["routeTable", "Where a subnet sends traffic. No road, no trip.", declared("svg.iso .road.local .road-bed", "stroke")],
-  ["internetGateway", "Where the road out meets the internet. Traffic can start from either side.", TOWN_GATE.top],
-  ["natGateway", "A one-way way out. Private servers can reach the internet; it can't start trips in.", NAT_BOOTH.top],
+  ["subnet", "A range of addresses inside the VPC. A public subnet has a route to the internet.", PUBLIC_TOP.edge],
+  ["instance", "A virtual server. Every connection starts or ends at one.", EC2_ROOF.top],
+  ["securityGroup", "A firewall on each EC2 instance. It lets in only what its rules allow, and replies always get back out.", LIGHT.anything.colour],
+  ["networkAcl", "A firewall around the subnet. It checks traffic both ways, replies included.", GUARD_POST.top],
+  ["routeTable", "Tells a subnet where to send traffic. No route, no connection.", declared("svg.iso .road.local .road-bed", "stroke")],
+  ["internetGateway", "Connects the VPC to the internet. Traffic can start from either side.", TOWN_GATE.top],
+  ["natGateway", "A one-way exit. Private servers can reach the internet, but the internet can't start connections in.", NAT_BOOTH.top],
 ];
 
 const html = glossaryHtml();

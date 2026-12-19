@@ -11,13 +11,13 @@ const LOCAL_ROAD = "#7F8BA0";
 
 const CARDS = [
   ["vpc", VPC_FLOOR.edge, "Your own private network. Everything else sits inside it."],
-  ["subnet", PUBLIC_TOP.edge, "A block of addresses in the town. A public one has a route to the internet."],
-  ["instance", EC2_ROOF.top, "A server. Trips start and end at one."],
-  ["securityGroup", LIGHT.anything.colour, "At the building's door. Lets in only what its rules allow; replies always get back out."],
-  ["networkAcl", GUARD_POST.top, "Around the neighbourhood. Checks every trip both ways, replies included."],
-  ["routeTable", LOCAL_ROAD, "Where a subnet sends traffic. No road, no trip."],
-  ["internetGateway", TOWN_GATE.top, "Where the road out meets the internet. Traffic can start from either side."],
-  ["natGateway", NAT_BOOTH.top, "A one-way way out. Private servers can reach the internet; it can't start trips in."],
+  ["subnet", PUBLIC_TOP.edge, "A range of addresses inside the VPC. A public subnet has a route to the internet."],
+  ["instance", EC2_ROOF.top, "A virtual server. Every connection starts or ends at one."],
+  ["securityGroup", LIGHT.anything.colour, "A firewall on each EC2 instance. It lets in only what its rules allow, and replies always get back out."],
+  ["networkAcl", GUARD_POST.top, "A firewall around the subnet. It checks traffic both ways, replies included."],
+  ["routeTable", LOCAL_ROAD, "Tells a subnet where to send traffic. No route, no connection."],
+  ["internetGateway", TOWN_GATE.top, "Connects the VPC to the internet. Traffic can start from either side."],
+  ["natGateway", NAT_BOOTH.top, "A one-way exit. Private servers can reach the internet, but the internet can't start connections in."],
 ];
 
 const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
