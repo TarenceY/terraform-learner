@@ -211,20 +211,31 @@ test("the legend paints no light-world colour", () => {
 });
 
 // --- the home page (home.html) ---
+import { glossaryHtml } from "../glossary.mjs";
 const homeTemplate = readFileSync(join(here, "..", "home.html"), "utf8");
-const home = renderPage(homeTemplate, "abc1234567", { MAP: '<svg class="iso home-map"></svg>' });
-const homeText = home.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+const home = renderPage(homeTemplate, "abc1234567", { MAP: '<svg class="iso home-map"></svg>', GLOSSARY: glossaryHtml() });
+const homeText = home.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ");
+const GITHUB = "https://github.com/TarenceY/terraform-learner";
 
 test("the home page says what the spec says, in order", () => {
   const lines = [
-    "For students learning Terraform on AWS",
-    "See whether your AWS network lets traffic through, and why not.",
+    "Learn AWS networking with Terraform",
+    "See where your AWS traffic stops, and why.",
+    "Paste your Terraform. CloudVane draws your network as a small town, follows every connection the way AWS checks it, and points to the line that blocks one.",
     "Open the explorer",
     "Try the three-tier example",
-    "No AWS account needed · nothing is deployed · runs in your browser",
-    "Paste your Terraform",
-    "See every connection",
-    "Find the line",
+    "No AWS account · nothing is deployed · runs in your browser",
+    "Explore · three-tier",
+    "The three-tier example, drawn by CloudVane.",
+    "01", "Paste your Terraform", "02", "See every connection", "03", "Find the line",
+    "Every AWS term has a place in town.",
+    "The AWS name always comes first. The town name is there to help it stick.",
+    "VPC (town)",
+    "NAT gateway (exit booth)",
+    "Paste your Terraform and see where it stops.",
+    "Open the explorer",
+    FOOTER,
+    "Source on GitHub",
   ];
   let at = -1;
   for (const line of lines) {
@@ -234,15 +245,47 @@ test("the home page says what the spec says, in order", () => {
   }
 });
 
+test("the header has the explorer button", () => {
+  const header = home.match(/<header>([\s\S]*?)<\/header>/)[1];
+  assert.ok(header.includes('<a class="button primary" href="explore.html">Open the explorer</a>'));
+});
+
 test("the home buttons go to Explore, and to three-tier", () => {
   assert.match(home, /<a class="button primary" href="explore.html">Open the explorer<\/a>/);
   assert.match(home, /<a class="button" href="explore.html#example=three-tier">Try the three-tier example<\/a>/);
 });
 
+test("the footer has the symbol and the source link", () => {
+  const footer = home.match(/<footer[\s\S]*?<\/footer>/)[0];
+  assert.ok(footer.includes('<img src="brand/cloudvane-symbol.svg" alt=""'));
+  assert.ok(footer.includes(`<a href="${GITHUB}">Source on GitHub</a>`));
+  assert.ok(footer.includes(FOOTER));
+});
+
+test("no play button or clip", () => {
+  assert.doesNotMatch(home, /<video/);
+  assert.doesNotMatch(home, /aria-label="[^"]*(play|pause)/i);
+  assert.doesNotMatch(homeText, /12 s loop|sandbox|architecture/i);
+});
+
+function outsideRequests(html) {
+  const bad = [];
+  if (/<script/i.test(html)) bad.push("script");
+  if (/pyodide/i.test(html)) bad.push("pyodide");
+  if (/src="(https?:)?\/\//.test(html)) bad.push("outside src");
+  if (/<link[^>]*href="(https?:)?\/\//.test(html)) bad.push("outside link href");
+  if (/@import/.test(html)) bad.push("@import");
+  if (/url\(\s*["']?(https?:)?\/\//.test(html)) bad.push("url(http");
+  for (const m of html.matchAll(/<(\w+)[^>]*\shref="(https?:[^"]*)"/g)) {
+    if (m[1] !== "a" || m[2] !== GITHUB) bad.push(`href ${m[2]}`);
+  }
+  return bad;
+}
+
 test("the home page runs no script and loads nothing from other sites", () => {
-  assert.doesNotMatch(home, /<script/);
-  assert.doesNotMatch(home, /pyodide/i);
-  assert.doesNotMatch(home, /(src|href)="https?:/);
+  assert.deepEqual(outsideRequests(home), []);
+  assert.deepEqual(outsideRequests(readFileSync(join(dist, "index.html"), "utf8")), []);
+  assert.deepEqual(outsideRequests(readFileSync(join(here, "..", "style.css"), "utf8").replace(/<[^>]*>/g, "")), []);
 });
 
 test("the home page loads its styles with the build version", () => {
@@ -275,6 +318,7 @@ test("renderPage fills given values and refuses unknown ones", () => {
 test("the built home page holds the real map", () => {
   const built = readFileSync(join(dist, "index.html"), "utf8");
   assert.ok(built.includes('class="iso home-map"'));
+  assert.ok(built.includes('class="glossary"'));
   assert.ok(built.includes('class="city-gate"'));
   assert.ok(built.includes('role="img"'));
   assert.ok(!built.includes("{{"));

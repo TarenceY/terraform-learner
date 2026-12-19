@@ -1,0 +1,50 @@
+// Home's eight glossary cards, filled in at build time from words.ts.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { glossaryHtml } from "../glossary.mjs";
+import { named } from "../dist/js/words.js";
+import { EC2_ROOF, GUARD_POST, NAT_BOOTH, PUBLIC_TOP, TOWN_GATE, VPC_FLOOR } from "../dist/js/palette.js";
+import { LIGHT } from "../dist/js/look.js";
+import { declared } from "./css.mjs";
+
+const CARDS = [
+  ["vpc", "Your own private network. Everything else sits inside it.", VPC_FLOOR.edge],
+  ["subnet", "A block of addresses in the town. A public one has a route to the internet.", PUBLIC_TOP.edge],
+  ["instance", "A server. Trips start and end at one.", EC2_ROOF.top],
+  ["securityGroup", "At the building's door. Lets in only what its rules allow; replies always get back out.", LIGHT.anything.colour],
+  ["networkAcl", "Around the neighbourhood. Checks every trip both ways, replies included.", GUARD_POST.right],
+  ["routeTable", "Where a subnet sends traffic. No road, no trip.", declared("svg.iso .road.local .road-bed", "stroke")],
+  ["internetGateway", "Where the road out meets the internet. Traffic can start from either side.", TOWN_GATE.right],
+  ["natGateway", "A one-way way out. Private servers can reach the internet; it can't start trips in.", NAT_BOOTH.right],
+];
+
+const html = glossaryHtml();
+const items = [...html.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
+
+test("a list of eight cards, in order", () => {
+  assert.match(html, /^<ul class="glossary">/);
+  assert.equal(items.length, 8);
+});
+
+for (const [i, [term, line, colour]] of CARDS.entries()) {
+  test(`card ${i + 1}: ${term}`, () => {
+    const card = items[i];
+    assert.ok(card.includes(`<h3>${named(term)}</h3>`), card);
+    assert.ok(card.includes(`<p>${line.replace(/'/g, "&#39;")}</p>`) || card.includes(`<p>${line}</p>`), card);
+    const chip = card.match(/<span class="chip" style="background:(#[0-9a-fA-F]{6})"><\/span>/);
+    assert.ok(chip, "a chip with a 6-digit hex");
+    assert.equal(chip[1].toLowerCase(), colour.toLowerCase());
+  });
+}
+
+test("the route table chip equals the local road bed", () => {
+  const chip = items[5].match(/background:(#[0-9a-fA-F]{6})/)[1];
+  assert.equal(chip.toLowerCase(), declared("svg.iso .road.local .road-bed", "stroke").toLowerCase());
+});
+
+test("no script and no style but the chip colours", () => {
+  assert.doesNotMatch(html, /<script/);
+  const styles = [...html.matchAll(/style="([^"]*)"/g)].map((m) => m[1]);
+  assert.equal(styles.length, 8);
+  for (const s of styles) assert.match(s, /^background:#[0-9a-fA-F]{6}$/);
+});

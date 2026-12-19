@@ -155,7 +155,11 @@ test("no map rule still paints the old yellow ring", () => {
 
 // The home page: its text sits on the page background and on white.
 const PAGE_BG = declared(":root", "--bg");
-const HOME_TEXT = [".home-eyebrow", ".home-title", ".home-lead", ".home-assure", ".home-steps p", ".home-steps h3", ".home-picture figcaption", ".button"];
+const HOME_TEXT = [
+  ".home-eyebrow", ".home-title", ".home-lead", ".home-assure", ".window-bar", ".home-window figcaption",
+  ".step-num", ".home-steps h3", ".home-steps p", ".home-terms h2", ".home-terms .sub",
+  ".glossary h3", ".glossary p", ".home-band p", ".home-footer p", ".home-footer a", ".button",
+];
 for (const selector of HOME_TEXT) {
   test(`${selector} reads on the home page`, () => {
     const colour = declared(selector, "color");
