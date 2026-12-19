@@ -4,10 +4,10 @@
 
 import type { Scene } from "./types.js";
 
-export const FIXED_COLOURS: Record<number, string> = { 443: "#2563eb", 80: "#16a34a", 22: "#ea580c" };
+export const FIXED_COLOURS: Record<number, string> = { 443: "#2563eb", 80: "#15803d", 22: "#ea580c" };
 
 // Chosen to stay apart from the fixed three and from the red used for stops.
-const PALETTE = ["#7c3aed", "#db2777", "#0891b2", "#ca8a04", "#92400e", "#475569", "#0d9488", "#c026d3"];
+export const PALETTE = ["#7c3aed", "#db2777", "#0891b2", "#a16207", "#92400e", "#475569", "#0d9488", "#c026d3"];
 
 export function portColours(scene: Scene): Record<number, string> {
   const ports = [...new Set(scene.cars.map((c) => c.port))].sort((a, b) => a - b);

@@ -123,7 +123,7 @@ const BOOTH_ROW = 30; // extra room at a district's foot when its city has a NAT
 const NACL_ROW = 30; // extra room at a district's foot for a custom NACL's two-line label
 const BOOTH_INSET = 20; // booth centre, left of the street's left kerb
 const BOOTH_STEP = 36; // between booths in one district
-const GATE_STEP = 20; // a trip leaves a city gate this far left before climbing
+export const GATE_STEP = 20; // a trip leaves a city gate this far left before climbing
 
 export function layout(scene: Scene): Layout {
   const cities: Rect[] = [];

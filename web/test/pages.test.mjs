@@ -113,11 +113,11 @@ test("the site is called CloudVane", () => {
   assert.match(page, /<h1>CloudVane<\/h1>/);
 });
 
-test("the legend keeps its five rows", () => {
+test("the legend keeps its six rows", () => {
   const legend = page.match(/<details class="legend">([\s\S]*?)<\/details>/);
   assert.ok(legend, "a collapsible legend");
-  assert.equal(legend[1].match(/<div><svg /g).length, 5);
-  for (const words of ["Two-way road", "One-way road (NAT gateway)", "Low fence", "Fence + guard", "Turnstile lights"]) {
+  assert.equal(legend[1].match(/<div><svg /g).length, 6);
+  for (const words of ["Internet gateway (town gate)", "Two-way road", "One-way road (NAT gateway)", "Low fence", "Fence + guard", "Turnstile lights"]) {
     assert.ok(legend[1].includes(`<b>${words}</b>`), words);
   }
   const fenceRow = legend[1].split("<div>").find((row) => row.includes("<b>Fence + guard</b>"));
@@ -157,4 +157,12 @@ test("the built Explore page is the template filled in", () => {
   const built = readFileSync(join(dist, "explore.html"), "utf8");
   assert.ok(built.includes('id="source-pick"'));
   assert.doesNotMatch(built, /\{\{/);
+});
+
+test("the legend's turnstile swatch matches the map: white box, slate outline", () => {
+  const legend = page.match(/<details class="legend">([\s\S]*?)<\/details>/)[1];
+  const row = legend.split("<div>").find((r) => r.includes("<b>Turnstile lights</b>"));
+  const box = row.match(/<rect [^>]*>/)[0];
+  assert.match(box, /fill="#ffffff"/);
+  assert.match(box, /stroke="#334155"/);
 });

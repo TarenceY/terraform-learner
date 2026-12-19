@@ -13,7 +13,7 @@
 // the analogy word second, in brackets.
 
 import { stationFor } from "./board.js";
-import { routeFor, stopClusters, type Layout, type Point, type Road, type Role, type StopCluster } from "./layout.js";
+import { GATE_STEP, routeFor, stopClusters, type Layout, type Point, type Rect, type Road, type Role, type StopCluster } from "./layout.js";
 import {
   LIGHT,
   LIGHT_R,
@@ -286,6 +286,21 @@ function drawGround(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: MapOpti
   }
 }
 
+// The town gate's ground shape: two posts and a beam across the road out,
+// which leaves the gate along -x at y = gate.y. Centred 10 left of the gate,
+// between the roads arriving at x = gate.x and the trip's climb at
+// x = gate.x - GATE_STEP. The gap between the posts (12) clears the road (6).
+export function plainGateArch(gate: Point): { posts: [Rect, Rect]; beam: Rect } {
+  const x = gate.x - GATE_STEP + 6;
+  return {
+    posts: [
+      { id: "gate-post", x, y: gate.y - 14, w: 8, h: 8 },
+      { id: "gate-post", x, y: gate.y + 6, w: 8, h: 8 },
+    ],
+    beam: { id: "gate-beam", x: x + 2, y: gate.y - 14, w: 4, h: 28 },
+  };
+}
+
 // Each VPC's gateway (or the wall where it has none), drawn over the roads
 // that end there. Its words go just below the VPC, clear of its lanes.
 function drawGateways(parent: Element, scene: Scene, lay: Layout): void {
@@ -295,14 +310,21 @@ function drawGateways(parent: Element, scene: Scene, lay: Layout): void {
     const gate = lay.cityGates[rect.id];
     const under = rect.y + rect.h + 16;
     if (vpc.gate) {
+      const out = el("g", { class: "road igw road-out" }, parent);
+      el("path", { d: pathD([gate, { x: gate.x - GATE_STEP, y: gate.y }]), class: "road-bed", fill: "none", "stroke-width": ROAD_WIDTH.igw }, out);
+      setCard(out, noteCard(ROAD_LABEL.igw));
       const gg = el("g", { class: "city-gate" }, parent);
-      el("rect", { x: gate.x - 12, y: gate.y - 14, width: 24, height: 28, rx: 4 }, gg);
-      awsThenAnalogy(gg, gate.x - 12, under, "internet gateway", "town gate");
+      // An invisible target over the arch's whole span, under the posts and beam.
+      el("rect", { x: gate.x - GATE_STEP + 3, y: gate.y - 14, width: GATE_STEP - 6, height: 28, class: "gate-hit" }, gg);
+      const arch = plainGateArch(gate);
+      for (const r of arch.posts) el("rect", { x: r.x, y: r.y, width: r.w, height: r.h, class: "gate-post" }, gg);
+      el("rect", { x: arch.beam.x, y: arch.beam.y, width: arch.beam.w, height: arch.beam.h, class: "gate-beam" }, gg);
+      awsThenAnalogy(gg, gate.x - 12, under, "internet gateway", "town gate", "gate-words");
       setCard(gg, internetGatewayCard(vpc));
     } else {
       const gg = el("g", { class: "city-wall" }, parent);
       el("rect", { x: gate.x - 4, y: gate.y - 14, width: 8, height: 28 }, gg);
-      awsThenAnalogy(gg, gate.x - 4, under, "no internet gateway", "no town gate");
+      awsThenAnalogy(gg, gate.x - 4, under, "no internet gateway", "no town gate", "gate-words");
       setCard(gg, internetGatewayCard(vpc));
     }
   }

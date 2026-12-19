@@ -6,7 +6,8 @@
 // where anything is. Only draws: looks come from look.ts and every verdict
 // from the Python engine.
 
-import { routeFor, stopClusters, type Layout, type Point, type Rect, type Road, type Role, type StopCluster } from "./layout.js";
+import { CLOSED_WALL, EC2_ROOF, GUARD_CAP, GUARD_POST, NAT_BOOTH, PRIVATE_TOP, PUBLIC_TOP, TOWN_GATE, TRAIN as TRAIN_COLOURS, VPC_FLOOR, WALLS, type Faces } from "./palette.js";
+import { GATE_STEP, routeFor, stopClusters, type Layout, type Point, type Rect, type Road, type Role, type StopCluster } from "./layout.js";
 import {
   LIGHT,
   LIGHT_R,
@@ -59,7 +60,6 @@ const GLOBE_R = 26; // the internet's globe, in screen pixels
 const SKY_SHIFT = 90;
 const GLOBE_LABEL_DY = -GLOBE_R - 8; // "Internet", just above the globe
 const GLOBE_CLEAR = 8; // free room kept under the globe, above the town's highest words
-const TOWER_H = 56; // an internet gateway's tower
 const TURNSTILE_Z = 16; // the turnstile's lights, above its platform
 const SIGN_GAP = 5; // from the turnstile's top to its sign's baseline
 const SIGN_H = 14; // the sign's text, so marks can clear it
@@ -67,9 +67,9 @@ const DOOR_CLEAR = 12; // room in front of a building's door for its turnstile
 const GAP_HALF = 12; // half a fence gap, where a road passes
 // Labels at a VPC's gateway stand in a column ending this far left of it;
 // the box keeps LABEL_ROOM for them, the longest being a road's label.
-const GATE_LABEL_DX = -16;
+const GATE_LABEL_DX = -20;
 const LABEL_ROOM = 250;
-const GATE_WORDS_DY = -42; // "internet gateway", above its tower's foot
+const GATE_WORDS_DY = -42; // "internet gateway", above the gate's foot
 const CHEVRON_SPACING = 34;
 const ROAD_WIDTH: Record<Road["kind"], number> = { local: 6, igw: 5, nat: 5 };
 
@@ -143,8 +143,30 @@ function buildingFoot(rect: Rect): Rect {
   return { ...rect, w: rect.w - DOOR_CLEAR };
 }
 
-const TOWER = { halfW: 10, halfD: 12 };
 const BOOTH = { halfW: 11, halfD: 9 };
+
+// The town gate: two pillars and a lintel across them, straddling the road
+// out, which leaves the gate along -x at y = gate.y. Ground-plan rects.
+export type GateArch = { pillars: [Rect, Rect]; lintel: Rect; pillarH: number; lintelH: number };
+
+export function cityGateArch(gate: Point): GateArch {
+  // Centred 10 left of the gate: between the roads arriving at x = gate.x
+  // and the trip's climb to the internet at x = gate.x - GATE_STEP.
+  const x = gate.x - GATE_STEP + 6;
+  const pillar = (y: number): Rect => ({ id: "gate-pillar", x, y, w: 8, h: 6 });
+  return {
+    pillars: [pillar(gate.y - 12 - 6), pillar(gate.y + 12)],
+    lintel: { id: "gate-lintel", x, y: gate.y - 18, w: 8, h: 36 },
+    pillarH: 40,
+    lintelH: 10,
+  };
+}
+
+// Where the gate sorts among the buildings: its far corner.
+function gateDepth(gate: Point): number {
+  const a = cityGateArch(gate);
+  return Math.max(...[...a.pillars, a.lintel].map((r) => r.x + r.w + r.y + r.h));
+}
 
 export type CityBox = { x: number; y: number; width: number; height: number };
 
@@ -174,7 +196,9 @@ export function cityBounds(lay: Layout): CityBox {
   for (const b of lay.buildings) add(corners(buildingFoot(b)), HEIGHT.platform + HEIGHT.building + ROOF);
   for (const p of Object.values(lay.natBooths)) add([p], HEIGHT.platform + HEIGHT.booth);
   for (const g of Object.values(lay.cityGates)) {
-    add(corners({ x: g.x - TOWER.halfW, y: g.y - TOWER.halfD, w: 2 * TOWER.halfW, h: 2 * TOWER.halfD }), TOWER_H);
+    const arch = cityGateArch(g);
+    add(corners(arch.lintel), arch.pillarH + arch.lintelH);
+    for (const p of arch.pillars) add(corners(p), arch.pillarH);
     pts.push(shift(cityPoint(g), GATE_LABEL_DX - LABEL_ROOM, 0));
   }
   const loose = [
@@ -373,16 +397,15 @@ const pts = (ps: Point[]) => ps.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`
 const pathD = (ps: Point[]) => ps.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 const shift = (p: Point, dx: number, dy: number): Point => ({ x: p.x + dx, y: p.y + dy });
 
-type Faces = { top: string; left: string; right: string };
-
 // An upright box on the ground plan: its two front faces and its top.
+// A face set with an edge outlines the top.
 function box(parent: Element, r: { x: number; y: number; w: number; h: number }, z: number, h: number, fill: Faces): SVGGElement {
   const g = el("g", {}, parent);
   const P = (x: number, y: number, zz: number) => cityPoint({ x, y }, zz);
   const { x, y, w, h: d } = r;
   el("polygon", { points: pts([P(x, y + d, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x, y + d, z + h)]), fill: fill.left, class: "left" }, g);
   el("polygon", { points: pts([P(x + w, y, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x + w, y, z + h)]), fill: fill.right, class: "right" }, g);
-  el("polygon", { points: pts([P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)]), fill: fill.top, class: "top" }, g);
+  el("polygon", { points: pts([P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)]), fill: fill.top, class: "top", ...(fill.edge ? { stroke: fill.edge, "stroke-width": "2" } : {}) }, g);
   return g;
 }
 
@@ -391,19 +414,6 @@ function tag(g: Element, kind: string, i: number): void {
   g.classList.add(`build-${kind}`);
   (g as SVGElement).style.setProperty("--i", String(i));
 }
-
-const FLOOR: Faces = { top: "#1e293b", left: "#0f172a", right: "#172033" };
-const PUBLIC: Faces = { top: "#166534", left: "#0f3d22", right: "#14532d" };
-const PRIVATE: Faces = { top: "#1e40af", left: "#172554", right: "#1e3a8a" };
-const WALLS: Faces = { top: "#f8fafc", left: "#cbd5e1", right: "#e2e8f0" };
-const ROOF_FACES: Faces = { top: "#94a3b8", left: "#64748b", right: "#78869b" };
-const NAT_BOOTH: Faces = { top: "#fdba74", left: "#c2410c", right: "#ea580c" };
-const IGW_TOWER: Faces = { top: "#fde047", left: "#ca8a04", right: "#eab308" };
-const WALL: Faces = { top: "#94a3b8", left: "#475569", right: "#64748b" };
-// Neutral slate at rest, like the plain view's grey post; it turns red
-// (CSS, .fence.trip-stop) only when the picked trip stops at this NACL.
-const GUARD_POST: Faces = { top: "#cbd5e1", left: "#64748b", right: "#94a3b8" };
-const GUARD_CAP: Faces = { top: "#94a3b8", left: "#475569", right: "#64748b" };
 
 // ---- the view ----
 
@@ -433,8 +443,8 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
   // Floors, one per VPC, and the internet above them.
   for (const rect of lay.cities) {
     const vpc = vpcById[rect.id];
-    const g = box(L.floor, rect, -SLAB, SLAB, FLOOR);
-    g.setAttribute("class", "city");
+    const g = box(L.floor, rect, -SLAB, SLAB, VPC_FLOOR);
+    g.setAttribute("class", "city vpc-floor");
     setCard(g, vpcCard(vpc));
     const label = text(L.labels, vpcLabelPoint(rect), `${vpc.label}${vpc.cidr ? "  " + vpc.cidr : ""}`, "city-label", "middle");
     el("tspan", { class: "aws" }, label).textContent = "  VPC";
@@ -455,7 +465,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
   const ordered = [...lay.districts].sort((a, b) => a.x + a.w + a.y + a.h - (b.x + b.w + b.y + b.h));
   for (const rect of ordered) {
     const d = subnetById[rect.id];
-    const g = box(L.platforms, rect, 0, HEIGHT.platform, d.public ? PUBLIC : PRIVATE);
+    const g = box(L.platforms, rect, 0, HEIGHT.platform, d.public ? PUBLIC_TOP : PRIVATE_TOP);
     g.setAttribute("class", `district ${d.public ? "public" : "private"}`);
     if (opts.build) tag(g, "platform", ordered.indexOf(rect));
     setCard(g, subnetCard(d));
@@ -479,7 +489,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
 
   ordered.forEach((rect, i) => drawFence(L, subnetById[rect.id], rect, lay.guards[rect.id], scene, opts, i));
 
-  // Buildings, NAT booths and gateway towers, back to front.
+  // Buildings, NAT booths and town gates, back to front.
   const items: { depth: number; draw: () => void }[] = [];
   for (const rect of lay.buildings) {
     const foot = buildingFoot(rect);
@@ -490,7 +500,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
   }
   for (const rect of lay.cities) {
     const gate = lay.cityGates[rect.id];
-    items.push({ depth: gate.x + gate.y + TOWER.halfW + TOWER.halfD, draw: () => drawGateway(L, vpcById[rect.id], gate) });
+    items.push({ depth: gateDepth(gate), draw: () => drawGateway(L, lay, vpcById[rect.id], gate) });
   }
   items.sort((a, b) => a.depth - b.depth).forEach((item, i) => {
     const before = L.buildings.children.length;
@@ -621,7 +631,7 @@ function drawBuilding(L: Layers, scene: Scene, b: Building, foot: Rect, opts: Ma
   actionable(g, `Show trips from ${b.label}`, () => opts.onBuildingClick(b.id));
   box(g, foot, HEIGHT.platform, HEIGHT.building, WALLS);
   // The roof lifts off as the map zooms into the room (main.ts, CSS).
-  box(g, { x: foot.x - 3, y: foot.y - 3, w: foot.w + 6, h: foot.h + 6 }, HEIGHT.platform + HEIGHT.building, ROOF, ROOF_FACES).setAttribute("class", "roof");
+  box(g, { x: foot.x - 3, y: foot.y - 3, w: foot.w + 6, h: foot.h + 6 }, HEIGHT.platform + HEIGHT.building, ROOF, EC2_ROOF).setAttribute("class", "roof");
   setCard(g, serverCard(scene, b));
   const roof = roofPoint(foot);
   keep(text(L.labels, shift(roof, 0, NAME_DY), b.label, "building-label", "middle"));
@@ -666,20 +676,32 @@ function drawBooth(L: Layers, nat: Gateway, at: Point): void {
   text(L.labels, shift(top, -6, 14), "(exit booth)", "analogy-label", "end");
 }
 
-// A VPC's internet gateway: a tower where its roads meet, with a beam up to
-// the internet. With no gateway, a low grey wall.
-function drawGateway(L: Layers, vpc: City, gate: Point): void {
-  const r = { x: gate.x - TOWER.halfW, y: gate.y - TOWER.halfD, w: 2 * TOWER.halfW, h: 2 * TOWER.halfD };
+// A VPC's internet gateway: a town gate, an archway the road out runs
+// through, where its roads meet. With no gateway, a low grey wall.
+function drawGateway(L: Layers, lay: Layout, vpc: City, gate: Point): void {
   const at = shift(cityPoint(gate), GATE_LABEL_DX, GATE_WORDS_DY);
   if (vpc.gate) {
     const g = el("g", { class: "city-gate" }, L.buildings);
-    box(g, r, 0, TOWER_H, IGW_TOWER);
+    // The road out, where trips leave the gate and climb to the internet.
+    const out = el("g", { class: "road igw road-out" }, L.ground);
+    setCard(out, noteCard(ROAD_LABEL.igw));
+    el("path", {
+      d: pathD(lift(lay, [gate, { x: gate.x - GATE_STEP, y: gate.y }]).map(({ p, z }) => cityPoint(p, z))),
+      class: "road-bed",
+      fill: "none",
+      "stroke-width": ROAD_WIDTH.igw,
+    }, out);
+    const arch = cityGateArch(gate);
+    const [far, near] = arch.pillars;
+    box(g, far, 0, arch.pillarH, TOWN_GATE).setAttribute("class", "gate-pillar");
+    box(g, near, 0, arch.pillarH, TOWN_GATE).setAttribute("class", "gate-pillar");
+    box(g, arch.lintel, arch.pillarH, arch.lintelH, TOWN_GATE).setAttribute("class", "gate-lintel");
     setCard(g, internetGatewayCard(vpc));
     text(L.labels, at, "internet gateway", "gate-label", "end");
     text(L.labels, shift(at, 0, 14), "(town gate)", "analogy-label", "end");
   } else {
     const g = el("g", { class: "city-wall" }, L.buildings);
-    box(g, { ...r, x: gate.x - 3, w: 6 }, 0, 20, WALL);
+    box(g, { x: gate.x - 3, y: gate.y - 12, w: 6, h: 24 }, 0, 20, CLOSED_WALL);
     setCard(g, internetGatewayCard(vpc));
     text(L.labels, at, "no internet gateway", "gate-label", "end");
     text(L.labels, shift(at, 0, 14), "(no town gate)", "analogy-label", "end");
@@ -804,7 +826,6 @@ function drawRoute(
 
 const TRAIN = { long: 38, wide: 18 };
 export const TRAIN_HALT = 44; // a stopped train halts this far short of its gate, leaving the gate in view
-const TRAIN_FACES: Faces = { top: "#93c5fd", left: "#1d4ed8", right: "#2563eb" };
 
 // Moves the train along a trip drawn by renderCity: returns a function that
 // puts it at time t (0..1), with the route's line drawn up to it. It runs
@@ -832,7 +853,7 @@ export function cityTrain(svg: SVGSVGElement, lay: Layout, points: Point[], stop
     for (const path of trail) path.setAttribute("d", d);
     layer.replaceChildren();
     const [w, h] = along === "x" ? [TRAIN.long, TRAIN.wide] : [TRAIN.wide, TRAIN.long];
-    const g = box(layer, { x: at.x - w / 2, y: at.y - h / 2, w, h }, z + 1, HEIGHT.train, TRAIN_FACES);
+    const g = box(layer, { x: at.x - w / 2, y: at.y - h / 2, w, h }, z + 1, HEIGHT.train, TRAIN_COLOURS);
     g.setAttribute("class", "train");
   };
 }

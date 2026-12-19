@@ -51,7 +51,15 @@ that send you on to it.)
   stop there. Two views, switched by the 3D and 2D buttons above the map
   (your choice is remembered): **3D** (the default) draws an isometric town
   of platforms, buildings, fences and roads, and **2D** draws the same
-  network flat. A fold-out legend explains the roads, fences and lights.
+  network flat. Both sit on a light, gridded ground in AWS colours: a VPC
+  floor has a purple edge, public subnets are green, private subnets are
+  blue, and servers are buildings with orange (EC2) roofs. Labels are dark
+  with a white outline, so they stay readable over any colour. The internet
+  gateway is a town gate: an archway a little way along the road out of the
+  VPC, with the road running through it, in both views. A VPC with no
+  internet gateway has a closed wall instead. Red still marks where a trip
+  stopped, and green marks an arrival. A fold-out legend explains the roads,
+  fences, lights and the town gate.
   Click a turnstile (security group) to step inside that server's room and
   see its rules. If the connection you picked starts or ends at that server,
   the panel keeps showing the connection; otherwise it shows the server's
