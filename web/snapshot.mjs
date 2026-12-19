@@ -8,7 +8,8 @@ import { renderCity } from "./dist/js/city.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const GLOBALS = ["window", "document", "Node", "Element", "HTMLElement", "SVGElement"];
-const INTERACTIVE = ["tabindex", "focusable", "data-card"];
+// What makes a part of the map a control, or a thing a screen reader names.
+const INTERACTIVE = ["tabindex", "focusable", "data-card", "role", "aria-label"];
 
 // The markup of one <svg> showing `scene` in 3D, labelled `label`.
 export function cityMapSvg(scene, label) {
@@ -31,6 +32,8 @@ export function cityMapSvg(scene, label) {
       for (const name of INTERACTIVE) el.removeAttribute(name);
     }
     svg.querySelector("#train")?.remove(); // the train layer: empty, and nothing moves here
+    // The words in the town are drawn, not read out: the root's label says it all.
+    for (const layer of svg.children) layer.setAttribute("aria-hidden", "true");
     svg.setAttribute("class", "iso home-map");
     svg.setAttribute("role", "img");
     svg.setAttribute("aria-label", label); // outerHTML escapes it

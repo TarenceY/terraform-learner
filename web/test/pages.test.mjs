@@ -245,3 +245,8 @@ test("the home page stacks to one column under 960px", () => {
   assert.ok(base, "a base main.home grid");
   assert.equal(base[1].trim(), "minmax(0, 1fr)");
 });
+
+test("the home picture takes no pointer: no hand cursor, no hover", () => {
+  const css = readFileSync(join(here, "..", "style.css"), "utf8");
+  assert.match(css, /svg\.home-map\s*\{[^}]*pointer-events:\s*none/);
+});

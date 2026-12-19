@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { JSDOM } from "jsdom";
 import { cityMapSvg } from "../snapshot.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -28,6 +29,16 @@ test("the snapshot is a picture, not a control", () => {
   assert.doesNotMatch(svg, /tabindex|focusable|data-card/);
   assert.doesNotMatch(svg, /<script/);
   assert.doesNotMatch(svg, /id="train"/);
+});
+
+test("a screen reader hears one image with one label", () => {
+  // Only the root names itself: no buttons or labels inside the picture.
+  assert.equal((svg.match(/ role="/g) ?? []).length, 1);
+  assert.equal((svg.match(/ aria-label="/g) ?? []).length, 1);
+  // The town's words are drawn, not read out one by one.
+  const root = new JSDOM(`<body>${svg}</body>`).window.document.querySelector("svg");
+  assert.ok(root.children.length > 0);
+  for (const child of root.children) assert.equal(child.getAttribute("aria-hidden"), "true", child.outerHTML.slice(0, 60));
 });
 
 test("the snapshot keeps the renderer's viewBox", () => {

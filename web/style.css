@@ -574,6 +574,8 @@ main.home {
   background-size: 24px 24px;
 }
 .home-map { display: block; width: 100%; height: auto; }
+/* A picture, not the map: no hand cursor, no hover lift. */
+svg.home-map { pointer-events: none; }
 .home-picture figcaption { margin-top: 6px; color: #4b5563; font-size: .8rem; text-align: center; }
 .home-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; counter-reset: step; }
 .home-steps li { counter-increment: step; background: var(--surface); border: 1px solid var(--line-soft); border-radius: 12px; padding: 16px 18px; }
