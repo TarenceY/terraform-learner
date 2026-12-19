@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CloudVane logo preview</title>
+<style>
+  body { margin: 0; padding: 32px; background: #0F172A; color: #94A3B8; font: 13px system-ui, sans-serif; }
+  section { margin-bottom: 36px; }
+  .row { display: flex; align-items: center; gap: 40px; flex-wrap: wrap; }
+  .header { height: 52px; display: flex; align-items: center; gap: 30px; padding: 0 22px; border-bottom: 1px solid #1E293B; background: #0F172A; }
+  .header nav { display: flex; gap: 18px; font-size: 14px; }
+  .light { background: #f4f5f7; padding: 16px; border-radius: 8px; }
+  .guides { position: relative; display: inline-block; }
+  .guides img { display: block; }
+  .guides i { position: absolute; left: -12px; right: -12px; border-top: 1px dashed #F472B6; }
+</style>
+</head>
+<body>
+<section>
+  <p>Logo, large</p>
+  <img src="cloudvane-logo.svg" height="80" alt="CloudVane">
+</section>
+<section>
+  <p>Logo with guides: cloud top, cap top, baseline (arrow's top edge), symbol bottom</p>
+  <div class="guides">
+    <img src="cloudvane-logo.svg" height="120" alt="">
+    <!-- viewBox y 15.30..44.50 (29.20 tall); cap top 21.70; baseline 38.75 -->
+    <i style="top:0"></i>
+    <i style="top:calc(120px * (21.70 - 15.30) / 29.20)"></i>
+    <i style="top:calc(120px * (38.75 - 15.30) / 29.20)"></i>
+    <i style="top:119px"></i>
+  </div>
+</section>
+<section>
+  <p>In the 52px header</p>
+  <div class="header"><img src="cloudvane-logo.svg" height="32" alt="CloudVane"><nav><span>Home</span><span>Explore</span><span>Examples</span></nav></div>
+</section>
+<section>
+  <p>Symbol alone; favicon at 16, 32 and 64px; favicon on a light browser bar</p>
+  <div class="row">
+    <img src="cloudvane-symbol.svg" height="96" alt="">
+    <img src="favicon.svg" width="16" alt="">
+    <img src="favicon.svg" width="32" alt="">
+    <img src="favicon.svg" width="64" alt="">
+    <div class="light"><img src="favicon.svg" width="16" alt=""></div>
+  </div>
+</section>
+</body>
+</html>
