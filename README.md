@@ -102,8 +102,9 @@ The Python engine runs in your browser through
 page downloads Pyodide from its CDN and the HCL parser from PyPI, and nothing
 else.
 
-Build it (`npm install` fetches CodeMirror, which is bundled into the page,
-and esbuild, which bundles it):
+Build it with Node 20.19 or newer (22.13 or newer on Node 22). `npm install`
+fetches CodeMirror, which is bundled into the page, esbuild, which bundles it,
+and jsdom, which draws the home page's picture at build time:
 
 ```bash
 cd web && npm install && npm run build
