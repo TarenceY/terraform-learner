@@ -488,14 +488,14 @@ svg.room .room-wall { stroke: #95A0B3; stroke-width: 1; }
 svg.room .room-title { font-size: 13px; font-weight: 700; }
 svg.room .room-title.in .aws { fill: #5EE08A; }
 svg.room .room-title.out .aws { fill: #F38B8B; }
-svg.room .room-title .analogy { fill: var(--text-dim); font-weight: 400; font-style: italic; font-size: 12px; }
+svg.room .room-title .analogy { fill: var(--text); font-weight: 400; font-style: italic; font-size: 12px; }
 svg.room .room-header { font-size: 12px; font-weight: 700; }
 svg.room .room-header .aws { fill: #FBBF24; }
-svg.room .room-header .analogy { fill: var(--text-dim); font-weight: 400; font-style: italic; font-size: 11px; }
+svg.room .room-header .analogy { fill: var(--text); font-weight: 400; font-style: italic; font-size: 11px; }
 svg.room .header-strip { fill: #f59e0b; }
 svg.room .plaque-mark { fill: #7F8BA0; }
 svg.room .plaque-text { fill: var(--map-label); font-size: 12px; }
-svg.room .room-empty { fill: var(--text-dim); font-size: 12px; font-style: italic; }
+svg.room .room-empty { fill: var(--text); font-size: 12px; font-style: italic; }
 svg.room .door-frame { fill: var(--raised); stroke: #7F8BA0; stroke-width: 1.5; }
 svg.room .door-arms path { stroke: #A3B1C2; stroke-width: 2.5; stroke-linecap: round; }
 svg.room .door-arms { transform-box: fill-box; transform-origin: center; }
@@ -510,7 +510,7 @@ svg.room .room-back:hover rect { stroke: var(--focus); }
 /* Chrome draws its own white/dark ring on a focused svg group, even for a click; keep only ours, for the keyboard */
 svg.room .room-back:focus { outline: none; }
 svg.room .room-back:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-svg.room .room-back-text { fill: var(--map-label); font-size: 12px; font-weight: 600; stroke: none; }
+svg.room .room-back-text { fill: var(--text-strong); font-size: 12px; font-weight: 600; stroke: none; }
 /* stopped: the barrier drops, then the missing rule's slot, then the ✕ */
 svg.room .barrier path { stroke: var(--stopped); stroke-width: 6; stroke-linecap: round; }
 svg.room .barrier { opacity: 0; transform: translateY(-26px); }

@@ -1,9 +1,8 @@
 // New text must reach 4.5:1 on the light surfaces it sits on; focus rings 3:1.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SURFACES, MAP_GROUND, ARRIVED, STOPPED, GLOBE, VPC_FLOOR, PUBLIC_TOP, PRIVATE_TOP, EC2_ROOF } from "../dist/js/palette.js";
+import { SURFACES, MAP_GROUND, ARRIVED, STOPPED, GLOBE, VPC_FLOOR, PUBLIC_TOP, PRIVATE_TOP, EC2_ROOF, GUARD_POST, TOWN_GATE, ROOM_WALL, ROOM_FLOOR } from "../dist/js/palette.js";
 import { css, ratio, vars, declared } from "./css.mjs";
-import { GUARD_POST, TOWN_GATE } from "../dist/js/palette.js";
 
 const BACKGROUNDS = { white: "#ffffff", selected: "#e8eefb" };
 const TEXT = [
@@ -272,4 +271,26 @@ test("the 2D gate posts read on the ground", () => {
 test("the room's back button shows only our focus ring, never the browser's white one", () => {
   assert.equal(declared("svg.room .room-back:focus", "outline"), "none");
   assert.match(declared("svg.room .room-back:focus-visible", "outline"), /^2px solid var\(--focus\)/);
+});
+
+test("room text that sits on a wall reads on both walls", () => {
+  const v = vars();
+  const fills = [
+    "svg.room .room-empty", "svg.room .plaque-text", "svg.room .room-header .analogy",
+    "svg.room .room-title .analogy", "svg.room .missing-text", "svg.room .room-header .aws",
+  ].map((sel) => [sel, declared(sel, "fill")]);
+  for (const [sel, fill] of fills) {
+    for (const [name, wall] of Object.entries(ROOM_WALL)) {
+      assert.ok(ratio(fill, wall) >= 4.5, `${sel} ${fill} on ${name} wall ${wall}: ${ratio(fill, wall).toFixed(2)}`);
+    }
+  }
+  assert.equal(declared("svg.room .room-back-text", "fill"), v["--text-strong"]);
+});
+
+test("the room's walls stay visible against its floor and the map ground", () => {
+  const edge = declared("svg.room .room-wall", "stroke");
+  for (const bg of [ROOM_FLOOR.top, MAP_GROUND]) assert.ok(ratio(edge, bg) >= 3, `wall outline on ${bg}: ${ratio(edge, bg).toFixed(2)}`);
+  for (const [name, wall] of Object.entries(ROOM_WALL)) {
+    assert.ok(ratio(wall, ROOM_FLOOR.top) >= 1.1, `${name} wall vs floor ${ratio(wall, ROOM_FLOOR.top).toFixed(2)}`);
+  }
 });

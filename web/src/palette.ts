@@ -14,14 +14,15 @@ export const EC2_ROOF: Faces = { top: "#D9651C", left: "#8F4513", right: "#B3561
 export const NAT_BOOTH: Faces = { top: "#F2994A", left: "#9A4A12", right: "#C2601A" };
 export const TOWN_GATE: Faces = { top: "#A99CF0", left: "#5E4FB8", right: "#8B7BE0" };
 export const CLOSED_WALL: Faces = { top: "#8793A8", left: "#3E485A", right: "#566175" };
-// Neutral slate at rest, like the plain view's grey post; it turns red
-// (CSS, .fence.trip-stop) only when the picked trip stops at this NACL.
+// Slate at rest; it turns red (CSS, .fence.trip-stop) only when the picked trip
+// stops at this NACL. 3D: a light cap on darker sides. 2D (CSS): a dark fill with
+// a light outline. Either way it stands apart from the metal fence beside it.
 export const GUARD_POST: Faces = { top: "#B4BECE", left: "#3E485A", right: "#566175" };
 export const GUARD_CAP: Faces = { top: "#566175", left: "#2E3747", right: "#3E485A" };
 export const TRAIN: Faces = { top: "#7DB4F5", left: "#1E4FA8", right: "#2F6FD6" };
 // The server room's floor (servers sit in subnets, so the private blue) and walls.
 export const ROOM_FLOOR: Faces = { top: "#0D2B3D", left: "#0A2230", right: "#10364C" };
-export const ROOM_WALL = { in: "#5A667A", out: "#7F8BA0" };
+export const ROOM_WALL = { in: "#2A3344", out: "#364156" };
 
 export const MAP_GROUND = "#0C1220";
 // What labels and trails sit on.
