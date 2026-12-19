@@ -299,7 +299,7 @@ export function renderRoom(svg: SVGSVGElement, model: RoomModel, opts: { reduced
     el("path", { d: `M${mid.x - 9},${mid.y} L${mid.x + 9},${mid.y} M${mid.x},${mid.y - 9} L${mid.x},${mid.y + 9}`, fill: "none" }, arms);
     el("circle", { cx: door.lamp.x.toFixed(1), cy: door.lamp.y.toFixed(1), r: LIGHT_R, fill: door.light.colour, class: "light" }, g);
     keep(text(g, { at: { x: door.lamp.x, y: door.lamp.y + 4 }, text: door.light.symbol, anchor: "middle", size: 11 }, "light-symbol"));
-    keep(text(labels, door.label, "door-label")).setAttribute("fill", door.light.colour);
+    keep(text(labels, door.label, "door-label")).setAttribute("fill", door.light.text);
     setCard(g, noteCard(`${door.wall.dir === "in" ? "In" : "Out"} door: ${door.light.symbol} ${door.light.words}`));
   }
 

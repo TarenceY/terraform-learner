@@ -196,7 +196,10 @@ test("the missing slot sits strictly between the last plaque and the door", () =
 import { HEIGHT, cityBuildingBox, cityPoint } from "../dist/js/city.js";
 import { plainBuildingBox } from "../dist/js/plain.js";
 import { layout } from "../dist/js/layout.js";
-import { ROOM, inkBox, roomBounds, roomParts, roomPoint, storyTrack } from "../dist/js/roomScene.js";
+import { ROOM, inkBox, renderRoom, roomBounds, roomParts, roomPoint, storyTrack } from "../dist/js/roomScene.js";
+import { LIGHT } from "../dist/js/look.js";
+import { SURFACES } from "../dist/js/palette.js";
+import { useDom } from "./dom.mjs";
 
 const inside = (box, p, what) =>
   assert.ok(p.x >= box.x - 1e-9 && p.x <= box.x + box.w + 1e-9 && p.y >= box.y - 1e-9 && p.y <= box.y + box.h + 1e-9, `${what} ${JSON.stringify(p)} in ${JSON.stringify(box)}`);
@@ -311,4 +314,37 @@ test("the room's server reads AWS term first, analogy in brackets", () => {
   const parts = roomParts(roomModel(scene, DB, null));
   assert.equal(parts.server.kind.text, "EC2 instance (building)");
   for (const t of parts.titles) assert.equal(t.label.text, `Security group (turnstile): ${t.wall.dir === "in" ? "In" : "Out"}`);
+});
+
+// ---- door labels: dark text variants of the light colours ----
+function lum(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [16, 8, 0].map((sh) => ((n >> sh) & 255) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    .reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0);
+}
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+test("every light's text colour reads on every map surface", () => {
+  for (const [name, light] of Object.entries(LIGHT)) {
+    for (const [surface, bg] of Object.entries(SURFACES)) {
+      assert.ok(contrast(light.text, bg) >= 4.5, `${name} ${light.text} on ${surface}: ${contrast(light.text, bg).toFixed(2)}`);
+    }
+  }
+});
+
+test("a rendered door label is filled with the light's text colour, the lamp with its light colour", () => {
+  useDom();
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  document.body.append(svg);
+  renderRoom(svg, roomModel(scene, DB, stopped), { reduced: true, onBack() {} });
+  const labels = [...svg.querySelectorAll(".door-label")];
+  assert.ok(labels.length >= 1);
+  const texts = Object.values(LIGHT).map((l) => l.text);
+  const lamps = Object.values(LIGHT).map((l) => l.colour);
+  for (const l of labels) {
+    assert.ok(texts.includes(l.getAttribute("fill")), l.getAttribute("fill"));
+    assert.ok(!lamps.includes(l.getAttribute("fill")));
+  }
+  assert.ok([...svg.querySelectorAll(".room-door .light")].every((c) => lamps.includes(c.getAttribute("fill"))));
 });
