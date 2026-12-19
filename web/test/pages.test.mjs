@@ -7,6 +7,9 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { redirectPage, renderPage } from "../pages.mjs";
 import { STALE_WORDS } from "../dist/js/words.js";
+import { TOWN_GATE } from "../dist/js/palette.js";
+import { LIGHT } from "../dist/js/look.js";
+import { declared } from "./css.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "..", "dist");
@@ -155,12 +158,36 @@ test("the built Explore page is the template filled in", () => {
   assert.doesNotMatch(built, /\{\{/);
 });
 
-test("the legend's turnstile swatch matches the map: white box, slate outline", () => {
+test("the legend's swatches match the map", () => {
   const legend = page.match(/<details class="legend">([\s\S]*?)<\/details>/)[1];
-  const row = legend.split("<div>").find((r) => r.includes("<b>Turnstile lights</b>"));
-  const box = row.match(/<rect [^>]*>/)[0];
-  assert.match(box, /fill="#ffffff"/);
-  assert.match(box, /stroke="#334155"/);
+  const rowOf = (words) => legend.split("<div>").find((r) => r.includes(`<b>${words}</b>`));
+  const attr = (tag, name) => tag.match(new RegExp(`${name}="([^"]+)"`))[1];
+  const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+  const turn = rowOf("Turnstile lights");
+  const box = turn.match(/<rect [^>]*>/)[0];
+  assert.ok(same(attr(box, "fill"), declared("svg.iso .turnstile-box", "fill")), box);
+  assert.ok(same(attr(box, "stroke"), declared("svg.iso .turnstile-box", "stroke")), box);
+  const lamps = [...turn.matchAll(/<circle [^>]*>/g)].map((m) => attr(m[0], "fill"));
+  assert.deepEqual(lamps, [LIGHT.anything.colour, LIGHT.nothing.colour]);
+  for (const m of turn.matchAll(/<text [^>]*>/g)) assert.ok(same(attr(m[0], "fill"), "#0A0E17"), m[0]);
+
+  const igw = rowOf("Internet gateway (town gate)");
+  assert.ok(same(attr(igw.match(/<path [^>]*>/)[0], "stroke"), declared("svg.iso .road.igw .road-bed", "stroke")));
+  const faces = Object.values(TOWN_GATE).map((c) => c.toLowerCase());
+  const gateRects = [...igw.matchAll(/<rect [^>]*>/g)].map((m) => attr(m[0], "fill").toLowerCase());
+  assert.equal(gateRects.length, 3);
+  for (const f of gateRects) assert.ok(faces.includes(f), f);
+
+  const local = rowOf("Two-way road");
+  assert.ok(same(attr(local.match(/<path [^>]*>/)[0], "stroke"), declared("svg.iso .road.local .road-bed", "stroke")));
+  const nat = rowOf("One-way road (NAT gateway)");
+  assert.ok(same(attr(nat.match(/<path [^>]*>/)[0], "stroke"), declared("svg.iso .road.nat .road-bed", "stroke")));
+});
+
+test("the legend paints no light-world colour", () => {
+  const legend = page.match(/<details class="legend">([\s\S]*?)<\/details>/)[1];
+  assert.doesNotMatch(legend, /#ffffff|#fff\b|#0e7490|#6d28d9|#334155/i);
 });
 
 // --- the home page (home.html) ---

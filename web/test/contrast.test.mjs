@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SURFACES, MAP_GROUND, ARRIVED, STOPPED, GLOBE, VPC_FLOOR, PUBLIC_TOP, PRIVATE_TOP, EC2_ROOF } from "../dist/js/palette.js";
 import { css, ratio, vars, declared } from "./css.mjs";
+import { GUARD_POST, TOWN_GATE } from "../dist/js/palette.js";
 
 const BACKGROUNDS = { white: "#ffffff", selected: "#e8eefb" };
 const TEXT = [
@@ -217,4 +218,58 @@ test("--focus shows 3:1 on every surface", () => {
   for (const on of SURFACES_NOW) {
     assert.ok(ratio(v["--focus"], v[on]) >= 3, `--focus on ${on}: ${ratio(v["--focus"], v[on]).toFixed(2)}`);
   }
+});
+
+test("room text without a halo reads on what's behind it", () => {
+  const r = ratio(declared("svg.room .room-back-text", "fill"), declared("svg.room .room-back rect", "fill"));
+  assert.ok(r >= 4.5, r.toFixed(2));
+});
+
+test("the hover card's text reads on the card", () => {
+  const bg = declared(".hover-card", "background");
+  for (const sel of [".hover-card", ".hover-card dt", ".hover-card-hint"]) {
+    const r = ratio(declared(sel, "color"), bg);
+    assert.ok(r >= 4.5, `${sel} ${r.toFixed(2)}`);
+  }
+});
+
+test("the legend's text reads on the legend", () => {
+  const bg = declared(".legend-rows", "background");
+  for (const sel of [".legend-rows", ".legend-rows b"]) {
+    const r = ratio(declared(sel, "color"), bg);
+    assert.ok(r >= 4.5, `${sel} ${r.toFixed(2)}`);
+  }
+});
+
+test("the lamp symbol is the dark ink look.test.mjs checks on every lamp", () => {
+  for (const sel of ["svg.iso .light-symbol", "svg.flat .light-symbol"]) {
+    assert.equal(declared(sel, "fill").toLowerCase(), "#0a0e17", sel);
+  }
+});
+
+test("the 2D guard post stands apart from its fence and from the ground", () => {
+  const ground = vars()["--map-ground"];
+  const stroke = declared("svg.flat .guard-post", "stroke");
+  const fill = declared("svg.flat .guard-post", "fill");
+  const fence = declared("svg.flat .fence.metal .fence-line", "stroke");
+  assert.ok(ratio(stroke, ground) >= 3, `outline ${ratio(stroke, ground).toFixed(2)}`);
+  assert.ok(ratio(fill, fence) >= 2, `fill vs fence ${ratio(fill, fence).toFixed(2)}`);
+});
+
+test("the 3D guard post's cap and the fence post differ, and the cap reads on the ground", () => {
+  const ground = vars()["--map-ground"];
+  assert.ok(ratio(GUARD_POST.top, ground) >= 3);
+  assert.ok(ratio(GUARD_POST.top, declared("svg.iso .fence.metal .fence-post", "stroke")) >= 1.4, "cap vs fence post");
+});
+
+test("the 2D gate posts read on the ground", () => {
+  const ground = vars()["--map-ground"];
+  const post = declared("svg.flat .city-gate .gate-post", "fill");
+  assert.ok(Object.values(TOWN_GATE).includes(post), post);
+  assert.ok(ratio(post, ground) >= 3, ratio(post, ground).toFixed(2));
+});
+
+test("the room's back button shows only our focus ring, never the browser's white one", () => {
+  assert.equal(declared("svg.room .room-back:focus", "outline"), "none");
+  assert.match(declared("svg.room .room-back:focus-visible", "outline"), /^2px solid var\(--focus\)/);
 });

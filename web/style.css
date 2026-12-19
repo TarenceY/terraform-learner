@@ -152,13 +152,15 @@ main.code-hidden .editor { display: none; }
   top: calc(100% + 4px);
   width: min(380px, 100%);
   padding: 10px 14px;
-  background: #fff;
-  border: 1px solid var(--line-soft);
+  background: var(--raised); /* --surface once Task 8 darkens it */
+  color: var(--text);
+  border: 1px solid var(--line-strong);
   border-radius: 12px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .4);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .45);
   font-size: 13px;
   line-height: 1.4;
 }
+.legend-rows b { color: var(--text-strong); }
 .legend-rows div { display: flex; gap: 10px; align-items: center; margin: 7px 0; }
 .legend-rows svg { width: 46px; height: 22px; flex: none; }
 
@@ -181,16 +183,16 @@ main.code-hidden .editor { display: none; }
 /* the hover card (card.ts): what the pointer or keyboard is on */
 .hover-card {
   position: absolute; z-index: 5; max-width: 280px; padding: 8px 10px;
-  background: #fff; color: #101828; border: 1px solid #D0D5DD; border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(16, 24, 40, .18); font-size: 12px; line-height: 1.4;
+  background: var(--raised); color: var(--text-strong); border: 1px solid var(--line-strong); border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45); font-size: 12px; line-height: 1.4;
   overflow-wrap: anywhere; pointer-events: none;
 }
 .hover-card[hidden] { display: none; }
 .hover-card-title { display: block; font-size: 13px; margin-bottom: 4px; }
 .hover-card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; }
-.hover-card dt { color: #667085; }
+.hover-card dt { color: var(--text-dim); }
 .hover-card dd { margin: 0; }
-.hover-card-hint { margin: 6px 0 0; color: #2563eb; }
+.hover-card-hint { margin: 6px 0 0; color: var(--accent); }
 
 /* Zoomed out, a label that would draw under 11px fades out (camera.ts
    marks it .faded) and comes back as you zoom in. Names, ✕ badges and
@@ -218,7 +220,7 @@ svg.flat .city-label { fill: var(--map-label); font-size: 13px; font-weight: 600
 svg.flat .street { stroke: #6B778C; stroke-width: 4; }
 svg.flat .city-gate .gate-hit { fill: transparent; stroke: none; }
 svg.flat .aws-analogy.gate-words .aws { fill: #A99CF0; }
-svg.flat .city-gate .gate-post { fill: #5E4FB8; stroke: none; }
+svg.flat .city-gate .gate-post { fill: #8B7BE0; stroke: none; }
 svg.flat .city-gate .gate-beam { fill: #A99CF0; stroke: none; }
 svg.flat .city-wall rect { fill: #566175; }
 svg.flat .small-label { fill: var(--text-dim); font-size: 11px; }
@@ -251,7 +253,7 @@ svg.flat .road-label.nat { fill: #F2994A; }
 svg.flat .fence-line { stroke-linejoin: round; }
 svg.flat .fence.picket .fence-line { stroke: #7F8BA0; stroke-width: 2.5; stroke-dasharray: 2 7; stroke-opacity: .8; }
 svg.flat .fence.metal .fence-line { stroke: #7F8BA0; stroke-width: 4; }
-svg.flat .guard-post { fill: #8793A8; stroke: #3E485A; stroke-width: 1.5; }
+svg.flat .guard-post { fill: #3E485A; stroke: #B4BECE; stroke-width: 1.5; }
 svg.flat .fence { cursor: pointer; }
 svg.flat .fence:hover .fence-line { stroke-opacity: 1; filter: drop-shadow(0 0 4px rgba(94, 211, 230, .5)); }
 
@@ -481,10 +483,8 @@ footer { padding: 4px 22px 10px; font-size: .75rem; color: var(--muted); }
    or through; story-done (reduced motion, or a redraw) lands finished. --- */
 svg.room .room-scene.fade-in { animation: room-in 260ms ease-out; }
 @keyframes room-in { from { opacity: 0; } to { opacity: 1; } }
-svg.room .room-floor { fill: #e5f1fa; stroke: #147eba; stroke-width: 1.5; }
-svg.room .room-wall.in { fill: #e4e7ec; }
-svg.room .room-wall.out { fill: #d0d5dd; }
-svg.room .room-wall { stroke: #94a3b8; stroke-width: 1; }
+svg.room .room-floor { stroke: #2D8FC0; stroke-width: 1.5; }
+svg.room .room-wall { stroke: #95A0B3; stroke-width: 1; }
 svg.room .room-title { font-size: 13px; font-weight: 700; }
 svg.room .room-title.in .aws { fill: #5EE08A; }
 svg.room .room-title.out .aws { fill: #F38B8B; }
@@ -493,21 +493,23 @@ svg.room .room-header { font-size: 12px; font-weight: 700; }
 svg.room .room-header .aws { fill: #FBBF24; }
 svg.room .room-header .analogy { fill: var(--text-dim); font-weight: 400; font-style: italic; font-size: 11px; }
 svg.room .header-strip { fill: #f59e0b; }
-svg.room .plaque-mark { fill: #475569; }
+svg.room .plaque-mark { fill: #7F8BA0; }
 svg.room .plaque-text { fill: var(--map-label); font-size: 12px; }
 svg.room .room-empty { fill: var(--text-dim); font-size: 12px; font-style: italic; }
-svg.room .door-frame { fill: #ffffff; stroke: #475569; stroke-width: 1.5; }
-svg.room .door-arms path { stroke: #475569; stroke-width: 2.5; stroke-linecap: round; }
+svg.room .door-frame { fill: var(--raised); stroke: #7F8BA0; stroke-width: 1.5; }
+svg.room .door-arms path { stroke: #A3B1C2; stroke-width: 2.5; stroke-linecap: round; }
 svg.room .door-arms { transform-box: fill-box; transform-origin: center; }
-svg.room .light { stroke: #0b1220; stroke-width: 1; }
+svg.room .light { stroke: var(--map-ground); stroke-width: 1; }
 svg.room .door-label { font-size: 12px; font-weight: 700; }
-svg.room .room-path { stroke: #2563eb; stroke-width: 3; stroke-dasharray: 5 5; stroke-linecap: round; stroke-linejoin: round; }
+svg.room .room-path { stroke: var(--focus); stroke-width: 3; stroke-dasharray: 5 5; stroke-linecap: round; stroke-linejoin: round; }
 svg.room.through .room-path { stroke: var(--arrived); }
-svg.room .train .top { stroke: #1e3a8a; stroke-width: .8; }
+svg.room .train .top { stroke: var(--map-ground); stroke-width: .8; }
 svg.room .room-back { cursor: pointer; }
-svg.room .room-back rect { fill: var(--raised); stroke: #7F8BA0; stroke-width: 1.5; }
-svg.room .room-back:hover rect { stroke: var(--map-focus); }
-svg.room .room-back:focus-visible { outline: 2px solid var(--map-focus); outline-offset: 2px; }
+svg.room .room-back rect { fill: var(--raised); stroke: var(--line-strong); stroke-width: 1.5; } /* --surface once Task 8 darkens it */
+svg.room .room-back:hover rect { stroke: var(--focus); }
+/* Chrome draws its own white/dark ring on a focused svg group, even for a click; keep only ours, for the keyboard */
+svg.room .room-back:focus { outline: none; }
+svg.room .room-back:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 svg.room .room-back-text { fill: var(--map-label); font-size: 12px; font-weight: 600; stroke: none; }
 /* stopped: the barrier drops, then the missing rule's slot, then the ✕ */
 svg.room .barrier path { stroke: var(--stopped); stroke-width: 6; stroke-linecap: round; }
@@ -517,9 +519,9 @@ svg.room.stopped .room-empty.yields { opacity: 0; transition: opacity 300ms 300m
 svg.room.stopped .barrier { opacity: 1; transform: none; transition: transform 320ms cubic-bezier(.5, 0, .9, .4), opacity 120ms; }
 svg.room.stopped .missing { opacity: 1; transition: opacity 400ms 450ms; }
 svg.room.stopped .door-cross { opacity: 1; transition: opacity 300ms 950ms; }
-svg.room .missing-slot { fill: rgba(245, 158, 11, .12); stroke: #b45309; stroke-width: 1.6; stroke-dasharray: 5 3; }
+svg.room .missing-slot { fill: rgba(245, 158, 11, .12); stroke: #D97706; stroke-width: 1.6; stroke-dasharray: 5 3; }
 svg.room .missing-text { fill: #FBBF24; font-size: 12px; font-weight: 700; }
-svg.room .missing-mark { fill: none; stroke: #b45309; stroke-width: 1.4; stroke-dasharray: 3 2; }
+svg.room .missing-mark { fill: none; stroke: #D97706; stroke-width: 1.4; stroke-dasharray: 3 2; }
 /* through: the turnstile spins and the plaque the engine named lights green */
 svg.room:not(.through) .lit-mark { display: none; }
 svg.room.through .plaque.lit .plaque-text { fill: #5EE08A; font-weight: 700; transition: fill 300ms 200ms; }

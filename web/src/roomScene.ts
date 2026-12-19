@@ -11,7 +11,7 @@
 // rest only draws it. What lights and what's missing comes from room.ts,
 // and from the engine before it.
 
-import { EC2_ROOF, TRAIN, WALLS, type Faces } from "./palette.js";
+import { EC2_ROOF, ROOM_FLOOR, ROOM_WALL, TRAIN, WALLS, type Faces } from "./palette.js";
 import type { Box } from "./camera.js";
 import type { Point } from "./layout.js";
 import { LIGHT, LIGHT_R, actionable } from "./look.js";
@@ -261,11 +261,11 @@ export function renderRoom(svg: SVGSVGElement, model: RoomModel, opts: { reduced
   const marks = layer("marks");
 
   // Floor, then the two back walls (their inner faces).
-  el("polygon", { points: pts([roomPoint({ x: 0, y: 0 }), roomPoint({ x: w, y: 0 }), roomPoint({ x: w, y: d }), roomPoint({ x: 0, y: d })]), class: "room-floor" }, floor);
-  const face = (a: Point, b: Point, cls: string) =>
-    el("polygon", { points: pts([roomPoint(a, 0), roomPoint(b, 0), roomPoint(b, ROOM.wall), roomPoint(a, ROOM.wall)]), class: cls }, wallsG);
-  face({ x: 0, y: 0 }, { x: 0, y: d }, "room-wall in");
-  face({ x: 0, y: 0 }, { x: w, y: 0 }, "room-wall out");
+  el("polygon", { points: pts([roomPoint({ x: 0, y: 0 }), roomPoint({ x: w, y: 0 }), roomPoint({ x: w, y: d }), roomPoint({ x: 0, y: d })]), class: "room-floor", fill: ROOM_FLOOR.top }, floor);
+  const face = (a: Point, b: Point, cls: string, fill: string) =>
+    el("polygon", { points: pts([roomPoint(a, 0), roomPoint(b, 0), roomPoint(b, ROOM.wall), roomPoint(a, ROOM.wall)]), class: cls, fill }, wallsG);
+  face({ x: 0, y: 0 }, { x: 0, y: d }, "room-wall in", ROOM_WALL.in);
+  face({ x: 0, y: 0 }, { x: w, y: 0 }, "room-wall out", ROOM_WALL.out);
 
   for (const t of parts.titles) {
     const node = keep(el("text", { x: t.label.at.x.toFixed(1), y: t.label.at.y.toFixed(1), class: `room-title ${t.wall.dir}`, "text-anchor": t.label.anchor }, labels));

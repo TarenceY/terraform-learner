@@ -16,7 +16,7 @@ export const TOWN_GATE: Faces = { top: "#A99CF0", left: "#5E4FB8", right: "#8B7B
 export const CLOSED_WALL: Faces = { top: "#8793A8", left: "#3E485A", right: "#566175" };
 // Neutral slate at rest, like the plain view's grey post; it turns red
 // (CSS, .fence.trip-stop) only when the picked trip stops at this NACL.
-export const GUARD_POST: Faces = { top: "#8793A8", left: "#3E485A", right: "#566175" };
+export const GUARD_POST: Faces = { top: "#B4BECE", left: "#3E485A", right: "#566175" };
 export const GUARD_CAP: Faces = { top: "#566175", left: "#2E3747", right: "#3E485A" };
 export const TRAIN: Faces = { top: "#7DB4F5", left: "#1E4FA8", right: "#2F6FD6" };
 // The server room's floor (servers sit in subnets, so the private blue) and walls.

@@ -199,7 +199,7 @@ import { plainBuildingBox } from "../dist/js/plain.js";
 import { layout } from "../dist/js/layout.js";
 import { ROOM, inkBox, renderRoom, roomBounds, roomParts, roomPoint, storyTrack } from "../dist/js/roomScene.js";
 import { LIGHT } from "../dist/js/look.js";
-import { SURFACES } from "../dist/js/palette.js";
+import { ROOM_FLOOR, ROOM_WALL, SURFACES } from "../dist/js/palette.js";
 import { useDom } from "./dom.mjs";
 
 const inside = (box, p, what) =>
@@ -340,4 +340,14 @@ test("a rendered door label is filled with the light's text colour, the lamp wit
     assert.ok(!lamps.includes(l.getAttribute("fill")));
   }
   assert.ok([...svg.querySelectorAll(".room-door .light")].every((c) => lamps.includes(c.getAttribute("fill"))));
+});
+
+test("the room's floor and walls are painted from the palette", () => {
+  useDom();
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  document.body.append(svg);
+  renderRoom(svg, roomModel(scene, DB, stopped), { reduced: true, onBack() {} });
+  assert.equal(svg.querySelector("polygon.room-floor").getAttribute("fill"), ROOM_FLOOR.top);
+  assert.equal(svg.querySelector(".room-wall.in").getAttribute("fill"), ROOM_WALL.in);
+  assert.equal(svg.querySelector(".room-wall.out").getAttribute("fill"), ROOM_WALL.out);
 });
