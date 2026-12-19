@@ -184,8 +184,46 @@ test("the town gate straddles the road out", () => {
   assert.ok(far.y + far.h <= 200);
   assert.ok(near.y >= 200);
   assert.ok(near.y - (far.y + far.h) >= 22);
-  for (const p of a.pillars) assert.ok(p.x <= 100 && p.x + p.w >= 100);
+  // between the arrival column (x = 100) and the climb (x = 80), clear of 5-wide road beds
+  for (const p of a.pillars) assert.ok(p.x >= 80 + 3 && p.x + p.w <= 100 - 3, `${p.x}..${p.x + p.w}`);
 });
+
+for (const [name, scene] of Object.entries(scenes)) {
+  test(`${name}: no road runs through a town gate pillar`, () => {
+    const lay = layout(scene);
+    for (const g of Object.values(lay.cityGates)) {
+      for (const pillar of cityGateArch(g).pillars) {
+        for (const road of lay.roads) {
+          for (let i = 1; i < road.points.length; i++) {
+            const [a, b] = [road.points[i - 1], road.points[i]];
+            for (let t = 0; t <= 100; t++) {
+              const x = a.x + ((b.x - a.x) * t) / 100;
+              const y = a.y + ((b.y - a.y) * t) / 100;
+              const hit = x > pillar.x - 2.5 && x < pillar.x + pillar.w + 2.5 && y > pillar.y - 2.5 && y < pillar.y + pillar.h + 2.5;
+              assert.ok(!hit, `${name}: road ${road.id} at ${x},${y}`);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  test(`${name}: the gate words stay clear of the arch on screen`, () => {
+    const lay = layout(scene);
+    for (const [id, g] of Object.entries(lay.cityGates)) {
+      const col = cityGateColumn(lay, id);
+      const a = cityGateArch(g);
+      for (const r of [...a.pillars, a.lintel]) {
+        const z = r === a.lintel ? a.pillarH + a.lintelH : a.pillarH;
+        const ps = [0, z].flatMap((zz) => [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]].map(([x, y]) => cityPoint({ x, y }, zz)));
+        const [x0, x1] = [Math.min(...ps.map((p) => p.x)), Math.max(...ps.map((p) => p.x))];
+        const [y0, y1] = [Math.min(...ps.map((p) => p.y)), Math.max(...ps.map((p) => p.y))];
+        const hit = x0 < col.x + col.w && x1 > col.x && y0 < col.y + col.h && y1 > col.y;
+        assert.ok(!hit, `${name}: arch ${x0}..${x1} x ${y0}..${y1} meets words ${col.x}..${col.x + col.w} x ${col.y}..${col.y + col.h}`);
+      }
+    }
+  });
+}
 
 test("the train fits under the lintel, and the gate is no taller than the tower was", () => {
   const a = cityGateArch({ x: 100, y: 200 });

@@ -60,7 +60,6 @@ const GLOBE_R = 26; // the internet's globe, in screen pixels
 const SKY_SHIFT = 90;
 const GLOBE_LABEL_DY = -GLOBE_R - 8; // "Internet", just above the globe
 const GLOBE_CLEAR = 8; // free room kept under the globe, above the town's highest words
-const TOWER_H = 56; // an internet gateway's tower
 const TURNSTILE_Z = 16; // the turnstile's lights, above its platform
 const SIGN_GAP = 5; // from the turnstile's top to its sign's baseline
 const SIGN_H = 14; // the sign's text, so marks can clear it
@@ -68,9 +67,9 @@ const DOOR_CLEAR = 12; // room in front of a building's door for its turnstile
 const GAP_HALF = 12; // half a fence gap, where a road passes
 // Labels at a VPC's gateway stand in a column ending this far left of it;
 // the box keeps LABEL_ROOM for them, the longest being a road's label.
-const GATE_LABEL_DX = -16;
+const GATE_LABEL_DX = -20;
 const LABEL_ROOM = 250;
-const GATE_WORDS_DY = -42; // "internet gateway", above its tower's foot
+const GATE_WORDS_DY = -42; // "internet gateway", above the gate's foot
 const CHEVRON_SPACING = 34;
 const ROAD_WIDTH: Record<Road["kind"], number> = { local: 6, igw: 5, nat: 5 };
 
@@ -144,7 +143,6 @@ function buildingFoot(rect: Rect): Rect {
   return { ...rect, w: rect.w - DOOR_CLEAR };
 }
 
-const TOWER = { halfW: 8, halfD: 18 }; // the town gate's footprint
 const BOOTH = { halfW: 11, halfD: 9 };
 
 // The town gate: two pillars and a lintel across them, straddling the road
@@ -152,13 +150,22 @@ const BOOTH = { halfW: 11, halfD: 9 };
 export type GateArch = { pillars: [Rect, Rect]; lintel: Rect; pillarH: number; lintelH: number };
 
 export function cityGateArch(gate: Point): GateArch {
-  const pillar = (y: number): Rect => ({ id: "gate-pillar", x: gate.x - 8, y, w: 16, h: 6 });
+  // Centred 10 left of the gate: between the roads arriving at x = gate.x
+  // and the trip's climb to the internet at x = gate.x - GATE_STEP.
+  const x = gate.x - 14;
+  const pillar = (y: number): Rect => ({ id: "gate-pillar", x, y, w: 8, h: 6 });
   return {
     pillars: [pillar(gate.y - 12 - 6), pillar(gate.y + 12)],
-    lintel: { id: "gate-lintel", x: gate.x - 8, y: gate.y - 18, w: 16, h: 36 },
+    lintel: { id: "gate-lintel", x, y: gate.y - 18, w: 8, h: 36 },
     pillarH: 40,
     lintelH: 10,
   };
+}
+
+// Where the gate sorts among the buildings: its far corner.
+function gateDepth(gate: Point): number {
+  const a = cityGateArch(gate);
+  return Math.max(...[...a.pillars, a.lintel].map((r) => r.x + r.w + r.y + r.h));
 }
 
 export type CityBox = { x: number; y: number; width: number; height: number };
@@ -190,7 +197,8 @@ export function cityBounds(lay: Layout): CityBox {
   for (const p of Object.values(lay.natBooths)) add([p], HEIGHT.platform + HEIGHT.booth);
   for (const g of Object.values(lay.cityGates)) {
     const arch = cityGateArch(g);
-    add(corners({ x: g.x - TOWER.halfW, y: g.y - TOWER.halfD, w: 2 * TOWER.halfW, h: 2 * TOWER.halfD }), arch.pillarH + arch.lintelH);
+    add(corners(arch.lintel), arch.pillarH + arch.lintelH);
+    for (const p of arch.pillars) add(corners(p), arch.pillarH);
     pts.push(shift(cityPoint(g), GATE_LABEL_DX - LABEL_ROOM, 0));
   }
   const loose = [
@@ -481,7 +489,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
 
   ordered.forEach((rect, i) => drawFence(L, subnetById[rect.id], rect, lay.guards[rect.id], scene, opts, i));
 
-  // Buildings, NAT booths and gateway towers, back to front.
+  // Buildings, NAT booths and town gates, back to front.
   const items: { depth: number; draw: () => void }[] = [];
   for (const rect of lay.buildings) {
     const foot = buildingFoot(rect);
@@ -492,7 +500,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
   }
   for (const rect of lay.cities) {
     const gate = lay.cityGates[rect.id];
-    items.push({ depth: gate.x + gate.y + TOWER.halfW + TOWER.halfD, draw: () => drawGateway(L, vpcById[rect.id], gate) });
+    items.push({ depth: gateDepth(gate), draw: () => drawGateway(L, vpcById[rect.id], gate) });
   }
   items.sort((a, b) => a.depth - b.depth).forEach((item, i) => {
     const before = L.buildings.children.length;
@@ -671,7 +679,6 @@ function drawBooth(L: Layers, nat: Gateway, at: Point): void {
 // A VPC's internet gateway: a town gate, an archway the road out runs
 // through, where its roads meet. With no gateway, a low grey wall.
 function drawGateway(L: Layers, vpc: City, gate: Point): void {
-  const r = { x: gate.x - TOWER.halfW, y: gate.y - TOWER.halfD, w: 2 * TOWER.halfW, h: 2 * TOWER.halfD };
   const at = shift(cityPoint(gate), GATE_LABEL_DX, GATE_WORDS_DY);
   if (vpc.gate) {
     const g = el("g", { class: "city-gate" }, L.buildings);
@@ -685,7 +692,7 @@ function drawGateway(L: Layers, vpc: City, gate: Point): void {
     text(L.labels, shift(at, 0, 14), "(town gate)", "analogy-label", "end");
   } else {
     const g = el("g", { class: "city-wall" }, L.buildings);
-    box(g, { ...r, x: gate.x - 3, w: 6 }, 0, 20, CLOSED_WALL);
+    box(g, { x: gate.x - 3, y: gate.y - 12, w: 6, h: 24 }, 0, 20, CLOSED_WALL);
     setCard(g, internetGatewayCard(vpc));
     text(L.labels, at, "no internet gateway", "gate-label", "end");
     text(L.labels, shift(at, 0, 14), "(no town gate)", "analogy-label", "end");
