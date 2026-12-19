@@ -175,7 +175,7 @@ def test_security_group_analogies_remember_and_nacl_analogies_dont():
 
 def test_nacl_reasons_keep_the_reply_ports_and_analogies_bend():
     for gate in ("NACL", "NACL (destination)"):
-        assert "1024-65535" in _EXPLANATIONS[gate][0]
+        assert "1024–65535" in _EXPLANATIONS[gate][0]
         assert "picture bends" in _EXPLANATIONS[gate][1]
 
 def test_blocked_car_carries_reason_and_analogy():

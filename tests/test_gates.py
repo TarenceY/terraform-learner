@@ -70,7 +70,7 @@ def test_gate_default_route_fails_when_route_table_has_no_internet_route(model):
     gate, route = gates.gate_default_route(model, route_table)
     assert not gate.passed
     assert route is None
-    assert gate.detail == "no 0.0.0.0/0 route"
+    assert gate.detail == "No 0.0.0.0/0 route"
 
 
 def test_gate_default_route_passes_when_route_table_has_it(model):
@@ -153,7 +153,7 @@ def test_gate_security_group_fails_narrow_cidr(model):
     instance = model.get("aws_instance.batch")
     gate = gates.gate_security_group(model, instance, port=443, protocol="tcp")
     assert not gate.passed
-    assert gate.detail == "egress too narrow"
+    assert gate.detail == "No egress rule allows tcp port 443 to 0.0.0.0/0"
 
 
 def test_gate_security_group_fails_with_no_sg_attached(model):
@@ -162,7 +162,7 @@ def test_gate_security_group_fails_with_no_sg_attached(model):
     bare = Resource(address="aws_instance.bare", type="aws_instance", name="bare", values={}, refs={})
     gate = gates.gate_security_group(model, bare, port=443, protocol="tcp")
     assert not gate.passed
-    assert "no security group" in gate.detail
+    assert "No security group" in gate.detail
 
 
 def test_protocol_minus_one_matches_any_requested_protocol(model):

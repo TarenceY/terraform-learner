@@ -117,7 +117,7 @@ def test_nat_in_subnet_routing_to_a_nat_stops():
 def test_nat_subnet_nacl_blocks_reply():
     v = to_internet(guarded_public, "aws_instance.app", 443)
     assert v.blocked_at.name == "NAT subnet NACL"
-    assert v.blocked_at.detail.startswith("reply blocked")
+    assert v.blocked_at.detail.startswith("Reply blocked")
     assert v.blocked_at.subject == "aws_network_acl.public"
 
 

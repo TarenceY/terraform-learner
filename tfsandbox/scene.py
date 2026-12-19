@@ -148,7 +148,7 @@ _EXPLANATIONS: dict[str, tuple[str, str]] = {
     ),
     "NACL": (
         "The subnet's network ACL stopped this traffic. A network ACL is stateless, "
-        "so the reply needs its own rule, on the reply ports 1024-65535.",
+        "so the reply needs its own rule, on the reply ports 1024–65535.",
         "A network ACL is drawn as a fence because a fence has no memory: it checks "
         "you on the way out and again on the way back, so the reply needs its own "
         "rule. This is where the town picture bends: in real AWS the reply is a "
@@ -156,7 +156,7 @@ _EXPLANATIONS: dict[str, tuple[str, str]] = {
     ),
     "NACL (destination)": (
         "The destination subnet's network ACL stopped this traffic. A network ACL is "
-        "stateless, so the reply needs its own rule, on the reply ports 1024-65535.",
+        "stateless, so the reply needs its own rule, on the reply ports 1024–65535.",
         "A network ACL is drawn as a fence because a fence has no memory: it checks "
         "you on the way in and again on the way back out, so the reply needs its own "
         "rule. This is where the town picture bends: in real AWS the reply is a "
@@ -206,12 +206,12 @@ def build_scene(
 
     if any(b["district"] == _NO_DISTRICT for b in buildings):
         districts.append(
-            {"id": _NO_DISTRICT, "city": _NO_CITY, "label": "no subnet", "cidr": None,
+            {"id": _NO_DISTRICT, "city": _NO_CITY, "label": "No subnet", "cidr": None,
              "public": False, "guard": None,
              "exit": {"kind": None, "via": None, "route_table": None}}
         )
     if any(d["city"] == _NO_CITY for d in districts):
-        cities.append({"id": _NO_CITY, "label": "no VPC", "cidr": None, "gate": None})
+        cities.append({"id": _NO_CITY, "label": "No VPC", "cidr": None, "gate": None})
 
     probes: list[tuple[str, str, int]] = []
     for p in extra_probes or []:

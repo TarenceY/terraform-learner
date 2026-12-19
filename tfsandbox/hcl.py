@@ -161,8 +161,8 @@ def model_from_hcl(text: str) -> HclResult:
             address = ".".join([block_type, *labels]) if block_type == "data" else f"module.{labels[0]}"
             raise HclError(
                 "unsupported",
-                f'"{block_type}" blocks ({address}) are not supported yet -- '
-                f"paste the resources themselves instead",
+                f'"{block_type}" blocks ({address}) aren\'t supported yet. '
+                f"Paste the resources themselves instead.",
                 line=_header_line(text, block_type, labels),
                 address=address,
             )
@@ -181,23 +181,23 @@ def model_from_hcl(text: str) -> HclResult:
                     if meta in body:
                         raise HclError(
                             "unsupported",
-                            f'"{meta}" on {address} is not supported yet -- '
-                            f"write each copy out as its own resource",
+                            f'"{meta}" on {address} isn\'t supported yet. '
+                            f"Write each copy out as its own resource.",
                             line=line,
                             address=address,
                         )
                 if "dynamic" in body:
                     raise HclError(
                         "unsupported",
-                        f'"dynamic" blocks on {address} are not supported yet -- '
-                        f"write each block out by hand",
+                        f'"dynamic" blocks on {address} aren\'t supported yet. '
+                        f"Write each block out by hand.",
                         line=line,
                         address=address,
                     )
                 if type_ in UNSUPPORTED_TYPES:
                     raise HclError(
                         "unsupported",
-                        f"{type_} ({address}) changes how traffic flows, but it is not supported yet",
+                        f"{type_} ({address}) changes how traffic flows, but it isn't supported yet.",
                         line=line,
                         address=address,
                     )
@@ -224,8 +224,8 @@ def model_from_hcl(text: str) -> HclResult:
                     continue
                 raise HclError(
                     "unsupported",
-                    f'"{attr}" on {address} uses {e}, which is not supported yet -- '
-                    f"write the value out literally",
+                    f'"{attr}" on {address} uses {e}, which isn\'t supported yet. '
+                    f"Write the value out literally.",
                     line=line,
                     address=address,
                 ) from None
@@ -255,8 +255,8 @@ def _convert_resource(
                 continue
             raise HclError(
                 "unsupported",
-                f'"{attr}" on {address} uses {e}, which is not supported yet -- '
-                f"write the value out literally",
+                f'"{attr}" on {address} uses {e}, which isn\'t supported yet. '
+                f"Write the value out literally.",
                 line=line,
                 address=address,
             ) from None
