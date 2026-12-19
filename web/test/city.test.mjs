@@ -6,8 +6,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { HEIGHT, ISO_SCALE, cityBounds, cityInternetBox, cityPoint, citySubnetNameBoxes, cityGateColumn, cityRoadLabelSpots, cityServerBoxes, cityStopMarks, cityVpcBox } from "../dist/js/city.js";
+import { HEIGHT, ISO_SCALE, cityBounds, cityGateArch, cityInternetBox, cityPoint, citySubnetNameBoxes, cityGateColumn, cityRoadLabelSpots, cityServerBoxes, cityStopMarks, cityVpcBox, renderCity } from "../dist/js/city.js";
 import { layout, stopClusters } from "../dist/js/layout.js";
+import { useDom } from "./dom.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const load = (name) => JSON.parse(readFileSync(join(here, name), "utf8"));
@@ -176,3 +177,60 @@ for (const [name, scene] of Object.entries(scenes)) {
     }
   });
 }
+
+test("the town gate straddles the road out", () => {
+  const a = cityGateArch({ x: 100, y: 200 });
+  const [far, near] = a.pillars[0].y < a.pillars[1].y ? a.pillars : [a.pillars[1], a.pillars[0]];
+  assert.ok(far.y + far.h <= 200);
+  assert.ok(near.y >= 200);
+  assert.ok(near.y - (far.y + far.h) >= 22);
+  for (const p of a.pillars) assert.ok(p.x <= 100 && p.x + p.w >= 100);
+});
+
+test("the train fits under the lintel, and the gate is no taller than the tower was", () => {
+  const a = cityGateArch({ x: 100, y: 200 });
+  assert.ok(a.pillarH >= HEIGHT.train + 10);
+  assert.ok(a.pillarH + a.lintelH <= 56);
+  for (const p of a.pillars) {
+    assert.ok(a.lintel.x <= p.x && a.lintel.x + a.lintel.w >= p.x + p.w);
+    assert.ok(a.lintel.y <= p.y && a.lintel.y + a.lintel.h >= p.y + p.h);
+  }
+});
+
+for (const [name, scene] of Object.entries(scenes)) {
+  test(`${name}: every corner of every town gate lies inside cityBounds`, () => {
+    const lay = layout(scene);
+    const b = cityBounds(lay);
+    for (const g of Object.values(lay.cityGates)) {
+      const a = cityGateArch(g);
+      for (const r of [...a.pillars, a.lintel]) {
+        const z = r === a.lintel ? a.pillarH + a.lintelH : a.pillarH;
+        for (const c of [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x, y: r.y + r.h }, { x: r.x + r.w, y: r.y + r.h }]) {
+          const p = cityPoint(c, z);
+          assert.ok(p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height, `${name} ${p.x},${p.y}`);
+        }
+      }
+    }
+  });
+}
+
+test("3D: a VPC with a gateway gets an arch, one without gets the wall", () => {
+  useDom();
+  const draw = (scene) => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    renderCity(svg, scene, layout(scene), { onBuildingClick() {}, onStopClick() {}, onInspect() {}, highlight: null, route: null });
+    return svg;
+  };
+  const svg = draw(scenes["three-tier"]);
+  assert.equal(svg.querySelectorAll(".city-gate").length, 1);
+  assert.equal(svg.querySelectorAll(".city-gate g.gate-pillar").length, 2);
+  assert.equal(svg.querySelectorAll(".city-gate g.gate-lintel").length, 1);
+  const bare = structuredClone(scenes["three-tier"]);
+  bare.cities[0].gate = null;
+  const w = draw(bare);
+  assert.equal(w.querySelectorAll(".city-gate").length, 0);
+  assert.equal(w.querySelectorAll(".city-wall").length, 1);
+  assert.ok(w.textContent.includes("no internet gateway"));
+  assert.ok(w.textContent.includes("(no town gate)"));
+  assert.equal(draw(scenes.twovpc).querySelectorAll(".city-gate").length, 2);
+});

@@ -144,8 +144,22 @@ function buildingFoot(rect: Rect): Rect {
   return { ...rect, w: rect.w - DOOR_CLEAR };
 }
 
-const TOWER = { halfW: 10, halfD: 12 };
+const TOWER = { halfW: 8, halfD: 18 }; // the town gate's footprint
 const BOOTH = { halfW: 11, halfD: 9 };
+
+// The town gate: two pillars and a lintel across them, straddling the road
+// out, which leaves the gate along -x at y = gate.y. Ground-plan rects.
+export type GateArch = { pillars: [Rect, Rect]; lintel: Rect; pillarH: number; lintelH: number };
+
+export function cityGateArch(gate: Point): GateArch {
+  const pillar = (y: number): Rect => ({ id: "gate-pillar", x: gate.x - 8, y, w: 16, h: 6 });
+  return {
+    pillars: [pillar(gate.y - 12 - 6), pillar(gate.y + 12)],
+    lintel: { id: "gate-lintel", x: gate.x - 8, y: gate.y - 18, w: 16, h: 36 },
+    pillarH: 40,
+    lintelH: 10,
+  };
+}
 
 export type CityBox = { x: number; y: number; width: number; height: number };
 
@@ -175,7 +189,8 @@ export function cityBounds(lay: Layout): CityBox {
   for (const b of lay.buildings) add(corners(buildingFoot(b)), HEIGHT.platform + HEIGHT.building + ROOF);
   for (const p of Object.values(lay.natBooths)) add([p], HEIGHT.platform + HEIGHT.booth);
   for (const g of Object.values(lay.cityGates)) {
-    add(corners({ x: g.x - TOWER.halfW, y: g.y - TOWER.halfD, w: 2 * TOWER.halfW, h: 2 * TOWER.halfD }), TOWER_H);
+    const arch = cityGateArch(g);
+    add(corners({ x: g.x - TOWER.halfW, y: g.y - TOWER.halfD, w: 2 * TOWER.halfW, h: 2 * TOWER.halfD }), arch.pillarH + arch.lintelH);
     pts.push(shift(cityPoint(g), GATE_LABEL_DX - LABEL_ROOM, 0));
   }
   const loose = [
@@ -653,14 +668,18 @@ function drawBooth(L: Layers, nat: Gateway, at: Point): void {
   text(L.labels, shift(top, -6, 14), "(exit booth)", "analogy-label", "end");
 }
 
-// A VPC's internet gateway: a tower where its roads meet, with a beam up to
-// the internet. With no gateway, a low grey wall.
+// A VPC's internet gateway: a town gate, an archway the road out runs
+// through, where its roads meet. With no gateway, a low grey wall.
 function drawGateway(L: Layers, vpc: City, gate: Point): void {
   const r = { x: gate.x - TOWER.halfW, y: gate.y - TOWER.halfD, w: 2 * TOWER.halfW, h: 2 * TOWER.halfD };
   const at = shift(cityPoint(gate), GATE_LABEL_DX, GATE_WORDS_DY);
   if (vpc.gate) {
     const g = el("g", { class: "city-gate" }, L.buildings);
-    box(g, r, 0, TOWER_H, TOWN_GATE);
+    const arch = cityGateArch(gate);
+    const [far, near] = arch.pillars;
+    box(g, far, 0, arch.pillarH, TOWN_GATE).setAttribute("class", "gate-pillar");
+    box(g, near, 0, arch.pillarH, TOWN_GATE).setAttribute("class", "gate-pillar");
+    box(g, arch.lintel, arch.pillarH, arch.lintelH, TOWN_GATE).setAttribute("class", "gate-lintel");
     setCard(g, internetGatewayCard(vpc));
     text(L.labels, at, "internet gateway", "gate-label", "end");
     text(L.labels, shift(at, 0, 14), "(town gate)", "analogy-label", "end");
