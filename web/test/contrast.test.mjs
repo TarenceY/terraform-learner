@@ -88,6 +88,17 @@ test("map focus rings, the arrived trail and road beds show 3:1 on every surface
   }
 });
 
+test("the 3D streets show 3:1 on every map surface", () => {
+  const colour = declared("svg.iso .street", "stroke");
+  for (const [name, bg] of Object.entries(SURFACES)) {
+    assert.ok(ratio(colour, bg) >= 3, `${colour} on ${name} ${bg}: ${ratio(colour, bg).toFixed(2)}`);
+  }
+});
+
+test("the map's shadow is a dark one", () => {
+  assert.match(css.match(/\.map-scroll\s*\{([^}]*)\}/)[1], /box-shadow:[^;]*rgba\(0, 0, 0, \.4\)/);
+});
+
 test("--focus shows 3:1 on every map surface", () => {
   for (const [name, bg] of Object.entries(SURFACES)) {
     assert.ok(ratio(vars()["--focus"], bg) >= 3, `--focus on ${name} ${bg}`);

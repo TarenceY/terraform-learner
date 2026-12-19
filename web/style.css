@@ -174,7 +174,7 @@ main.code-hidden .editor { display: none; }
   background-image: linear-gradient(var(--map-grid) 1px, transparent 1px), linear-gradient(90deg, var(--map-grid) 1px, transparent 1px);
   background-size: 24px 24px;
   border-radius: 14px;
-  box-shadow: 0 10px 30px rgba(15, 23, 42, .18);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .4);
 }
 #map { width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 #map.panning { cursor: grabbing; }
@@ -301,7 +301,7 @@ svg.iso .road-label { font-size: 11px; font-weight: 700; }
 svg.iso .road-label.local { fill: #A3B1C2; }
 svg.iso .road-label.igw { fill: #5ED3E6; }
 svg.iso .road-label.nat { fill: #F2994A; }
-svg.iso .street { stroke: #5A667A; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+svg.iso .street { stroke: #6B778C; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
 svg.iso .road-bed { stroke-linecap: round; stroke-linejoin: round; }
 svg.iso .road.local .road-bed { stroke: #7F8BA0; }
 svg.iso .road.igw .road-bed { stroke: #1BB5CC; }
