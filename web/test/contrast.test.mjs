@@ -1,43 +1,8 @@
 // New text must reach 4.5:1 on the light surfaces it sits on; focus rings 3:1.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { SURFACES, MAP_GROUND, ARRIVED } from "../dist/js/palette.js";
-
-// Comments stripped, so a rule's selector list is exactly what precedes its brace.
-const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "style.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-
-function lum(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  return [16, 8, 0]
-    .map((s) => ((n >> s) & 255) / 255)
-    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-    .reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0);
-}
-const ratio = (a, b) => {
-  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-  return (x + 0.05) / (y + 0.05);
-};
-function vars() {
-  const out = {};
-  for (const m of css.matchAll(/(--[\w-]+):\s*(#[0-9a-fA-F]{6})/g)) out[m[1]] = m[2];
-  return out;
-}
-// The declared value of `prop` in the rule whose selector list contains `selector`.
-function declared(selector, prop) {
-  const v = vars();
-  for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
-    if (!m[1].split(",").map((s) => s.trim()).includes(selector)) continue;
-    const d = m[2].match(new RegExp(`(?:^|[;\\s])${prop}:\\s*([^;]+)`));
-    if (!d) continue;
-    const val = d[1].trim();
-    const ref = val.match(/^var\((--[\w-]+)\)$/);
-    return ref ? v[ref[1]] : val;
-  }
-  throw new Error(`no ${prop} for ${selector}`);
-}
+import { SURFACES, MAP_GROUND, ARRIVED, STOPPED, GLOBE } from "../dist/js/palette.js";
+import { css, ratio, vars, declared } from "./css.mjs";
 
 const BACKGROUNDS = { white: "#ffffff", selected: "#e8eefb" };
 const TEXT = [
@@ -90,37 +55,64 @@ const MAP_TEXT = [
   "svg.room .missing-text", "svg.room.through .plaque.lit .plaque-text", "svg.room .room-back-text",
 ];
 for (const selector of MAP_TEXT) {
-  test(`${selector} reads on every map surface`, () => {
+  test(`${selector} reads on its halo`, () => {
     const colour = declared(selector, "fill");
-    for (const [name, bg] of Object.entries(SURFACES)) {
-      assert.ok(ratio(colour, bg) >= 4.5, `${colour} on ${name} ${bg}: ${ratio(colour, bg).toFixed(2)}`);
-    }
+    const halo = declared(":root", "--map-halo");
+    assert.ok(ratio(colour, halo) >= 4.5, `${colour} on ${halo}: ${ratio(colour, halo).toFixed(2)}`);
   });
 }
 
-test("the map sits on a light, gridded ground", () => {
+test("every map label keeps a dark halo, wide enough", () => {
+  for (const [sel, min] of [["svg.iso text", 4], ["svg.flat text", 3]]) {
+    assert.equal(declared(sel, "stroke"), MAP_GROUND, sel);
+    assert.ok(parseFloat(declared(sel, "stroke-width")) >= min, `${sel} stroke-width ${declared(sel, "stroke-width")}`);
+    assert.equal(declared(sel, "paint-order"), "stroke", sel);
+  }
+});
+
+test("the map sits on a dark, gridded ground", () => {
   assert.equal(declared(".map-scroll", "background-color"), MAP_GROUND);
   const rule = css.match(/\.map-scroll\s*\{([^}]*)\}/)[1];
   assert.ok(rule.includes("linear-gradient(var(--map-grid)"));
   assert.ok(!rule.includes("var(--night)"));
 });
 
-test("every map label keeps a white halo", () => {
-  assert.equal(declared("svg.iso text", "stroke"), "#ffffff");
-  assert.equal(declared("svg.flat text", "stroke"), "#ffffff");
+test("map focus rings, the arrived trail and road beds show 3:1 on every surface", () => {
+  for (const colour of [
+    declared(":root", "--focus"), declared(":root", "--arrived"),
+    ...["local", "igw", "nat"].flatMap((k) => ["iso", "flat"].map((v) => declared(`svg.${v} .road.${k} .road-bed`, "stroke"))),
+  ]) {
+    for (const [name, bg] of Object.entries(SURFACES)) {
+      assert.ok(ratio(colour, bg) >= 3, `${colour} on ${name} ${bg}: ${ratio(colour, bg).toFixed(2)}`);
+    }
+  }
 });
 
-test("map focus rings, the arrived trail and road beds show 3:1 on the ground", () => {
-  for (const colour of [
-    declared(":root", "--map-focus"), declared(":root", "--arrived"),
-    declared("svg.iso .road.local .road-bed", "stroke"), declared("svg.flat .road.local .road-bed", "stroke"),
-  ]) {
-    assert.ok(ratio(colour, MAP_GROUND) >= 3, `${colour}: ${ratio(colour, MAP_GROUND).toFixed(2)}`);
+test("--focus shows 3:1 on every map surface", () => {
+  for (const [name, bg] of Object.entries(SURFACES)) {
+    assert.ok(ratio(vars()["--focus"], bg) >= 3, `--focus on ${name} ${bg}`);
   }
 });
 
 test("--arrived is the palette's ARRIVED", () => {
   assert.equal(declared(":root", "--arrived"), ARRIVED);
+});
+test("--stopped is the palette's STOPPED", () => {
+  assert.equal(declared(":root", "--stopped"), STOPPED);
+});
+test("--map-ground is MAP_GROUND", () => {
+  assert.equal(declared(":root", "--map-ground"), MAP_GROUND);
+  assert.equal(declared(":root", "--map-halo"), MAP_GROUND);
+});
+test("the 3D globe's stroke is the palette's GLOBE", () => {
+  assert.equal(declared("svg.iso .internet .globe", "stroke"), GLOBE);
+});
+
+test("the 3D map paints no light-world literal", () => {
+  for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+    if (!/svg\.iso/.test(m[1])) continue;
+    assert.doesNotMatch(m[2], /#fff(fff)?\b|#0f172a/i, `${m[1].trim()} paints a light-world literal`);
+  }
 });
 
 test("no map rule still paints the old yellow ring", () => {
@@ -168,12 +160,11 @@ test("the roles are defined once, in :root", () => {
   }
 });
 
-// --arrived stays light until Task 4 darkens the map, so it is left out here.
 // --bg and --surface stay light until Task 8 darkens the chrome; it adds them to SURFACES_NOW.
 const SURFACES_NOW = ["--raised"];
 test("text roles read on every page surface", () => {
   const v = vars();
-  for (const role of ["--text-strong", "--text", "--text-dim", "--accent", "--stopped"]) {
+  for (const role of ["--text-strong", "--text", "--text-dim", "--accent", "--stopped", "--arrived"]) {
     for (const on of SURFACES_NOW) {
       assert.ok(ratio(v[role], v[on]) >= 4.5, `${role} ${v[role]} on ${on} ${v[on]}: ${ratio(v[role], v[on]).toFixed(2)}`);
     }

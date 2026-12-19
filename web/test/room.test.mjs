@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { ratio } from "./css.mjs";
 import { PLAQUE_PITCH, roomModel } from "../dist/js/room.js";
 
 const scene = JSON.parse(readFileSync(new URL("./guarded-db.scene.json", import.meta.url)));
@@ -317,18 +318,10 @@ test("the room's server reads AWS term first, analogy in brackets", () => {
 });
 
 // ---- door labels: dark text variants of the light colours ----
-function lum(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  return [16, 8, 0].map((sh) => ((n >> sh) & 255) / 255)
-    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-    .reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0);
-}
-const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-
 test("every light's text colour reads on every map surface", () => {
   for (const [name, light] of Object.entries(LIGHT)) {
     for (const [surface, bg] of Object.entries(SURFACES)) {
-      assert.ok(contrast(light.text, bg) >= 4.5, `${name} ${light.text} on ${surface}: ${contrast(light.text, bg).toFixed(2)}`);
+      assert.ok(ratio(light.text, bg) >= 4.5, `${name} ${light.text} on ${surface}: ${ratio(light.text, bg).toFixed(2)}`);
     }
   }
 });

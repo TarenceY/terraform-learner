@@ -8,20 +8,9 @@ import { fileURLToPath } from "node:url";
 import { useDom } from "./dom.mjs";
 import { ARRIVED, EC2_ROOF, GLOBE, MAP_GROUND, PRIVATE_TOP, PUBLIC_TOP, STOPPED, SURFACES, VPC_FLOOR } from "../dist/js/palette.js";
 import { FIXED_COLOURS, PALETTE } from "../dist/js/colours.js";
+import { lum, ratio } from "./css.mjs";
 import { renderCity } from "../dist/js/city.js";
 import { layout } from "../dist/js/layout.js";
-
-function lum(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  return [16, 8, 0]
-    .map((s) => ((n >> s) & 255) / 255)
-    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-    .reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0);
-}
-const ratio = (a, b) => {
-  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
-  return (x + 0.05) / (y + 0.05);
-};
 
 test("the AWS anchors", () => {
   assert.equal(VPC_FLOOR.edge, "#8B7BE0");

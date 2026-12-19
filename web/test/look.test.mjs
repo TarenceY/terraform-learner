@@ -9,6 +9,7 @@ import {
   LIGHT, MIN_FONT_PX, ROAD_LABEL, STOP_MARK_R, TURNSTILE, chevrons, fenceAria, fenceLabelLines, fenceStyle, fenceTitle, markAt, turnstileAria, turnstileTitle,
 } from "../dist/js/look.js";
 import { MAP_GROUND } from "../dist/js/palette.js";
+import { ratio } from "./css.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const load = (name) => JSON.parse(readFileSync(join(here, name), "utf8"));
@@ -83,18 +84,12 @@ test("lights carry a symbol as well as a colour", () => {
   assert.equal(LIGHT.some.colour, "#f59e0b");
 });
 
-const lumOf = (hex) => {
-  const n = parseInt(hex.slice(1), 16);
-  return [16, 8, 0].map((s) => ((n >> s) & 255) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0);
-};
-const ratioOf = (a, b) => { const [x, y] = [lumOf(a), lumOf(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-
 test("each light's words read on the dark map", () => {
-  for (const [k, l] of Object.entries(LIGHT)) assert.ok(ratioOf(l.text, MAP_GROUND) >= 4.5, `${k} ${l.text} on ${MAP_GROUND}`);
+  for (const [k, l] of Object.entries(LIGHT)) assert.ok(ratio(l.text, MAP_GROUND) >= 4.5, `${k} ${l.text} on ${MAP_GROUND}`);
 });
 
 test("each lamp's symbol reads on its lamp", () => {
-  for (const [k, l] of Object.entries(LIGHT)) assert.ok(ratioOf("#0A0E17", l.colour) >= 4.5, `${k} symbol on ${l.colour}`);
+  for (const [k, l] of Object.entries(LIGHT)) assert.ok(ratio("#0A0E17", l.colour) >= 4.5, `${k} symbol on ${l.colour}`);
 });
 
 test("road labels and the font floor", () => {
