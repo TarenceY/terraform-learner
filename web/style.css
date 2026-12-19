@@ -310,10 +310,10 @@ svg.iso .fence { cursor: pointer; }
 svg.iso .fence-panel { fill: transparent; }
 svg.iso .fence.metal .fence-panel { fill: rgba(127, 139, 160, .14); }
 svg.iso .fence.picket .fence-post { stroke: #7F8BA0; stroke-width: 2; }
-svg.iso .fence.picket .fence-rail { stroke: #5A667A; stroke-width: 1.6; }
+svg.iso .fence.picket .fence-rail { stroke: #6B778C; stroke-width: 1.6; }
 svg.iso .fence.metal .fence-post { stroke: #7F8BA0; stroke-width: 3; }
 svg.iso .fence.metal .fence-wire { stroke: #7F8BA0; stroke-width: 1; stroke-opacity: .7; }
-svg.iso .fence.metal .fence-rail { stroke: #5A667A; stroke-width: 2.5; }
+svg.iso .fence.metal .fence-rail { stroke: #6B778C; stroke-width: 2.5; }
 svg.iso .fence:hover .fence-rail { stroke: var(--focus); }
 svg.iso .turnstile { cursor: pointer; }
 svg.iso .turnstile-post { stroke: #7F8BA0; stroke-width: 2.5; }
@@ -362,7 +362,7 @@ svg:not(.train-running) .fence.trip-stop .fence-panel { fill: rgba(224, 106, 106
    mark and the road past a stop wait until it pulls in */
 svg.flat .train, svg.iso .train { pointer-events: none; }
 svg.flat .train-car { fill: #7DB4F5; stroke: #1E4FA8; stroke-width: 2.5; }
-svg.iso .train .top { stroke: #1e3a8a; stroke-width: .8; }
+svg.iso .train .top { stroke: var(--map-ground); stroke-width: .8; }
 svg.train-running .route-station,
 svg.train-running .route-end,
 svg.train-running .route-rest,
@@ -427,7 +427,7 @@ details.more { border-top: 1px solid var(--line); padding: 8px 0; }
 details.more:first-of-type { margin-top: 12px; }
 details.more summary { cursor: pointer; font-size: .85rem; font-weight: 600; color: var(--text-strong); }
 details.more[open] summary { margin-bottom: 4px; }
-.code { background: var(--bg); color: var(--text-strong); padding: 8px; border-radius: 8px; font-size: 11px; overflow: auto; }
+.code { font-family: var(--mono); background: var(--bg); color: var(--text-strong); padding: 8px; border-radius: 8px; font-size: 11px; overflow: auto; }
 .code .line-no { color: var(--text-dim); }
 .checks { list-style: none; padding: 0; margin: 0; font-size: .8rem; }
 .checks li { margin: 4px 0; line-height: 1.35; }
@@ -633,7 +633,7 @@ svg.home-map { pointer-events: none; }
 /* the hero's own button sits right below, so the header's makes room for the nav */
 @media (max-width: 480px) { header .button { display: none; } }
 @media (max-width: 600px) {
-  body.home-body header { gap: 12px; padding-left: 16px; padding-right: 16px; }
+  body.home-body header { gap: 19px; padding-left: 19px; padding-right: 19px; }
   body.home-body header nav { gap: 12px; }
   main.home { padding: 32px 16px 40px; gap: 40px; }
   .home-footer { width: calc(100% - 32px); }

@@ -17,7 +17,7 @@ const CARDS = [
   ["networkAcl", GUARD_POST.top, "Around the neighbourhood. Checks every trip both ways, replies included."],
   ["routeTable", LOCAL_ROAD, "Where a subnet sends traffic. No road, no trip."],
   ["internetGateway", TOWN_GATE.top, "Where the road out meets the internet. Traffic can start from either side."],
-  ["natGateway", NAT_BOOTH.right, "A one-way way out. Private servers can reach the internet; it can't start trips in."],
+  ["natGateway", NAT_BOOTH.top, "A one-way way out. Private servers can reach the internet; it can't start trips in."],
 ];
 
 const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

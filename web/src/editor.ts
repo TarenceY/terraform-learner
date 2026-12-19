@@ -2,7 +2,7 @@
 // lines of the block that stops a connection. Bundled by esbuild (see build.mjs).
 import { Annotation, Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField } from "@codemirror/state";
 import type { Extension } from "@codemirror/state";
-import { Decoration, EditorView, keymap, lineNumbers } from "@codemirror/view";
+import { Decoration, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
 import type { DecorationSet } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { oneDark } from "@codemirror/theme-one-dark";
@@ -69,6 +69,8 @@ export function createEditor(parent: HTMLElement, options: { label: string; onCh
       doc: "",
       extensions: [
         lineNumbers(),
+        highlightActiveLine(),
+        highlightActiveLineGutter(),
         undoHistory.of(history()),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         hcl(),

@@ -15,7 +15,7 @@ const CARDS = [
   ["networkAcl", "Around the neighbourhood. Checks every trip both ways, replies included.", GUARD_POST.top],
   ["routeTable", "Where a subnet sends traffic. No road, no trip.", declared("svg.iso .road.local .road-bed", "stroke")],
   ["internetGateway", "Where the road out meets the internet. Traffic can start from either side.", TOWN_GATE.top],
-  ["natGateway", "A one-way way out. Private servers can reach the internet; it can't start trips in.", NAT_BOOTH.right],
+  ["natGateway", "A one-way way out. Private servers can reach the internet; it can't start trips in.", NAT_BOOTH.top],
 ];
 
 const html = glossaryHtml();
@@ -60,4 +60,10 @@ test("all eight chip colours are different", () => {
   const chips = [...html.matchAll(/background:(#[0-9a-fA-F]{6})/g)].map((m) => m[1].toLowerCase());
   assert.equal(chips.length, 8);
   assert.equal(new Set(chips).size, 8, chips.join(" "));
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const MIN = 47; // RGB distance: the closest pair is VPC (#8B7BE0) vs IGW (#A99CF0), 47.4
+  for (let i = 0; i < chips.length; i++) for (let j = i + 1; j < chips.length; j++) {
+    const d = Math.hypot(...rgb(chips[i]).map((v, k) => v - rgb(chips[j])[k]));
+    assert.ok(d >= MIN, `${chips[i]} vs ${chips[j]}: distance ${d.toFixed(1)}`);
+  }
 });

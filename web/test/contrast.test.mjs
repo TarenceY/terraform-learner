@@ -120,7 +120,7 @@ test("the 3D globe's stroke is the palette's GLOBE", () => {
 test("the 3D map paints no light-world literal", () => {
   for (const m of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
     if (!/svg\.iso/.test(m[1])) continue;
-    assert.doesNotMatch(m[2], /#fff(fff)?\b|#0f172a/i, `${m[1].trim()} paints a light-world literal`);
+    assert.doesNotMatch(m[2], /#fff(fff)?\b|#0f172a|#1e3a8a/i, `${m[1].trim()} paints a light-world literal`);
   }
 });
 
@@ -327,7 +327,34 @@ test("the nav and footer read", () => {
 
 test("the header's logo is 32px tall with clear space round it", () => {
   assert.match(css, /\.brand img\s*\{[^}]*height:\s*32px/);
-  const pad = css.match(/header\s*\{[^}]*padding:\s*(\d+)px/);
   const capital = Math.ceil(0.58 * 32); // brand README: clear space is at least the capital C, 0.58 of the symbol
+  const base = css.match(/(?:^|\})\s*header\s*\{([^}]*)\}/)[1];
+  const pad = base.match(/padding:\s*(\d+)px\s*(\d+)?/);
   assert.ok(pad && Number(pad[1]) >= capital, `at least ${capital}px above and below the logo`);
+  assert.ok(pad && Number(pad[2] ?? pad[1]) >= capital, `at least ${capital}px beside the logo`);
+  const gap = (rule) => Number(rule.match(/(?:^|[;\s])gap:\s*(\d+)px/)?.[1]);
+  assert.ok(gap(base) >= capital, `header gap ${gap(base)} >= ${capital}`);
+  const narrow = css.match(/body\.home-body header\s*\{([^}]*)\}/)[1];
+  assert.ok(gap(narrow) >= capital, `narrow Home gap ${gap(narrow)} >= ${capital}`);
+  for (const side of ["left", "right"]) {
+    const v = Number(narrow.match(new RegExp(`padding-${side}:\\s*(\\d+)px`))?.[1]);
+    assert.ok(v >= capital, `narrow Home padding-${side} ${v} >= ${capital}`);
+  }
+});
+
+test("the 3D fence rails show 3:1 on every map surface", () => {
+  for (const k of ["picket", "metal"]) {
+    const colour = declared(`svg.iso .fence.${k} .fence-rail`, "stroke");
+    for (const [name, bg] of Object.entries(SURFACES)) {
+      assert.ok(ratio(colour, bg) >= 3, `${k} rail ${colour} on ${name} ${bg}: ${ratio(colour, bg).toFixed(2)}`);
+    }
+  }
+});
+
+test("the panel's code block is set in the mono font", () => {
+  assert.match(css.match(/(?:^|\})\s*\.code\s*\{([^}]*)\}/)[1], /font-family:\s*var\(--mono\)/);
+});
+
+test("the 3D train's top outline is not a light-world blue", () => {
+  assert.doesNotMatch(css.match(/svg\.iso \.train \.top\s*\{([^}]*)\}/)[1], /#1e3a8a/i);
 });

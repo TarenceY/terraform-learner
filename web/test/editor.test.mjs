@@ -156,3 +156,9 @@ test("the editor uses the surface colour and JetBrains Mono, and oneDark does no
   assert.equal(getComputedStyle(div.querySelector(".cm-editor")).backgroundColor.replace(/\s/g, ""), "rgb(15,21,34)");
   assert.equal(getComputedStyle(div.querySelector(".cm-gutters")).backgroundColor.replace(/\s/g, ""), "rgb(15,21,34)");
 });
+
+test("the active line and its gutter cell are marked", () => {
+  const { div } = make("a\nb");
+  assert.ok(div.querySelector(".cm-activeLine"), "active line");
+  assert.ok(div.querySelector(".cm-activeLineGutter"), "active line gutter");
+});
