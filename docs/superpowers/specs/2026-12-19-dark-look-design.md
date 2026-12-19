@@ -8,12 +8,13 @@ Mockups (private canvas): https://claude.ai/artifact/DS9zdjKTtuurpo8fSsqG7s. The
 
 CloudVane is becoming a practice ground for learning AWS networking: a **Sandbox** (paste your own Terraform) plus **Challenges** (a broken setup with a goal, marked solved when the connections come out right), with accounts later. The town analogy and "this line blocked it" are what only CloudVane does.
 
-This project is the first of four, in this order:
+This project is the first of five, in this order:
 
 1. **The look** (this document): dark theme, the owner's logo, a new font, a restyled Home.
 2. Sandbox and Challenges: Explore splits in two, challenges get goals and a "solved" check, the header gains Challenges, and Home gains its challenge cards. The groundwork for accounts goes in here.
 3. The front page clip: one short clip of the real map, recorded by a script.
 4. Accounts.
+5. An architecture view: the same network as a plain AWS-style diagram with the town switched off. Trips, stops and "find the line" work as before. It's for people who already know AWS, and for learners moving from the town to the diagrams they'll meet at work and in exams. Today's 2D view is the town drawn flat, not this.
 
 The owner wants the site to look like a finished product rather than a basic tool. They found the old font generic ("the basic font in all AI-coded websites") and asked for dark. In the first dark mockup they found the whites too bright; the second, with brightness used for hierarchy, was "better".
 
@@ -38,6 +39,7 @@ These belong to later projects:
 - Recording or playing a clip.
 - Sign-in or accounts.
 - A light theme or a theme switch.
+- The architecture view, and any Home wording about it.
 
 ## Anti-goals
 
