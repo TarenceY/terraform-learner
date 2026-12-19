@@ -14,9 +14,9 @@ const CARDS = [
   ["subnet", PUBLIC_TOP.edge, "A block of addresses in the town. A public one has a route to the internet."],
   ["instance", EC2_ROOF.top, "A server. Trips start and end at one."],
   ["securityGroup", LIGHT.anything.colour, "At the building's door. Lets in only what its rules allow; replies always get back out."],
-  ["networkAcl", GUARD_POST.right, "Around the neighbourhood. Checks every trip both ways, replies included."],
+  ["networkAcl", GUARD_POST.top, "Around the neighbourhood. Checks every trip both ways, replies included."],
   ["routeTable", LOCAL_ROAD, "Where a subnet sends traffic. No road, no trip."],
-  ["internetGateway", TOWN_GATE.right, "Where the road out meets the internet. Traffic can start from either side."],
+  ["internetGateway", TOWN_GATE.top, "Where the road out meets the internet. Traffic can start from either side."],
   ["natGateway", NAT_BOOTH.right, "A one-way way out. Private servers can reach the internet; it can't start trips in."],
 ];
 

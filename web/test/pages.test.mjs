@@ -285,7 +285,7 @@ function outsideRequests(html) {
 test("the home page runs no script and loads nothing from other sites", () => {
   assert.deepEqual(outsideRequests(home), []);
   assert.deepEqual(outsideRequests(readFileSync(join(dist, "index.html"), "utf8")), []);
-  assert.deepEqual(outsideRequests(readFileSync(join(here, "..", "style.css"), "utf8").replace(/<[^>]*>/g, "")), []);
+  assert.deepEqual(outsideRequests(readFileSync(join(here, "..", "style.css"), "utf8")), []);
 });
 
 test("the home page loads its styles with the build version", () => {
@@ -330,10 +330,12 @@ test("the home page stacks to one column under 960px", () => {
   const css = readFileSync(join(here, "..", "style.css"), "utf8");
   const wide = css.match(/@media \(min-width: 960px\)\s*\{([\s\S]*?)\n\}/);
   assert.ok(wide, "a min-width: 960px rule");
-  assert.match(wide[1], /main\.home\s*\{[^}]*grid-template-columns/);
-  // Outside it, the home page has one track.
-  const base = css.replace(wide[0], "").match(/main\.home\s*\{[^}]*grid-template-columns:\s*([^;]+);/);
-  assert.ok(base, "a base main.home grid");
+  const two = wide[1].match(/\.home-hero\s*\{[^}]*grid-template-columns:\s*([^;]+);/);
+  assert.ok(two, "the hero sets its columns from 960px");
+  assert.equal(two[1].trim().split(/\s+(?=minmax)/).length, 2, "two tracks");
+  // Outside it, the hero has one track.
+  const base = css.replace(wide[0], "").match(/\.home-hero\s*\{[^}]*grid-template-columns:\s*([^;]+);/);
+  assert.ok(base, "a base .home-hero grid");
   assert.equal(base[1].trim(), "minmax(0, 1fr)");
 });
 

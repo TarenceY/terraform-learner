@@ -5,16 +5,16 @@ import { glossaryHtml } from "../glossary.mjs";
 import { named } from "../dist/js/words.js";
 import { EC2_ROOF, GUARD_POST, NAT_BOOTH, PUBLIC_TOP, TOWN_GATE, VPC_FLOOR } from "../dist/js/palette.js";
 import { LIGHT } from "../dist/js/look.js";
-import { declared } from "./css.mjs";
+import { declared, ratio, vars } from "./css.mjs";
 
 const CARDS = [
   ["vpc", "Your own private network. Everything else sits inside it.", VPC_FLOOR.edge],
   ["subnet", "A block of addresses in the town. A public one has a route to the internet.", PUBLIC_TOP.edge],
   ["instance", "A server. Trips start and end at one.", EC2_ROOF.top],
   ["securityGroup", "At the building's door. Lets in only what its rules allow; replies always get back out.", LIGHT.anything.colour],
-  ["networkAcl", "Around the neighbourhood. Checks every trip both ways, replies included.", GUARD_POST.right],
+  ["networkAcl", "Around the neighbourhood. Checks every trip both ways, replies included.", GUARD_POST.top],
   ["routeTable", "Where a subnet sends traffic. No road, no trip.", declared("svg.iso .road.local .road-bed", "stroke")],
-  ["internetGateway", "Where the road out meets the internet. Traffic can start from either side.", TOWN_GATE.right],
+  ["internetGateway", "Where the road out meets the internet. Traffic can start from either side.", TOWN_GATE.top],
   ["natGateway", "A one-way way out. Private servers can reach the internet; it can't start trips in.", NAT_BOOTH.right],
 ];
 
@@ -47,4 +47,17 @@ test("no script and no style but the chip colours", () => {
   const styles = [...html.matchAll(/style="([^"]*)"/g)].map((m) => m[1]);
   assert.equal(styles.length, 8);
   for (const s of styles) assert.match(s, /^background:#[0-9a-fA-F]{6}$/);
+});
+
+test("every chip reads on a card: at least 3:1 on --surface", () => {
+  for (const [, , colour] of CARDS) {
+    const r = ratio(colour, vars()["--surface"]);
+    assert.ok(r >= 3, `${colour}: ${r.toFixed(2)}`);
+  }
+});
+
+test("all eight chip colours are different", () => {
+  const chips = [...html.matchAll(/background:(#[0-9a-fA-F]{6})/g)].map((m) => m[1].toLowerCase());
+  assert.equal(chips.length, 8);
+  assert.equal(new Set(chips).size, 8, chips.join(" "));
 });
