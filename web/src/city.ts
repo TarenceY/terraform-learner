@@ -6,6 +6,7 @@
 // where anything is. Only draws: looks come from look.ts and every verdict
 // from the Python engine.
 
+import { CLOSED_WALL, EC2_ROOF, GUARD_CAP, GUARD_POST, NAT_BOOTH, PRIVATE_TOP, PUBLIC_TOP, TOWN_GATE, TRAIN as TRAIN_COLOURS, VPC_FLOOR, WALLS, type Faces } from "./palette.js";
 import { routeFor, stopClusters, type Layout, type Point, type Rect, type Road, type Role, type StopCluster } from "./layout.js";
 import {
   LIGHT,
@@ -373,16 +374,15 @@ const pts = (ps: Point[]) => ps.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`
 const pathD = (ps: Point[]) => ps.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 const shift = (p: Point, dx: number, dy: number): Point => ({ x: p.x + dx, y: p.y + dy });
 
-type Faces = { top: string; left: string; right: string };
-
 // An upright box on the ground plan: its two front faces and its top.
+// A face set with an edge outlines the top.
 function box(parent: Element, r: { x: number; y: number; w: number; h: number }, z: number, h: number, fill: Faces): SVGGElement {
   const g = el("g", {}, parent);
   const P = (x: number, y: number, zz: number) => cityPoint({ x, y }, zz);
   const { x, y, w, h: d } = r;
   el("polygon", { points: pts([P(x, y + d, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x, y + d, z + h)]), fill: fill.left, class: "left" }, g);
   el("polygon", { points: pts([P(x + w, y, z), P(x + w, y + d, z), P(x + w, y + d, z + h), P(x + w, y, z + h)]), fill: fill.right, class: "right" }, g);
-  el("polygon", { points: pts([P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)]), fill: fill.top, class: "top" }, g);
+  el("polygon", { points: pts([P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)]), fill: fill.top, class: "top", ...(fill.edge ? { stroke: fill.edge, "stroke-width": "2" } : {}) }, g);
   return g;
 }
 
@@ -391,19 +391,6 @@ function tag(g: Element, kind: string, i: number): void {
   g.classList.add(`build-${kind}`);
   (g as SVGElement).style.setProperty("--i", String(i));
 }
-
-const FLOOR: Faces = { top: "#1e293b", left: "#0f172a", right: "#172033" };
-const PUBLIC: Faces = { top: "#166534", left: "#0f3d22", right: "#14532d" };
-const PRIVATE: Faces = { top: "#1e40af", left: "#172554", right: "#1e3a8a" };
-const WALLS: Faces = { top: "#f8fafc", left: "#cbd5e1", right: "#e2e8f0" };
-const ROOF_FACES: Faces = { top: "#94a3b8", left: "#64748b", right: "#78869b" };
-const NAT_BOOTH: Faces = { top: "#fdba74", left: "#c2410c", right: "#ea580c" };
-const IGW_TOWER: Faces = { top: "#fde047", left: "#ca8a04", right: "#eab308" };
-const WALL: Faces = { top: "#94a3b8", left: "#475569", right: "#64748b" };
-// Neutral slate at rest, like the plain view's grey post; it turns red
-// (CSS, .fence.trip-stop) only when the picked trip stops at this NACL.
-const GUARD_POST: Faces = { top: "#cbd5e1", left: "#64748b", right: "#94a3b8" };
-const GUARD_CAP: Faces = { top: "#94a3b8", left: "#475569", right: "#64748b" };
 
 // ---- the view ----
 
@@ -433,8 +420,8 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
   // Floors, one per VPC, and the internet above them.
   for (const rect of lay.cities) {
     const vpc = vpcById[rect.id];
-    const g = box(L.floor, rect, -SLAB, SLAB, FLOOR);
-    g.setAttribute("class", "city");
+    const g = box(L.floor, rect, -SLAB, SLAB, VPC_FLOOR);
+    g.setAttribute("class", "city vpc-floor");
     setCard(g, vpcCard(vpc));
     const label = text(L.labels, vpcLabelPoint(rect), `${vpc.label}${vpc.cidr ? "  " + vpc.cidr : ""}`, "city-label", "middle");
     el("tspan", { class: "aws" }, label).textContent = "  VPC";
@@ -455,7 +442,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
   const ordered = [...lay.districts].sort((a, b) => a.x + a.w + a.y + a.h - (b.x + b.w + b.y + b.h));
   for (const rect of ordered) {
     const d = subnetById[rect.id];
-    const g = box(L.platforms, rect, 0, HEIGHT.platform, d.public ? PUBLIC : PRIVATE);
+    const g = box(L.platforms, rect, 0, HEIGHT.platform, d.public ? PUBLIC_TOP : PRIVATE_TOP);
     g.setAttribute("class", `district ${d.public ? "public" : "private"}`);
     if (opts.build) tag(g, "platform", ordered.indexOf(rect));
     setCard(g, subnetCard(d));
@@ -621,7 +608,7 @@ function drawBuilding(L: Layers, scene: Scene, b: Building, foot: Rect, opts: Ma
   actionable(g, `Show trips from ${b.label}`, () => opts.onBuildingClick(b.id));
   box(g, foot, HEIGHT.platform, HEIGHT.building, WALLS);
   // The roof lifts off as the map zooms into the room (main.ts, CSS).
-  box(g, { x: foot.x - 3, y: foot.y - 3, w: foot.w + 6, h: foot.h + 6 }, HEIGHT.platform + HEIGHT.building, ROOF, ROOF_FACES).setAttribute("class", "roof");
+  box(g, { x: foot.x - 3, y: foot.y - 3, w: foot.w + 6, h: foot.h + 6 }, HEIGHT.platform + HEIGHT.building, ROOF, EC2_ROOF).setAttribute("class", "roof");
   setCard(g, serverCard(scene, b));
   const roof = roofPoint(foot);
   keep(text(L.labels, shift(roof, 0, NAME_DY), b.label, "building-label", "middle"));
@@ -673,13 +660,13 @@ function drawGateway(L: Layers, vpc: City, gate: Point): void {
   const at = shift(cityPoint(gate), GATE_LABEL_DX, GATE_WORDS_DY);
   if (vpc.gate) {
     const g = el("g", { class: "city-gate" }, L.buildings);
-    box(g, r, 0, TOWER_H, IGW_TOWER);
+    box(g, r, 0, TOWER_H, TOWN_GATE);
     setCard(g, internetGatewayCard(vpc));
     text(L.labels, at, "internet gateway", "gate-label", "end");
     text(L.labels, shift(at, 0, 14), "(town gate)", "analogy-label", "end");
   } else {
     const g = el("g", { class: "city-wall" }, L.buildings);
-    box(g, { ...r, x: gate.x - 3, w: 6 }, 0, 20, WALL);
+    box(g, { ...r, x: gate.x - 3, w: 6 }, 0, 20, CLOSED_WALL);
     setCard(g, internetGatewayCard(vpc));
     text(L.labels, at, "no internet gateway", "gate-label", "end");
     text(L.labels, shift(at, 0, 14), "(no town gate)", "analogy-label", "end");
@@ -804,7 +791,6 @@ function drawRoute(
 
 const TRAIN = { long: 38, wide: 18 };
 export const TRAIN_HALT = 44; // a stopped train halts this far short of its gate, leaving the gate in view
-const TRAIN_FACES: Faces = { top: "#93c5fd", left: "#1d4ed8", right: "#2563eb" };
 
 // Moves the train along a trip drawn by renderCity: returns a function that
 // puts it at time t (0..1), with the route's line drawn up to it. It runs
@@ -832,7 +818,7 @@ export function cityTrain(svg: SVGSVGElement, lay: Layout, points: Point[], stop
     for (const path of trail) path.setAttribute("d", d);
     layer.replaceChildren();
     const [w, h] = along === "x" ? [TRAIN.long, TRAIN.wide] : [TRAIN.wide, TRAIN.long];
-    const g = box(layer, { x: at.x - w / 2, y: at.y - h / 2, w, h }, z + 1, HEIGHT.train, TRAIN_FACES);
+    const g = box(layer, { x: at.x - w / 2, y: at.y - h / 2, w, h }, z + 1, HEIGHT.train, TRAIN_COLOURS);
     g.setAttribute("class", "train");
   };
 }

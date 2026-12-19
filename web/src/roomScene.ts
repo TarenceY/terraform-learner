@@ -11,6 +11,7 @@
 // rest only draws it. What lights and what's missing comes from room.ts,
 // and from the engine before it.
 
+import { EC2_ROOF, TRAIN, WALLS, type Faces } from "./palette.js";
 import type { Box } from "./camera.js";
 import type { Point } from "./layout.js";
 import { LIGHT, LIGHT_R, actionable } from "./look.js";
@@ -205,11 +206,6 @@ function text(parent: Element, l: Label, cls: string): SVGTextElement {
 const pts = (ps: Point[]) => ps.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 const pathD = (ps: Point[]) => ps.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 
-type Faces = { top: string; left: string; right: string };
-const WALLS: Faces = { top: "#f8fafc", left: "#cbd5e1", right: "#e2e8f0" };
-const ROOF_FACES: Faces = { top: "#94a3b8", left: "#64748b", right: "#78869b" };
-const TRAIN_FACES: Faces = { top: "#93c5fd", left: "#1d4ed8", right: "#2563eb" };
-
 // An upright box on the room's floor: its two front faces and its top.
 function box(parent: Element, r: Box, z: number, h: number, fill: Faces): SVGGElement {
   const g = el("g", {}, parent);
@@ -332,7 +328,7 @@ export function renderRoom(svg: SVGSVGElement, model: RoomModel, opts: { reduced
   const h = ROOM.server.half;
   const srv = el("g", { class: "room-server" }, serverG);
   box(srv, { x: c.x - h, y: c.y - h, w: 2 * h, h: 2 * h }, 0, ROOM.server.h, WALLS);
-  box(srv, { x: c.x - h - 3, y: c.y - h - 3, w: 2 * h + 6, h: 2 * h + 6 }, ROOM.server.h, 5, ROOF_FACES);
+  box(srv, { x: c.x - h - 3, y: c.y - h - 3, w: 2 * h + 6, h: 2 * h + 6 }, ROOM.server.h, 5, EC2_ROOF);
   keep(text(labels, parts.server.name, "building-label"));
   const kind = el("text", { x: parts.server.kind.at.x.toFixed(1), y: parts.server.kind.at.y.toFixed(1), class: "aws-analogy building-kind", "text-anchor": "middle" }, labels);
   el("tspan", { class: "aws" }, kind).textContent = TERMS.instance.aws;
@@ -352,7 +348,7 @@ export function renderRoom(svg: SVGSVGElement, model: RoomModel, opts: { reduced
     const { at, along } = trainAt(track, t);
     trainG.replaceChildren();
     const [tw, td] = along === "x" ? [26, 13] : [13, 26];
-    box(trainG, { x: at.x - tw / 2, y: at.y - td / 2, w: tw, h: td }, 1, 10, TRAIN_FACES).setAttribute("class", "train");
+    box(trainG, { x: at.x - tw / 2, y: at.y - td / 2, w: tw, h: td }, 1, 10, TRAIN).setAttribute("class", "train");
   };
   const finish = () => {
     svg.classList.remove("walk");
