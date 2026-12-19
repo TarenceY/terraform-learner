@@ -1,7 +1,7 @@
 // Home's eight glossary cards, written at build time so Home runs no script.
 // Names come from words.ts and chip colours from the map's own palette, so
 // neither can drift from the map.
-import { named } from "./dist/js/words.js";
+import { TERMS } from "./dist/js/words.js";
 import { EC2_ROOF, GUARD_POST, NAT_BOOTH, PUBLIC_TOP, TOWN_GATE, VPC_FLOOR } from "./dist/js/palette.js";
 import { LIGHT } from "./dist/js/look.js";
 
@@ -25,7 +25,7 @@ const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, 
 export function glossaryHtml() {
   const items = CARDS.map(
     ([term, colour, line]) =>
-      `<li><span class="chip" style="background:${colour}"></span><h3>${esc(named(term))}</h3><p>${esc(line)}</p></li>`,
+      `<li><span class="chip" style="background:${colour}"></span><h3><span class="aws">${esc(TERMS[term].aws)}</span> <span class="analogy"><span class="sr-only">(</span>${esc(TERMS[term].analogy)}<span class="sr-only">)</span></span></h3><p>${esc(line)}</p></li>`,
   );
   return `<ul class="glossary">\n${items.join("\n")}\n</ul>`;
 }

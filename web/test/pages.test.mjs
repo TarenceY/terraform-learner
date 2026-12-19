@@ -214,7 +214,8 @@ test("the legend paints no light-world colour", () => {
 import { glossaryHtml } from "../glossary.mjs";
 const homeTemplate = readFileSync(join(here, "..", "home.html"), "utf8");
 const home = renderPage(homeTemplate, "abc1234567", { MAP: '<svg class="iso home-map"></svg>', GLOSSARY: glossaryHtml() });
-const homeText = home.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ");
+// the screen-reader brackets are spans of their own; read them as part of the text
+const homeText = home.replace(/<span class="sr-only">([^<]*)<\/span>/g, "$1").replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ");
 const GITHUB = "https://github.com/TarenceY/terraform-learner";
 
 test("the home page says what the spec says, in order", () => {

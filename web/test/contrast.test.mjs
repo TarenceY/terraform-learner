@@ -158,7 +158,7 @@ const PAGE_BG = declared(":root", "--bg");
 const HOME_TEXT = [
   ".home-eyebrow", ".home-title", ".home-lead", ".home-assure", ".window-bar", ".home-window figcaption",
   ".step-num", ".home-steps h3", ".home-steps p", ".home-steps code", ".home-terms h2", ".home-terms .sub",
-  ".glossary h3", ".glossary p", ".home-band p", ".home-footer p", ".home-footer a", ".button",
+  ".glossary h3", ".glossary p", ".glossary .analogy", ".home-band p", ".home-footer p", ".home-footer a", ".button",
 ];
 for (const selector of HOME_TEXT) {
   test(`${selector} reads on the home page`, () => {
@@ -357,4 +357,14 @@ test("the panel's code block is set in the mono font", () => {
 
 test("the 3D train's top outline is not a light-world blue", () => {
   assert.doesNotMatch(css.match(/svg\.iso \.train \.top\s*\{([^}]*)\}/)[1], /#1e3a8a/i);
+});
+
+test("the map box has a 1px --line-strong border, on Explore and in Home's window", () => {
+  assert.match(css.match(/\.map-scroll\s*\{([^}]*)\}/)[1], /border:\s*1px solid var\(--line-strong\)/);
+  assert.match(css.match(/\.window-map\s*\{([^}]*)\}/)[1], /border:\s*1px solid var\(--line-strong\)/);
+});
+
+test("the map grid is quiet but visible on the ground: 1.15 to 1.4", () => {
+  const r = ratio(vars()["--map-grid"], vars()["--map-ground"]);
+  assert.ok(r >= 1.15 && r <= 1.4, r.toFixed(3));
 });

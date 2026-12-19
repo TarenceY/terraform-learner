@@ -30,7 +30,7 @@
   --stopped: #E06A6A;
   --focus: #5ED3E6;
   --map-ground: #0C1220;
-  --map-grid: #141C2C;
+  --map-grid: #18223A;
   --map-halo: #0C1220;
   --arrived: #3FBF6E; /* palette.ts ARRIVED */
   --font: "Outfit", system-ui, sans-serif;
@@ -169,6 +169,7 @@ main.code-hidden .editor { display: none; }
   background-color: var(--map-ground);
   background-image: linear-gradient(var(--map-grid) 1px, transparent 1px), linear-gradient(90deg, var(--map-grid) 1px, transparent 1px);
   background-size: 24px 24px;
+  border: 1px solid var(--line-strong);
   border-radius: 14px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, .4);
 }
@@ -598,6 +599,7 @@ main.home {
   background-color: var(--map-ground);
   background-image: linear-gradient(var(--map-grid) 1px, transparent 1px), linear-gradient(90deg, var(--map-grid) 1px, transparent 1px);
   background-size: 24px 24px;
+  border: 1px solid var(--line-strong);
 }
 .home-map { display: block; width: 100%; height: auto; }
 /* A picture, not the map: no hand cursor, no hover lift. */
@@ -616,6 +618,8 @@ svg.home-map { pointer-events: none; }
 .glossary li { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
 .chip { display: block; width: 12px; height: 12px; margin-bottom: 12px; border-radius: 3px; }
 .glossary h3 { margin: 0 0 6px; color: var(--text-strong); font-size: .98rem; font-weight: 600; }
+.glossary .analogy { display: block; margin-top: 2px; color: var(--text-dim); font-size: .85em; font-style: italic; font-weight: 400; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .glossary p { margin: 0; color: var(--text); font-size: .88rem; line-height: 1.5; }
 .home-band { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; padding: 28px 32px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
 .home-band p { margin: 0; color: var(--text-strong); font-size: 1.25rem; font-weight: 600; }
@@ -638,4 +642,12 @@ svg.home-map { pointer-events: none; }
   main.home { padding: 32px 16px 40px; gap: 40px; }
   .home-footer { width: calc(100% - 32px); }
   .home-band { padding: 22px 20px; }
+  /* the eight terms as one compact list, not eight cards */
+  .glossary { display: block; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .glossary li { border: 0; border-radius: 0; background: none; padding: 12px 14px; }
+  .glossary li + li { border-top: 1px solid var(--line); }
+  .chip { display: inline-block; width: 10px; height: 10px; margin: 0 8px 0 0; vertical-align: baseline; }
+  .glossary h3 { display: inline; margin: 0; }
+  .glossary .analogy { display: inline; margin: 0; }
+  .glossary p { margin-top: 4px; font-size: .85rem; line-height: 1.45; }
 }

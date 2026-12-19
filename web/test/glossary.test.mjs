@@ -2,10 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { glossaryHtml } from "../glossary.mjs";
-import { named } from "../dist/js/words.js";
+import { named, TERMS } from "../dist/js/words.js";
 import { EC2_ROOF, GUARD_POST, NAT_BOOTH, PUBLIC_TOP, TOWN_GATE, VPC_FLOOR } from "../dist/js/palette.js";
 import { LIGHT } from "../dist/js/look.js";
-import { declared, ratio, vars } from "./css.mjs";
+import { css, declared, ratio, vars } from "./css.mjs";
 
 const CARDS = [
   ["vpc", "Your own private network. Everything else sits inside it.", VPC_FLOOR.edge],
@@ -29,7 +29,16 @@ test("a list of eight cards, in order", () => {
 for (const [i, [term, line, colour]] of CARDS.entries()) {
   test(`card ${i + 1}: ${term}`, () => {
     const card = items[i];
-    assert.ok(card.includes(`<h3>${named(term)}</h3>`), card);
+    const h3 = card.match(/<h3>([\s\S]*?)<\/h3>/)[1];
+    const text = (h) => h.replace(/<[^>]+>/g, "");
+    const aws = h3.match(/<span class="aws">([^<]*)<\/span>/);
+    assert.ok(aws, "an .aws span");
+    assert.equal(aws[1], TERMS[term].aws);
+    const an = h3.match(/<span class="analogy">((?:<span class="sr-only">[()]<\/span>|[^<])*)<\/span>/);
+    assert.ok(an, "an .analogy span");
+    assert.equal(an[1].replace(/<span class="sr-only">[()]<\/span>/g, ""), TERMS[term].analogy);
+    assert.match(an[1], /^<span class="sr-only">\(<\/span>.*<span class="sr-only">\)<\/span>$/);
+    assert.equal(text(h3).replace(/\s+/g, " "), named(term));
     assert.ok(card.includes(`<p>${line.replace(/'/g, "&#39;")}</p>`) || card.includes(`<p>${line}</p>`), card);
     const chip = card.match(/<span class="chip" style="background:(#[0-9a-fA-F]{6})"><\/span>/);
     assert.ok(chip, "a chip with a 6-digit hex");
@@ -66,4 +75,30 @@ test("all eight chip colours are different", () => {
     const d = Math.hypot(...rgb(chips[i]).map((v, k) => v - rgb(chips[j])[k]));
     assert.ok(d >= MIN, `${chips[i]} vs ${chips[j]}: distance ${d.toFixed(1)}`);
   }
+});
+
+test(".glossary .analogy: dim, italic, smaller, on its own line, readable on --surface", () => {
+  assert.equal(declared(".glossary .analogy", "color"), vars()["--text-dim"]);
+  const rule = css.match(/\.glossary \.analogy\s*\{([^}]*)\}/)[1];
+  assert.match(rule, /display:\s*block/);
+  assert.match(rule, /font-style:\s*italic/);
+  assert.match(rule, /font-size:\s*\.85em/);
+  assert.ok(ratio(declared(".glossary .analogy", "color"), vars()["--surface"]) >= 4.5);
+});
+
+test(".sr-only hides visually but stays readable", () => {
+  const rule = css.match(/\.sr-only\s*\{([^}]*)\}/)[1];
+  assert.match(rule, /position:\s*absolute/);
+  assert.match(rule, /clip:\s*rect\(0,\s*0,\s*0,\s*0\)/);
+  assert.doesNotMatch(rule, /display:\s*none|visibility:\s*hidden/);
+});
+
+test("phones: .glossary is one compact list", () => {
+  const block = css.match(/@media \(max-width: 600px\)\s*\{([\s\S]*?\n)\}/)[1];
+  assert.match(block, /\.glossary\s*\{[^}]*background:\s*var\(--surface\)/);
+  assert.match(block, /\.glossary\s*\{[^}]*border:\s*1px solid var\(--line\)/);
+  assert.match(block, /\.glossary li\s*\{[^}]*padding:\s*12px 14px/);
+  assert.match(block, /\.glossary li\s*\{[^}]*border:\s*0/);
+  assert.match(block, /\.glossary li \+ li\s*\{[^}]*border-top:\s*1px solid var\(--line\)/);
+  assert.match(block, /\.chip\s*\{[^}]*display:\s*inline-block/);
 });
