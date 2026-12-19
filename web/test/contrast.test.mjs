@@ -126,3 +126,26 @@ test("--arrived is the palette's ARRIVED", () => {
 test("no map rule still paints the old yellow ring", () => {
   assert.doesNotMatch(css, /#facc15/i);
 });
+
+// The home page: its text sits on the page background and on white.
+const PAGE_BG = declared(":root", "--bg");
+const HOME_TEXT = [".home-eyebrow", ".home-title", ".home-lead", ".home-assure", ".home-steps p", ".home-steps h3", ".home-picture figcaption", ".button"];
+for (const selector of HOME_TEXT) {
+  test(`${selector} reads on the home page`, () => {
+    const colour = declared(selector, "color");
+    for (const [name, bg] of Object.entries({ page: PAGE_BG, white: "#ffffff" })) {
+      assert.ok(ratio(colour, bg) >= 4.5, `${selector} ${colour} on ${name}: ${ratio(colour, bg).toFixed(2)}`);
+    }
+  });
+}
+
+test("the primary button's words read on its own fill", () => {
+  const colour = declared(".button.primary", "color");
+  const fill = declared(".button.primary", "background");
+  assert.ok(ratio(colour, fill) >= 4.5, `${colour} on ${fill}: ${ratio(colour, fill).toFixed(2)}`);
+});
+
+test("the home buttons show a focus ring", () => {
+  const colour = declared(".button:focus-visible", "outline").match(/#[0-9a-fA-F]{6}/)[0];
+  assert.ok(ratio(colour, PAGE_BG) >= 3, colour);
+});

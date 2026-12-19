@@ -42,3 +42,12 @@ def test_run_messages_use_no_city_words():
     assert out["error"]["kind"] == "empty"
     city = re.compile(r"\b(doors?|guards?|roads?|cars?|districts?|city|cities|buildings?|streets?|bridges?)\b", re.I)
     assert not city.search(out["error"]["message"]), out["error"]["message"]
+
+
+def test_three_tier_fixture_matches_engine():
+    # The web tests and the home page's picture draw this saved scene; it must
+    # stay what the engine makes of examples/three-tier/main.tf.
+    from pathlib import Path
+
+    fixture = Path(__file__).parent.parent / "web" / "test" / "three-tier.scene.json"
+    assert json.loads(run(three_tier_text))["scene"] == json.loads(fixture.read_text())

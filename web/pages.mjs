@@ -1,12 +1,13 @@
-// The Explore page is filled in from page.html; the old addresses
-// (index.html, examples.html) become small redirect pages to it.
+// The pages are filled in from templates: Explore from page.html, Home from
+// home.html. The old examples address becomes a small redirect page.
 
-// `version` stamps the stylesheet and script links (see stamp.mjs).
-export function renderPage(template, version = "dev") {
-  const values = { VERSION: version };
+// `version` stamps the stylesheet and script links (see stamp.mjs); `values`
+// fills the template's other placeholders, such as Home's {{MAP}}.
+export function renderPage(template, version = "dev", values = {}) {
+  const all = { ...values, VERSION: version };
   return template.replace(/\{\{([A-Z_]+)\}\}/g, (match, key) => {
-    if (!(key in values)) throw new Error(`page.html has an unknown placeholder ${match}`);
-    return values[key];
+    if (!(key in all)) throw new Error(`the page has an unknown placeholder ${match}`);
+    return all[key];
   });
 }
 
