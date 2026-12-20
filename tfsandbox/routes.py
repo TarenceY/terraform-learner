@@ -25,7 +25,11 @@ class RouteError(ValueError):
 _RENAMED = {"destination_cidr_block": "cidr_block", "destination_ipv6_cidr_block": "ipv6_cidr_block"}
 
 
-def fold_routes(model: Model) -> Model:
+def fold_routes(model: Model, inline_tables: set[str] | None = None) -> Model:
+    """`inline_tables` (plan path): the route tables whose configuration has a
+    `route` expression. Planned values can hold routes read back from state,
+    so they say nothing about what was written. None (HCL path): judge by the
+    table's own values."""
     routes = sorted(model.of_type("aws_route"), key=lambda r: r.address)
     if not routes:
         return model
@@ -42,8 +46,12 @@ def fold_routes(model: Model) -> Model:
                 route.address,
             )
         # Judged on the table as written, before any folding.
-        inline = table.values.get("route")
-        if isinstance(inline, list) and inline:
+        if inline_tables is None:
+            inline = table.values.get("route")
+            is_inline = isinstance(inline, list) and bool(inline)
+        else:
+            is_inline = table.address in inline_tables
+        if is_inline:
             raise RouteError(
                 f"{table.address} has route blocks inside it, and {route.address} adds a route to it too. "
                 f"Terraform says not to mix the two styles: use one or the other.",
@@ -58,6 +66,9 @@ def fold_routes(model: Model) -> Model:
             if target and value != target[0]:
                 value = target[0]
             entry[key] = value
+        for attr, target in route.refs.items():  # unknown values are left out of a plan
+            if attr != "route_table_id" and attr not in route.values and target:
+                entry[_RENAMED.get(attr, attr)] = target[0]
         added.setdefault(table.address, []).append(entry)
         refs = added_refs.setdefault(table.address, [])
         for attr, target in route.refs.items():
@@ -72,7 +83,8 @@ def fold_routes(model: Model) -> Model:
         if resource.type == "aws_route":
             continue
         if address in added:
-            values = {**resource.values, "route": list(resource.values.get("route") or []) + added[address]}
+            kept = [] if inline_tables is not None else list(resource.values.get("route") or [])
+            values = {**resource.values, "route": kept + added[address]}
             table_refs = list(resource.refs.get("route", []))
             table_refs += [a for a in added_refs[address] if a not in table_refs]
             resource = replace(resource, values=values, refs={**resource.refs, "route": table_refs})

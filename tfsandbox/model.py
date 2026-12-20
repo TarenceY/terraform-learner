@@ -190,7 +190,11 @@ def from_plan_dict(plan: dict[str, Any]) -> Model:
     }
     from .routes import fold_routes  # routes imports this module
 
-    return fold_routes(Model(resources))
+    inline_tables = {
+        r["address"] for r in configuration.get("resources", [])
+        if r.get("type") == "aws_route_table" and "route" in r.get("expressions", {})
+    }
+    return fold_routes(Model(resources), inline_tables)
 
 
 def load_plan(path: str | Path) -> Model:

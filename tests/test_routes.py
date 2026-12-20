@@ -223,3 +223,57 @@ def test_fold_on_plan_path():
     rt = model.get("aws_route_table.rt")
     assert rt.values["route"] == [{"cidr_block": "0.0.0.0/0", "gateway_id": "aws_internet_gateway.igw"}]
     assert rt.refs["route"] == ["aws_internet_gateway.igw"]
+
+
+def _plan(route_values, route_exprs, table_values=None, table_exprs=None):
+    def res(addr, type_, values, exprs):
+        return ({"address": addr, "type": type_, "name": addr.split(".")[1], "values": values},
+                {"address": addr, "type": type_, "name": addr.split(".")[1], "expressions": exprs})
+
+    rows = [
+        res("aws_route_table.rt", "aws_route_table", table_values or {}, table_exprs or {}),
+        res("aws_internet_gateway.igw", "aws_internet_gateway", {}, {}),
+        res("aws_nat_gateway.nat", "aws_nat_gateway", {}, {}),
+    ]
+    for name, (cidr, ref_attr, target) in route_exprs.items():
+        rows.append(res(f"aws_route.{name}", "aws_route", {"destination_cidr_block": cidr}, {
+            "route_table_id": {"references": ["aws_route_table.rt.id", "aws_route_table.rt"]},
+            ref_attr: {"references": [f"{target}.id", target]},
+        }))
+    return {
+        "planned_values": {"root_module": {"resources": [p for p, _ in rows]}},
+        "configuration": {"root_module": {"resources": [c for _, c in rows]}},
+    }
+
+
+def test_plan_path_unknown_targets_keep_each_routes_own_gateway():
+    plan = _plan(None, {
+        "a": ("10.1.0.0/16", "nat_gateway_id", "aws_nat_gateway.nat"),
+        "b": ("0.0.0.0/0", "gateway_id", "aws_internet_gateway.igw"),
+    })
+    model = from_plan_dict(plan)
+    rt = model.get("aws_route_table.rt")
+    assert rt.values["route"] == [
+        {"cidr_block": "10.1.0.0/16", "nat_gateway_id": "aws_nat_gateway.nat"},
+        {"cidr_block": "0.0.0.0/0", "gateway_id": "aws_internet_gateway.igw"},
+    ]
+    gate, kind = gates.gate_gateway(model, rt)
+    assert gate.passed and kind == "two-way"
+
+
+def test_plan_path_replan_with_state_routes_is_not_mixing():
+    state_route = {"cidr_block": "0.0.0.0/0", "gateway_id": "igw-0abc"}
+    plan = _plan(None, {"b": ("0.0.0.0/0", "gateway_id", "aws_internet_gateway.igw")},
+                 table_values={"route": [state_route]})
+    model = from_plan_dict(plan)
+    rt = model.get("aws_route_table.rt")
+    assert rt.values["route"] == [{"cidr_block": "0.0.0.0/0", "gateway_id": "aws_internet_gateway.igw"}]
+
+
+def test_plan_path_inline_route_expression_plus_aws_route_is_mixing():
+    from tfsandbox.routes import RouteError
+
+    plan = _plan(None, {"b": ("0.0.0.0/0", "gateway_id", "aws_internet_gateway.igw")},
+                 table_exprs={"route": [{"cidr_block": {"constant_value": "10.1.0.0/16"}}]})
+    with pytest.raises(RouteError):
+        from_plan_dict(plan)
