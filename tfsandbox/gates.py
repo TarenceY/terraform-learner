@@ -105,7 +105,7 @@ def gate_subnet(model: Model, instance: Resource) -> tuple[Gate, Resource | None
             Gate(
                 "Subnet",
                 False,
-                f"subnet_id references {subnet_address}, which is not in this plan",
+                f"subnet_id references {subnet_address}, which isn't in this plan",
                 fix=f"Fix the subnet_id reference on {instance.address}, or add the missing subnet.",
                 subject=instance.address,
             ),
@@ -149,7 +149,7 @@ def gate_route_table(model: Model, subnet: Resource) -> tuple[Gate, Resource | N
             Gate(
                 "Route table",
                 False,
-                f"{associations[0].address} does not reference a route_table_id",
+                f"{associations[0].address} doesn't reference a route_table_id",
                 fix=f"Set route_table_id on {associations[0].address}.",
                 subject=associations[0].address,
             ),
@@ -482,7 +482,7 @@ def gate_nat_subnet_route(model: Model, nat: Resource) -> Gate:
     if subnet is None:
         detail = f"{nat.address} has no subnet" if not subnet_address else (
             f"{nat.address} has no subnet: subnet_id references {subnet_address}, "
-            f"which is not in this plan"
+            f"which isn't in this plan"
         )
         return Gate(name, False, detail, fix=fix, subject=nat.address)
 
@@ -579,7 +579,7 @@ def gate_same_vpc(model: Model, src_subnet: Resource, dst_subnet: Resource) -> G
         f"{src_subnet.address} is in {src_vpc} but {dst_subnet.address} is in {dst_vpc}",
         fix=(
             "Traffic between VPCs needs VPC peering or a transit gateway, "
-            "which tfsandbox does not support yet."
+            "which CloudVane doesn't support yet."
         ),
         subject=dst_subnet.address,
     )

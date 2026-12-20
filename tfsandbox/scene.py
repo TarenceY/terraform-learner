@@ -124,11 +124,11 @@ _EXPLANATIONS: dict[str, tuple[str, str]] = {
     ),
     "Same VPC": (
         "The two servers are in different VPCs, which have no route between them "
-        "unless you link them (VPC peering or a transit gateway). tfsandbox can't "
+        "unless you link them (VPC peering or a transit gateway). CloudVane can't "
         "check those links yet.",
         "A VPC is drawn as a town because it is a separate place with its own "
         "roads. Two towns have no road between them unless you build one, and "
-        "tfsandbox can't see that road yet.",
+        "CloudVane can't see that road yet.",
     ),
     "Security group": (
         "The server's security group won't let this traffic out: no outbound rule "

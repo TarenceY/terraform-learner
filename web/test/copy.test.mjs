@@ -27,7 +27,9 @@ function problems(text) {
 }
 
 // The string literals of a compiled module, template literals in pieces
-// (the text between `${…}`s). Comments are skipped.
+// (the text between `${…}`s). Comments are skipped. Known limit: a regex
+// literal containing a quote character (/"/) is read as the start of a
+// string, so keep such literals out of the modules this scans.
 function stringLiterals(src) {
   const out = [];
   let i = 0;
@@ -111,11 +113,58 @@ for (const [name, path] of [
   });
 }
 
+// The internal package name is never something a visitor should read.
+const INTERNAL = /tfsandbox/i;
+const FIXTURES = ["three-tier", "guarded-db", "broken-net", "nacl-trap", "natpriv", "twovpc"];
+
+// Every string in a scene except the rule lines (they quote the config).
+function* sceneStrings(value, key = "") {
+  if (typeof value === "string") yield value;
+  else if (Array.isArray(value)) {
+    if (key === "rules_in" || key === "rules_out") return;
+    for (const v of value) yield* sceneStrings(v, key);
+  } else if (value && typeof value === "object") {
+    for (const [k, v] of Object.entries(value)) {
+      if (k === "rules_in" || k === "rules_out") continue;
+      yield* sceneStrings(v, k);
+    }
+  }
+}
+
+for (const name of FIXTURES) {
+  test(`${name}.scene.json: the engine's own text follows house style and never says "tfsandbox"`, () => {
+    const scene = JSON.parse(readFileSync(join(here, `${name}.scene.json`), "utf8"));
+    let n = 0;
+    for (const s of sceneStrings(scene)) {
+      n++;
+      assert.deepEqual(problems(s), [], JSON.stringify(s));
+      assert.ok(!INTERNAL.test(s), JSON.stringify(s));
+    }
+    assert.ok(n > 20, "the walk found the scene's strings");
+  });
+}
+
+for (const file of readdirSync(jsDir).filter((f) => f.endsWith(".js") && f !== "editor.js")) {
+  test(`dist/js/${file}: no "tfsandbox" in its strings, except storage keys`, () => {
+    for (const s of stringLiterals(readFileSync(join(jsDir, file), "utf8"))) {
+      if (/^tfsandbox-[a-z-]+$/.test(s)) continue; // localStorage keys, never shown
+      if (/^tfsandbox\.|import tfsandbox|sys\.path/.test(s)) continue; // the Python glue engine.js runs in Pyodide
+      assert.ok(!INTERNAL.test(s), JSON.stringify(s));
+    }
+  });
+}
+
+test("home.html, page.html and the built Home never say \"tfsandbox\"", () => {
+  for (const path of [join(web, "home.html"), join(web, "page.html"), join(web, "dist", "index.html")]) {
+    for (const t of pageTexts(readFileSync(path, "utf8"))) assert.ok(!INTERNAL.test(t), JSON.stringify(t));
+  }
+});
+
 // Map labels are put together from pieces, so the drawn words are checked
 // too: a subnet's kind, the gateway and the local road start with a capital.
 const MAP_LOWER = /^(?:no )?(?:public subnet|private subnet|internet gateway|local route)\b/;
 const opts = { onBuildingClick() {}, onStopClick() {}, onInspect() {}, highlight: null, route: null };
-for (const name of ["three-tier", "guarded-db", "broken-net", "nacl-trap", "natpriv", "twovpc"]) {
+for (const name of FIXTURES) {
   test(`${name}: every map label in both views starts as house style says`, () => {
     useDom();
     const scene = JSON.parse(readFileSync(join(here, `${name}.scene.json`), "utf8"));

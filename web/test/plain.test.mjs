@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { plainGateArch, renderPlain } from "../dist/js/plain.js";
 import { GATE_STEP, layout } from "../dist/js/layout.js";
+import { stationName } from "../dist/js/board.js";
 import { useDom } from "./dom.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -165,4 +166,23 @@ test("2D: the gate's AWS words render lilac once the stylesheet cascades", () =>
   assert.ok(fill === "#A99CF0" || fill.toLowerCase() === "#a99cf0" || fill === "rgb(169, 156, 240)", `rendered fill ${fill}`);
   const other = getComputedStyle(svg.querySelector(".building .aws")).fill;
   assert.ok(other !== fill, "other AWS words keep their own colour");
+});
+
+// plain.js imports card.js with a cache-busting ?v=…, which makes a second
+// module instance: read the cards through the very same specifier.
+const cardSpecifier = readFileSync(new URL("../dist/js/plain.js", import.meta.url), "utf8").match(/from "(\.\/card\.js[^"]*)"/)[1];
+const { cardOf } = await import(new URL(`../dist/js/${cardSpecifier}`, import.meta.url));
+
+test("a stop badge's card names the station as the table and panel do", () => {
+  useDom();
+  const scene = scenes["nacl-trap"];
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  renderPlain(svg, scene, layout(scene), opts);
+  const marks = [...svg.querySelectorAll("g.stop-marks > g.stop-mark")];
+  assert.ok(marks.length > 0);
+  const rows = marks.flatMap((g) => cardOf(g).rows);
+  const car = scene.cars.find((c) => c.blocked);
+  const expected = stationName(car.blocked.gate, car.destination === "internet" ? "internet" : "pair");
+  assert.ok(rows.some(([, stop]) => stop === expected), JSON.stringify(rows));
+  assert.ok(rows.every(([, stop]) => stop !== "Stopped" && /^[A-Z0-9]/.test(stop)), JSON.stringify(rows));
 });

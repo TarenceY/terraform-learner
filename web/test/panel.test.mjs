@@ -182,6 +182,7 @@ test("checks after the stop are greyed 'not reached'; no pair-only stations on a
   assert.ok(items.slice(stopped + 1).length > 0);
   assert.ok(items.slice(stopped + 1).every((li) => li.classList.contains("unreached") && li.textContent.startsWith("Not reached: ")));
   assert.ok(items.every((li) => !/destination/i.test(li.textContent)));
+  assert.ok(items.some((li) => li.textContent === "Not reached: internet gateway (town gate)"), items.map((li) => li.textContent).join(" | "));
 });
 
 test("NAT checks list only for trips that went through a NAT gateway", () => {

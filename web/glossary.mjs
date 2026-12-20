@@ -13,9 +13,9 @@ const CARDS = [
   ["vpc", VPC_FLOOR.edge, "Your own private network. Everything else sits inside it."],
   ["subnet", PUBLIC_TOP.edge, "A range of addresses inside the VPC. A public subnet has a route to the internet."],
   ["instance", EC2_ROOF.top, "A virtual server. Every connection starts or ends at one."],
-  ["securityGroup", LIGHT.anything.colour, "A firewall on each EC2 instance. It lets in only what its rules allow, and replies always get back out."],
-  ["networkAcl", GUARD_POST.top, "A firewall around the subnet. It checks traffic both ways, replies included."],
-  ["routeTable", LOCAL_ROAD, "Tells a subnet where to send traffic. No route, no connection."],
+  ["securityGroup", LIGHT.anything.colour, "A firewall at each EC2 instance's door. It lets in only what its rules allow, and replies always get back out."],
+  ["networkAcl", GUARD_POST.top, "A firewall around the whole subnet, like a fence around the neighbourhood. It checks traffic both ways, replies included."],
+  ["routeTable", LOCAL_ROAD, "Tells a subnet where to send traffic. No route, no road out."],
   ["internetGateway", TOWN_GATE.top, "Connects the VPC to the internet. Traffic can start from either side."],
   ["natGateway", NAT_BOOTH.top, "A one-way exit. Private servers can reach the internet, but the internet can't start connections in."],
 ];

@@ -646,8 +646,7 @@ svg.home-map { pointer-events: none; }
   .glossary { display: block; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
   .glossary li { border: 0; border-radius: 0; background: none; padding: 12px 14px; }
   .glossary li + li { border-top: 1px solid var(--line); }
-  .chip { display: inline-block; width: 10px; height: 10px; margin: 0 8px 0 0; vertical-align: baseline; }
+  .glossary .chip { display: inline-block; width: 10px; height: 10px; margin: 0 8px 0 0; vertical-align: baseline; }
   .glossary h3 { display: inline; margin: 0; }
-  .glossary .analogy { display: inline; margin: 0; }
   .glossary p { margin-top: 4px; font-size: .85rem; line-height: 1.45; }
 }

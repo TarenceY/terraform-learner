@@ -142,5 +142,5 @@ def test_dangling_nat_reference_stops_instead_of_crashing():
     assert not v.reachable
     assert v.blocked_at.name == "NAT subnet route"
     assert "aws_nat_gateway.natt" in v.blocked_at.detail
-    assert "not in this plan" in v.blocked_at.detail
+    assert "isn't in this plan" in v.blocked_at.detail
     assert v.blocked_at.subject == "aws_route_table.app_nat"

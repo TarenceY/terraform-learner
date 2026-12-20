@@ -610,10 +610,10 @@
    "blocked": {
     "gate": "Same VPC",
     "subject": "aws_subnet.app",
-    "explanation": "The two servers are in different VPCs, which have no route between them unless you link them (VPC peering or a transit gateway). tfsandbox can't check those links yet.",
-    "analogy": "A VPC is drawn as a town because it is a separate place with its own roads. Two towns have no road between them unless you build one, and tfsandbox can't see that road yet.",
+    "explanation": "The two servers are in different VPCs, which have no route between them unless you link them (VPC peering or a transit gateway). CloudVane can't check those links yet.",
+    "analogy": "A VPC is drawn as a town because it is a separate place with its own roads. Two towns have no road between them unless you build one, and CloudVane can't see that road yet.",
     "detail": "aws_subnet.edge is in aws_vpc.other but aws_subnet.app is in aws_vpc.main",
-    "fix": "Traffic between VPCs needs VPC peering or a transit gateway, which tfsandbox does not support yet.",
+    "fix": "Traffic between VPCs needs VPC peering or a transit gateway, which CloudVane doesn't support yet.",
     "lines": [
      59,
      64
@@ -653,10 +653,10 @@
    "blocked": {
     "gate": "Same VPC",
     "subject": "aws_subnet.db",
-    "explanation": "The two servers are in different VPCs, which have no route between them unless you link them (VPC peering or a transit gateway). tfsandbox can't check those links yet.",
-    "analogy": "A VPC is drawn as a town because it is a separate place with its own roads. Two towns have no road between them unless you build one, and tfsandbox can't see that road yet.",
+    "explanation": "The two servers are in different VPCs, which have no route between them unless you link them (VPC peering or a transit gateway). CloudVane can't check those links yet.",
+    "analogy": "A VPC is drawn as a town because it is a separate place with its own roads. Two towns have no road between them unless you build one, and CloudVane can't see that road yet.",
     "detail": "aws_subnet.edge is in aws_vpc.other but aws_subnet.db is in aws_vpc.main",
-    "fix": "Traffic between VPCs needs VPC peering or a transit gateway, which tfsandbox does not support yet.",
+    "fix": "Traffic between VPCs needs VPC peering or a transit gateway, which CloudVane doesn't support yet.",
     "lines": [
      65,
      70

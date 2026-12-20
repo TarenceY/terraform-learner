@@ -11,9 +11,9 @@ const CARDS = [
   ["vpc", "Your own private network. Everything else sits inside it.", VPC_FLOOR.edge],
   ["subnet", "A range of addresses inside the VPC. A public subnet has a route to the internet.", PUBLIC_TOP.edge],
   ["instance", "A virtual server. Every connection starts or ends at one.", EC2_ROOF.top],
-  ["securityGroup", "A firewall on each EC2 instance. It lets in only what its rules allow, and replies always get back out.", LIGHT.anything.colour],
-  ["networkAcl", "A firewall around the subnet. It checks traffic both ways, replies included.", GUARD_POST.top],
-  ["routeTable", "Tells a subnet where to send traffic. No route, no connection.", declared("svg.iso .road.local .road-bed", "stroke")],
+  ["securityGroup", "A firewall at each EC2 instance's door. It lets in only what its rules allow, and replies always get back out.", LIGHT.anything.colour],
+  ["networkAcl", "A firewall around the whole subnet, like a fence around the neighbourhood. It checks traffic both ways, replies included.", GUARD_POST.top],
+  ["routeTable", "Tells a subnet where to send traffic. No route, no road out.", declared("svg.iso .road.local .road-bed", "stroke")],
   ["internetGateway", "Connects the VPC to the internet. Traffic can start from either side.", TOWN_GATE.top],
   ["natGateway", "A one-way exit. Private servers can reach the internet, but the internet can't start connections in.", NAT_BOOTH.top],
 ];
@@ -101,4 +101,13 @@ test("phones: .glossary is one compact list", () => {
   assert.match(block, /\.glossary li\s*\{[^}]*border:\s*0/);
   assert.match(block, /\.glossary li \+ li\s*\{[^}]*border-top:\s*1px solid var\(--line\)/);
   assert.match(block, /\.chip\s*\{[^}]*display:\s*inline-block/);
+});
+
+test("phones: the compact list keeps its rules inside .glossary, and the analogy stays on its own line", () => {
+  const start = css.indexOf("@media (max-width: 600px)");
+  const block = css.slice(start, css.indexOf("\n}\n", start));
+  assert.match(block, /\.glossary \.chip \{/);
+  assert.doesNotMatch(block, /^\s*\.chip\b/m);
+  assert.doesNotMatch(block, /\.glossary \.analogy/);
+  assert.match(css, /\.glossary \.analogy \{ display: block;/);
 });

@@ -185,3 +185,20 @@ def test_failing_gates_always_carry_a_fix(model, route_table_address, expect_fai
     assert gate.passed != expect_fail
     if not gate.passed:
         assert gate.fix
+
+
+def test_engine_wording_uses_contractions_and_never_the_internal_name():
+    import inspect
+    from tfsandbox import gates, reach, scene
+
+    for mod in (gates, reach):
+        src = inspect.getsource(mod)
+        for bad in ("is not in this plan", "does not reference", "does not support"):
+            assert bad not in src, (mod.__name__, bad)
+    assert "doesn't reference a route_table_id" in inspect.getsource(gates)
+    assert "CloudVane doesn't support yet" in inspect.getsource(gates)
+    for gate, texts in scene._EXPLANATIONS.items():
+        for t in texts:
+            assert "tfsandbox" not in t.lower(), gate
+    assert "CloudVane can't" in scene._EXPLANATIONS["Same VPC"][0]
+    assert "CloudVane can't" in scene._EXPLANATIONS["Same VPC"][1]

@@ -225,7 +225,7 @@ test("the home page says what the spec says, in order", () => {
     "Paste your Terraform. CloudVane draws your network as a small town, follows every connection the way AWS checks it, and points to the line that blocks one.",
     "Open the explorer",
     "Try the three-tier example",
-    "No AWS account · Nothing is deployed · Runs in your browser",
+    "No AWS account · nothing is deployed · runs in your browser",
     "Explore · three-tier",
     "The three-tier example, drawn by CloudVane.",
     "01", "Paste your Terraform", "02", "See every connection", "03", "Find the line",

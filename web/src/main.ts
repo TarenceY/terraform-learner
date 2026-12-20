@@ -574,7 +574,7 @@ function showNotes(current: Scene): void {
     lines.push(`Showing ${current.truncated.shown} of ${current.truncated.total} trips.`);
   }
   if (current.ignored.length) {
-    lines.push(`Not drawn (tfsandbox doesn't read these resource types): ${current.ignored.join(", ")}.`);
+    lines.push(`Not drawn (CloudVane doesn't read these resource types): ${current.ignored.join(", ")}.`);
   }
   notes.textContent = lines.join(" ");
   notes.hidden = lines.length === 0;

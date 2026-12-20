@@ -284,6 +284,11 @@ export function setCard(el: Element, content: CardContent): void {
   el.setAttribute("data-card", "");
 }
 
+/** The card an element carries, if any (tests read it without a hover). */
+export function cardOf(el: Element): CardContent | undefined {
+  return CARDS.get(el);
+}
+
 function fill(card: HTMLElement, content: CardContent): void {
   const title = document.createElement("strong");
   title.className = "hover-card-title";
