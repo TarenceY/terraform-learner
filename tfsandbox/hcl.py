@@ -40,6 +40,7 @@ SUPPORTED_TYPES = frozenset({
     "aws_nat_gateway",
     "aws_eip",
     "aws_route_table",
+    "aws_route",
     "aws_route_table_association",
     "aws_security_group",
     "aws_security_group_rule",
@@ -54,7 +55,6 @@ SUPPORTED_TYPES = frozenset({
 # These change reachability, but the engine doesn't model them yet, so a
 # config that uses them can't be drawn truthfully.
 UNSUPPORTED_TYPES = frozenset({
-    "aws_route",
     "aws_default_route_table",
     "aws_main_route_table_association",
     "aws_default_network_acl",

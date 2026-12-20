@@ -188,7 +188,9 @@ def from_plan_dict(plan: dict[str, Any]) -> Model:
         )
         for address, (type_, name) in type_and_name.items()
     }
-    return Model(resources)
+    from .routes import fold_routes  # routes imports this module
+
+    return fold_routes(Model(resources))
 
 
 def load_plan(path: str | Path) -> Model:

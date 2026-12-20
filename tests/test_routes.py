@@ -1,0 +1,225 @@
+"""aws_route folds into its route table, on both the HCL path and the plan path."""
+
+import pytest
+
+from tfsandbox import gates
+from tfsandbox.hcl import HclError, model_from_files, model_from_hcl
+from tfsandbox.model import from_plan_dict
+from tfsandbox.reach import to_internet
+
+BASE = '''
+resource "aws_vpc" "main" { cidr_block = "10.0.0.0/16" }
+resource "aws_subnet" "pub" {
+  vpc_id     = aws_vpc.main.id
+  cidr_block = "10.0.1.0/24"
+}
+resource "aws_internet_gateway" "igw" { vpc_id = aws_vpc.main.id }
+resource "aws_route_table_association" "a" {
+  subnet_id      = aws_subnet.pub.id
+  route_table_id = aws_route_table.rt.id
+}
+resource "aws_security_group" "sg" {
+  vpc_id = aws_vpc.main.id
+  ingress {
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+resource "aws_instance" "web" {
+  ami                    = "ami-1"
+  instance_type          = "t3.micro"
+  subnet_id              = aws_subnet.pub.id
+  vpc_security_group_ids = [aws_security_group.sg.id]
+}
+'''
+
+INLINE = BASE + '''
+resource "aws_route_table" "rt" {
+  vpc_id = aws_vpc.main.id
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.igw.id
+  }
+}
+'''
+
+SEPARATE = BASE + '''
+resource "aws_route_table" "rt" { vpc_id = aws_vpc.main.id }
+resource "aws_route" "r" {
+  route_table_id         = aws_route_table.rt.id
+  destination_cidr_block = "0.0.0.0/0"
+  gateway_id             = aws_internet_gateway.igw.id
+}
+'''
+
+
+def _verdicts(model):
+    out = []
+    for inst in sorted(model.of_type("aws_instance"), key=lambda r: r.address):
+        for port in (443, 80, 22):
+            v = to_internet(model, inst, port)
+            out.append((inst.address, port, v.reachable, v.blocked_at if hasattr(v, "blocked_at") else None))
+    return out
+
+
+def test_aws_route_and_inline_route_give_same_verdict():
+    a = model_from_hcl(INLINE).model
+    b = model_from_hcl(SEPARATE).model
+    assert _verdicts(a) == _verdicts(b)
+    assert any(v[2] for v in _verdicts(b))
+
+
+def test_folded_route_shape():
+    model = model_from_hcl(SEPARATE).model
+    rt = model.get("aws_route_table.rt")
+    assert rt.values["route"] == [{"cidr_block": "0.0.0.0/0", "gateway_id": "aws_internet_gateway.igw"}]
+    assert "aws_internet_gateway.igw" in rt.refs["route"]
+    assert model.get("aws_route.r") is None
+
+
+def test_two_aws_routes_one_table():
+    text = BASE + '''
+resource "aws_eip" "e" {}
+resource "aws_subnet" "other" {
+  vpc_id     = aws_vpc.main.id
+  cidr_block = "10.0.2.0/24"
+}
+resource "aws_nat_gateway" "nat" {
+  allocation_id = aws_eip.e.id
+  subnet_id     = aws_subnet.other.id
+}
+resource "aws_route_table" "rt" { vpc_id = aws_vpc.main.id }
+resource "aws_route" "a" {
+  route_table_id         = aws_route_table.rt.id
+  destination_cidr_block = "10.1.0.0/16"
+  nat_gateway_id         = aws_nat_gateway.nat.id
+}
+resource "aws_route" "b" {
+  route_table_id         = aws_route_table.rt.id
+  destination_cidr_block = "0.0.0.0/0"
+  gateway_id             = aws_internet_gateway.igw.id
+}
+'''
+    model = model_from_hcl(text).model
+    gate, kind = gates.gate_gateway(model, model.get("aws_route_table.rt"))
+    assert gate.passed and kind == "two-way"
+
+
+def test_mixing_styles_is_refused():
+    text = INLINE + '''
+resource "aws_route" "r" {
+  route_table_id         = aws_route_table.rt.id
+  destination_cidr_block = "10.1.0.0/16"
+  gateway_id             = aws_internet_gateway.igw.id
+}
+'''
+    with pytest.raises(HclError) as e:
+        model_from_hcl(text)
+    assert e.value.kind == "unsupported"
+    assert e.value.message == (
+        "aws_route_table.rt has route blocks inside it, and aws_route.r adds a route to it too. "
+        "Terraform says not to mix the two styles: use one or the other."
+    )
+    assert e.value.address == "aws_route.r"
+    assert e.value.file == "main.tf"
+    assert e.value.line == text.splitlines().index('resource "aws_route" "r" {') + 1
+
+
+def test_route_to_missing_table_is_refused():
+    text = '''
+resource "aws_route" "r" {
+  route_table_id         = "rtb-123"
+  destination_cidr_block = "0.0.0.0/0"
+}
+'''
+    with pytest.raises(HclError) as e:
+        model_from_hcl(text)
+    assert e.value.message == (
+        "aws_route.r doesn't point at a route table in your project. "
+        "Set route_table_id to an aws_route_table, like aws_route_table.public.id."
+    )
+    assert e.value.address == "aws_route.r"
+
+
+NET = '''
+variable "vpc_id" {}
+variable "igw" {}
+resource "aws_route_table" "rt" { vpc_id = var.vpc_id }
+output "rt_id" { value = aws_route_table.rt.id }
+'''
+
+
+def test_aws_route_in_module():
+    files = {
+        "main.tf": 'module "net" {\n  source = "./net"\n  vpc_id = "v"\n  igw = "i"\n}\n',
+        "net/main.tf": NET + '''
+resource "aws_internet_gateway" "igw" { vpc_id = var.vpc_id }
+resource "aws_route" "r" {
+  route_table_id         = aws_route_table.rt.id
+  destination_cidr_block = "0.0.0.0/0"
+  gateway_id             = aws_internet_gateway.igw.id
+}
+''',
+    }
+    model = model_from_files(files).model
+    rt = model.get("module.net.aws_route_table.rt")
+    assert rt.values["route"] == [
+        {"cidr_block": "0.0.0.0/0", "gateway_id": "module.net.aws_internet_gateway.igw"}
+    ]
+    assert model.get("module.net.aws_route.r") is None
+
+
+def test_aws_route_table_from_module_output():
+    files = {
+        "main.tf": '''
+module "net" {
+  source = "./net"
+  vpc_id = "v"
+  igw    = "i"
+}
+resource "aws_internet_gateway" "igw" {}
+resource "aws_route" "r" {
+  route_table_id         = module.net.rt_id
+  destination_cidr_block = "0.0.0.0/0"
+  gateway_id             = aws_internet_gateway.igw.id
+}
+''',
+        "net/main.tf": NET,
+    }
+    model = model_from_files(files).model
+    rt = model.get("module.net.aws_route_table.rt")
+    assert rt.values["route"] == [{"cidr_block": "0.0.0.0/0", "gateway_id": "aws_internet_gateway.igw"}]
+    assert model.get("aws_route.r") is None
+
+
+def test_fold_on_plan_path():
+    plan = {
+        "planned_values": {"root_module": {"resources": [
+            {"address": "aws_route_table.rt", "type": "aws_route_table", "name": "rt", "values": {"route": []}},
+            {"address": "aws_internet_gateway.igw", "type": "aws_internet_gateway", "name": "igw", "values": {}},
+            {"address": "aws_route.r", "type": "aws_route", "name": "r",
+             "values": {"destination_cidr_block": "0.0.0.0/0", "gateway_id": None}},
+        ]}},
+        "configuration": {"root_module": {"resources": [
+            {"address": "aws_route_table.rt", "type": "aws_route_table", "name": "rt", "expressions": {}},
+            {"address": "aws_internet_gateway.igw", "type": "aws_internet_gateway", "name": "igw",
+             "expressions": {}},
+            {"address": "aws_route.r", "type": "aws_route", "name": "r", "expressions": {
+                "route_table_id": {"references": ["aws_route_table.rt.id", "aws_route_table.rt"]},
+                "gateway_id": {"references": ["aws_internet_gateway.igw.id", "aws_internet_gateway.igw"]},
+            }},
+        ]}},
+    }
+    model = from_plan_dict(plan)
+    assert model.get("aws_route.r") is None
+    rt = model.get("aws_route_table.rt")
+    assert rt.values["route"] == [{"cidr_block": "0.0.0.0/0", "gateway_id": "aws_internet_gateway.igw"}]
+    assert rt.refs["route"] == ["aws_internet_gateway.igw"]

@@ -101,23 +101,12 @@ resource "aws_subnet" "s" {
 }
 '''
 
-AWS_ROUTE_TF = '''
-resource "aws_route_table" "rt" {
-}
-resource "aws_route" "r" {
-  route_table_id         = aws_route_table.rt.id
-  destination_cidr_block = "0.0.0.0/0"
-}
-'''
-
-
 @pytest.mark.parametrize("snippet, construct, address", [
     (COUNT_TF, "count", "aws_instance.y"),
     (FOR_EACH_TF, "for_each", "aws_subnet.s"),
     (DYNAMIC_TF, "dynamic", "aws_security_group.g"),
     (VAR_CIDR_TF, "var.cidr", "aws_subnet.s"),
     (CIDRSUBNET_TF, "cidr_block", "aws_subnet.s"),
-    (AWS_ROUTE_TF, "aws_route", "aws_route.r"),
 ])
 def test_unsupported_is_named(snippet, construct, address):
     with pytest.raises(HclError) as e:

@@ -153,11 +153,12 @@ cd web && npm test
 ### What it understands
 
 `aws_vpc`, `aws_subnet`, `aws_internet_gateway`, `aws_nat_gateway`,
-`aws_eip`, `aws_route_table` and `aws_route_table_association`,
+`aws_eip`, `aws_route_table`, `aws_route` and `aws_route_table_association`,
 `aws_security_group` with `aws_security_group_rule` and
 `aws_vpc_security_group_ingress_rule` / `_egress_rule`, `aws_network_acl`
 with `aws_network_acl_rule` and `aws_network_acl_association`, and
-`aws_instance`.
+`aws_instance`. A separate `aws_route` is read as a route on its table; a
+table can't use both styles.
 
 It reads local modules (`source = "./..."`), variables (a value from
 `terraform.tfvars` first, then the `module` block, then the default),
@@ -171,7 +172,7 @@ file, the line and the module, anything it can't read truthfully: registry
 and git modules, `count`, `for_each`, `dynamic` blocks,
 conditionals (`a ? b : c`), functions other than those five, and resource
 types that change routing or filtering but aren't modelled (for example
-`aws_route`, `aws_default_network_acl` and VPC peering). Other resource types
+`aws_default_network_acl` and VPC peering). Other resource types
 (an S3 bucket, say) are listed as not drawn and otherwise ignored.
 
 ## The terminal CLI

@@ -199,8 +199,22 @@ def gate_default_route(model: Model, route_table: Resource) -> tuple[Gate, dict[
 # The gateway's id is unknown pre-apply, so this reads the *reference* on
 # the route table's `route` attribute rather than any value.
 # ---------------------------------------------------------------------------
+def default_route_target(model: Model, route_table: Resource) -> str | None:
+    """Where the 0.0.0.0/0 route itself points. The route's own gateway_id /
+    nat_gateway_id is read when it names a gateway (the HCL path); otherwise
+    (the plan path leaves it blank) the table's first reference is used."""
+    routes = route_table.values.get("route") or []
+    default = next((r for r in routes if isinstance(r, dict) and r.get("cidr_block") == INTERNET), None)
+    if default is not None:
+        for attr, type_ in (("gateway_id", "aws_internet_gateway"), ("nat_gateway_id", "aws_nat_gateway")):
+            value = default.get(attr)
+            if isinstance(value, str) and is_type(value, type_):
+                return value
+    return model.ref(route_table.address, "route")
+
+
 def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]:
-    target = model.ref(route_table.address, "route")
+    target = default_route_target(model, route_table)
 
     if target and is_type(target, "aws_internet_gateway"):
         return (
@@ -492,7 +506,7 @@ def gate_nat_subnet_route(model: Model, nat: Resource) -> Gate:
     if inner.passed:
         inner, kind = gate_gateway(model, route_table)
         if inner.passed and kind != "two-way":
-            target = model.ref(route_table.address, "route")
+            target = default_route_target(model, route_table)
             inner = Gate("Gateway", False, f"its 0.0.0.0/0 route goes to {target}, a NAT gateway, not an internet gateway")
     if not inner.passed:
         subject = route_table.address if route_table is not None else subnet.address

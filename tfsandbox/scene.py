@@ -290,7 +290,7 @@ def _exit(model: Model, subnet: Resource) -> dict[str, Any]:
     if not gate.passed:
         return none
     gate, kind = gates.gate_gateway(model, route_table)
-    via = model.ref(route_table.address, "route")
+    via = gates.default_route_target(model, route_table)
     if not gate.passed or kind is None or not via:
         return none
     if kind == "outbound-only" and model.get(via) is None:

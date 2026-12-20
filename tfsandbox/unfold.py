@@ -30,6 +30,7 @@ from .hcl import (
     unsupported,
 )
 from .model import Model, Resource
+from .routes import RouteError, fold_routes
 from .project import ModuleSource, Project, read_project, resolve_source
 
 _MODULE_ARGS_IGNORED = frozenset({"source", "version", "providers", "depends_on"})
@@ -291,6 +292,7 @@ def model_from_files(files: dict[str, str]) -> HclResult:
     pending: list[tuple[_Instance, str, str, str, dict, dict, Where]] = []
     _read_instance(root, project, files, pending, ignored, spans)
 
+    wheres = {address: where for _, address, _, _, _, _, where in pending}
     by_address = {address: values for _, address, _, _, values, _, _ in pending}
     for inst, address, type_, name, values, refs, where in pending:
         resolved = {}
@@ -304,7 +306,11 @@ def model_from_files(files: dict[str, str]) -> HclResult:
                 raise refused_value(attr, address, e.what, where) from None
         resources[address] = Resource(address=address, type=type_, name=name, values=resolved, refs=refs)
 
-    model = Model(resources)
+    try:
+        model = fold_routes(Model(resources))
+    except RouteError as e:
+        where = wheres[e.address]
+        raise unsupported(e.message, where, e.address) from None
     return HclResult(
         model=model, ignored=sorted(ignored), spans=spans, labels_clash=_labels_clash(model)
     )

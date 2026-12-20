@@ -6,9 +6,8 @@
 |---|---|
 | remote module | 5 |
 | count | 2 |
-| aws_route | 1 |
+| other | 2 |
 | data | 1 |
-| other | 1 |
 
 | Snippet | Result |
 |---|---|
@@ -28,4 +27,4 @@
 | learn-terraform-variables | refused (main.tf line 12): `module.vpc` comes from the Terraform Registry, which CloudVane can't download. Copy the module's folder into your project and point `source` at it. |
 | provider-aws-eip | goes through |
 | provider-aws-elb | goes through |
-| provider-aws-two-tier | refused (main.tf line 20): aws_route (aws_route.internet_access) changes how traffic flows, but it isn't supported yet. |
+| provider-aws-two-tier | refused (main.tf line 20): "route_table_id" on aws_route.internet_access uses aws_vpc.default.main_route_table_id, which isn't supported yet. Write the value out literally. |
