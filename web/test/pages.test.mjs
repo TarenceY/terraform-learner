@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { explorerPages, renderPage } from "../pages.mjs";
+import { explorerPages, navHtml, renderPage } from "../pages.mjs";
 import { EXAMPLES } from "../dist/js/sources.js";
 import { STALE_WORDS } from "../dist/js/words.js";
 import { TOWN_GATE } from "../dist/js/palette.js";
@@ -242,7 +242,6 @@ test("the legend paints no light-world colour", () => {
 // --- the home page (home.html) ---
 import { glossaryHtml } from "../glossary.mjs";
 const homeTemplate = readFileSync(join(here, "..", "home.html"), "utf8");
-import { navHtml } from "../pages.mjs";
 const home = renderPage(homeTemplate, "abc1234567", { MAP: '<svg class="iso home-map"></svg>', GLOSSARY: glossaryHtml(), NAV: navHtml("home") });
 // the screen-reader brackets are spans of their own; read them as part of the text
 const homeText = home.replace(/<span class="sr-only">([^<]*)<\/span>/g, "$1").replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ");

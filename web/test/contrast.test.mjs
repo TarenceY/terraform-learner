@@ -389,7 +389,7 @@ test("the 3D train's top outline is not a light-world blue", () => {
   assert.doesNotMatch(css.match(/svg\.iso \.train \.top\s*\{([^}]*)\}/)[1], /#1e3a8a/i);
 });
 
-test("the map box has a 1px --line-strong border, on Explore and in Home's window", () => {
+test("the map box has a 1px --line-strong border, on the explorer pages and in Home's window", () => {
   assert.match(css.match(/\.map-scroll\s*\{([^}]*)\}/)[1], /border:\s*1px solid var\(--line-strong\)/);
   assert.match(css.match(/\.window-map\s*\{([^}]*)\}/)[1], /border:\s*1px solid var\(--line-strong\)/);
 });

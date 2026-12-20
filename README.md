@@ -43,20 +43,22 @@ fonts are Outfit and JetBrains Mono, served by the site itself from the
 `@fontsource-variable/outfit` and `@fontsource/jetbrains-mono` packages
 (SIL Open Font License), so no page asks another site for a font.
 
-The work happens on **Explore** (`explore.html`), with three columns: the
-Terraform on the left, the map and a connections table in the middle, and a
-panel on the right. (`examples.html` is a small page that sends you on to
-Explore with three-tier picked.)
+The work happens on two pages, linked in the header as Home · Examples ·
+Your Terraform. Both have the same three columns: the Terraform on the left,
+the map and a connections table in the middle, and a panel on the right.
 
-- **The Terraform** is a code editor with HCL colouring. The picker in the
-  header chooses what it shows: "Your Terraform" (editable; your text is
-  kept for the browser tab, and redraws a moment after you stop typing) or
-  one of the examples (three-tier, guarded-db, nacl-trap, broken-net).
-  Examples are read-only; **Copy to edit** turns one into your own draft,
-  and asks first if that would replace a draft you wrote. A link ending in
-  `#example=three-tier` (or another example's name) opens that example. The
-  **Hide** button gives the map the editor's room, and **Code** brings it
-  back.
+- **Examples** (`examples.html`) shows one of four examples (three-tier,
+  guarded-db, nacl-trap, broken-net), read-only. Choose one with the picker
+  in the header, or open a link such as `examples.html#nacl-trap`.
+  **Copy to edit** opens Your Terraform with that example as your draft, and
+  asks first if that would replace a draft you wrote. Old
+  `explore.html#example=three-tier` links still work: they forward to
+  Examples.
+- **Your Terraform** (`explore.html`) is always editable. Your text is kept
+  for the browser tab, and the map redraws a moment after you stop typing.
+  While it is empty, a starting card points to the examples.
+- **The code editor** has HCL colouring. The **Hide** button gives the map
+  the editor's room, and **Code** brings it back.
 - **The map** shows your network: VPCs, subnets and servers. A red ✕ marks
   each place where traffic stops, with a count when several connections
   stop there. Two views, switched by the 3D and 2D buttons above the map

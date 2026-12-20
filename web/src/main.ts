@@ -53,6 +53,11 @@ function $<T extends HTMLElement>(id: string): T {
 }
 
 const page = document.body.dataset.page as Page;
+// An old explore.html#example=<name> link belongs on Examples; go before the
+// page sets anything up, so Your Terraform doesn't flash.
+const legacyTarget = page === "yours" ? legacyExampleRedirect(location.hash) : null;
+const movedAway = legacyTarget !== null;
+if (legacyTarget) location.replace(legacyTarget);
 // Only Examples has the picker; only Your Terraform has the starting card.
 const pick = document.getElementById("source-pick") as HTMLSelectElement | null;
 const startCard = document.getElementById("start-card");
@@ -674,8 +679,8 @@ function openYours(): void {
 // The shown example becomes your Terraform. It asks first before replacing
 // a draft of your own, then Your Terraform opens with it.
 async function copyExampleToEdit(): Promise<void> {
-  if (!exampleName) return;
-  const example = await exampleText(exampleName);
+  // The address names the example; exampleName lags it while a fetch is out.
+  const example = await exampleText(exampleFromHash(location.hash));
   const storage = session();
   if (copyNeedsConfirm(loadDraft(storage), example) && !window.confirm("Replace your Terraform with this example?")) return;
   saveDraft(storage, example);
@@ -683,14 +688,7 @@ async function copyExampleToEdit(): Promise<void> {
 }
 
 function init(): void {
-  if (page === "yours") {
-    // An old explore.html#example=<name> link belongs on Examples.
-    const moved = legacyExampleRedirect(location.hash);
-    if (moved) {
-      location.replace(moved);
-      return;
-    }
-  }
+  if (movedAway) return;
   const storage = local();
   setMapMode(storage ? loadMapMode(storage) : "city");
   for (const [m, button] of Object.entries(modeButtons) as [MapMode, HTMLButtonElement][]) {
@@ -769,7 +767,10 @@ function init(): void {
   if (page === "examples") {
     editor.setReadOnly(true);
     copyToEdit.hidden = readOnlyNote.hidden = false;
-    openExampleOrSay(exampleFromHash(location.hash));
+    const shown = exampleFromHash(location.hash);
+    // An unknown hash shows the default example; make the address say so.
+    if (location.hash !== hashFor(shown)) history.replaceState(null, "", hashFor(shown));
+    openExampleOrSay(shown);
   } else {
     openYours();
   }
