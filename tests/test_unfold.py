@@ -110,7 +110,7 @@ MODULE_CASES = {
                      "modules/b/main.tf": 'module "a" {\n  source = "../a"\n}\n'},
                     "modules/a calls itself through modules/b", "modules/b/main.tf", 1),
     "local_cycle": ({"main.tf": 'locals {\n  a = local.b\n  b = local.a\n}\nresource "aws_vpc" "v" {\n  cidr_block = local.a\n}\n'},
-                    "refers back to itself", "main.tf", 5),
+                    "refers back to itself", "main.tf", 2),
     "conditional": ({"main.tf": 'variable "x" {\n  default = true\n}\nresource "aws_vpc" "v" {\n  cidr_block = var.x ? "10.0.0.0/16" : "10.1.0.0/16"\n}\n'},
                     "conditional", "main.tf", 4),
     "data_in_module": ({"main.tf": 'module "a" {\n  source = "./a"\n}\n', "a/main.tf": '\ndata "aws_ami" "x" {\n}\n'},
@@ -147,3 +147,49 @@ def test_uncalled_folder_read_for_parse_errors_only():
     with pytest.raises(HclError) as e:
         model_from_files({"main.tf": "", "extra/main.tf": "resource {{{"})
     assert e.value.kind == "parse" and e.value.file == "extra/main.tf"
+
+
+def test_cycle_refusal_points_at_the_declaration_not_the_user():
+    files = {
+        "main.tf": 'module "m" {\n  source = "./m"\n}\n\nresource "aws_vpc" "v" {\n  cidr_block = module.m.o\n}\n',
+        "m/main.tf": 'locals {\n  a = local.b\n  b = local.a\n}\noutput "o" {\n  value = local.a\n}\n',
+    }
+    with pytest.raises(HclError) as e:
+        model_from_files(files)
+    assert "refers back to itself" in e.value.message
+    assert (e.value.file, e.value.module) == ("m/main.tf", "m")
+    assert e.value.line in (2, 3)
+
+
+def _dup(files):
+    with pytest.raises(HclError) as e:
+        model_from_files(files)
+    return e.value
+
+
+def test_duplicate_module_blocks_across_files_refuse():
+    err = _dup({
+        "main.tf": 'module "m" {\n  source = "./m"\n}\n', "b.tf": '\nmodule "m" {\n  source = "./m"\n}\n',
+        "m/main.tf": "",
+    })
+    assert err.message == "`module.m` is declared twice (b.tf line 2, main.tf line 1)."
+    assert (err.file, err.line, err.module) == ("main.tf", 1, "")
+
+
+def test_duplicate_variable_local_output_and_resource_refuse():
+    cases = {
+        "var.x": ('variable "x" {}\n', '\nvariable "x" {}\n'),
+        "local.x": ('locals {\n  x = 1\n}\n', 'locals {\n  x = 2\n}\n'),
+        'output "x"': ('output "x" {\n  value = 1\n}\n', 'output "x" {\n  value = 2\n}\n'),
+        "aws_vpc.v": ('resource "aws_vpc" "v" {\n}\n', 'resource "aws_vpc" "v" {\n}\n'),
+    }
+    for what, (a, b) in cases.items():
+        err = _dup({"a.tf": a, "b.tf": b})
+        assert f"`{what}` is declared twice" in err.message, what
+        assert err.file == "b.tf" and err.line and err.module == ""
+        assert "a.tf line" in err.message and f"b.tf line {err.line}" in err.message
+
+
+def test_tfvars_refusal_has_file_and_line():
+    err = _dup({"main.tf": 'variable "a" {}\n', "terraform.tfvars": 'x = 1\na = var.zzz\n'})
+    assert (err.file, err.line) == ("terraform.tfvars", 2)

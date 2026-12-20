@@ -10,6 +10,7 @@ the scope of the instance the resource sits in.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from typing import Any
 
@@ -65,6 +66,29 @@ def _blocks(docs: list[tuple[str, dict]], kind: str):
             yield path, entry
 
 
+def _line_of(text: str, pattern: str, after: int = 0) -> int | None:
+    """The first line number after `after` matching `pattern`."""
+    rx = re.compile(pattern)
+    for number, line in enumerate(text.splitlines(), start=1):
+        if number > after and rx.match(line):
+            return number
+    return None
+
+
+def _block_pattern(kind: str, name: str) -> str:
+    return r'^\s*' + kind + r'\s+"' + re.escape(name) + '"'
+
+
+def _duplicate(what: str, first: tuple[str, int | None], second: tuple[str, int | None], dir_: str) -> HclError:
+    def place(p):
+        return f"{p[0]} line {p[1]}" if p[1] else p[0]
+
+    return HclError(
+        "unsupported", f"{what} is declared twice ({place(first)}, {place(second)}).",
+        line=second[1], file=second[0], module=dir_,
+    )
+
+
 def _coerce(value: Any, declared: Any) -> Any:
     """Convert a plain value to a variable's declared string/number/bool type."""
     if not isinstance(declared, str):
@@ -90,7 +114,8 @@ class _Instance:
     """One module block's worth of a folder (or the root)."""
 
     def __init__(self, dir_: str, project: Project, caller: _Instance | None, name: str | None,
-                 call_body: dict | None, call_file: str, tfvars: dict[str, Any]):
+                 call_body: dict | None, call_file: str, tfvars: dict[str, Any],
+                 files: dict[str, str]):
         self.dir = dir_
         self.docs = project.modules[dir_].docs
         self.caller = caller
@@ -100,23 +125,48 @@ class _Instance:
         self.tfvars = tfvars
         self.prefix = "" if caller is None else f"{caller.prefix}module.{name}."
         self.children: dict[str, _Instance] = {}
+        self.where: dict[tuple[str, str], tuple[str, int | None]] = {}
         self.variables: dict[str, dict] = {}
-        for _, entry in _blocks(self.docs, "variable"):
-            for key, body in entry.items():
-                if key != "__is_block__":
-                    self.variables[_unquote(key)] = body
         self.locals: dict[str, Any] = {}
-        for _, entry in _blocks(self.docs, "locals"):
-            for key, raw in entry.items():
-                if key != "__is_block__":
-                    self.locals[key] = raw
         self.outputs: dict[str, Any] = {}
-        for _, entry in _blocks(self.docs, "output"):
-            for key, body in entry.items():
-                if key != "__is_block__" and "value" in body:
-                    self.outputs[_unquote(key)] = body["value"]
+        self._declare_all(files)
         self._cache: dict[tuple[str, str], Any] = {}
         self._busy: set[tuple[str, str]] = set()
+
+    def _declare(self, kind: str, name: str, file: str, line: int | None) -> None:
+        key = (kind, name)
+        if key in self.where:
+            what = {"var": f"`var.{name}`", "local": f"`local.{name}`", "output": f'`output "{name}"`'}[kind]
+            raise _duplicate(what, self.where[key], (file, line), self.dir)
+        self.where[key] = (file, line)
+
+    def _line(self, files: dict[str, str], kind: str, name: str, file: str, pattern: str) -> int | None:
+        prior = self.where.get((kind, name))
+        after = (prior[1] or 0) if prior and prior[0] == file else 0
+        return _line_of(files.get(file, ""), pattern, after)
+
+    def _declare_all(self, files: dict[str, str]) -> None:
+        for file, entry in _blocks(self.docs, "variable"):
+            for key, body in entry.items():
+                if key != "__is_block__":
+                    name = _unquote(key)
+                    line = self._line(files, "var", name, file, _block_pattern("variable", name))
+                    self._declare("var", name, file, line)
+                    self.variables[name] = body
+        for file, entry in _blocks(self.docs, "locals"):
+            for key, raw in entry.items():
+                if key != "__is_block__":
+                    line = self._line(files, "local", key, file, r"^\s*" + re.escape(key) + r"\s*=")
+                    self._declare("local", key, file, line)
+                    self.locals[key] = raw
+        for file, entry in _blocks(self.docs, "output"):
+            for key, body in entry.items():
+                if key != "__is_block__":
+                    name = _unquote(key)
+                    line = self._line(files, "output", name, file, _block_pattern("output", name))
+                    self._declare("output", name, file, line)
+                    if "value" in body:
+                        self.outputs[name] = body["value"]
 
     # ---- Scope protocol ----
     def var(self, name: str) -> Any:
@@ -145,8 +195,10 @@ class _Instance:
         if key in self._cache:
             return self._cache[key]
         if key in self._busy:
+            file, line = self.where.get(key, (None, None))
+            label = f'output "{key[1]}"' if key[0] == "output" else f"{key[0]}.{key[1]}"
             raise HclError(
-                "unsupported", f"`{key[0]}.{key[1]}` refers back to itself.", module=self.dir
+                "unsupported", f"`{label}` refers back to itself.", line=line, file=file, module=self.dir
             )
         self._busy.add(key)
         try:
@@ -178,13 +230,11 @@ class _Instance:
 
 
 def _locate(e: HclError, where: Where) -> HclError:
-    """Fill in what a refusal raised deep inside an expression didn't know."""
+    """Fill in what a refusal raised deep inside an expression didn't know.
+    A refusal that already knows its file keeps file, line and module as a
+    set, so they never disagree."""
     if e.file is None:
-        e.file = where.file
-    if e.line is None:
-        e.line = where.line
-    if e.module is None:
-        e.module = where.module
+        e.file, e.line, e.module = where.file, where.line, where.module
     return e
 
 
@@ -197,12 +247,13 @@ def model_from_files(files: dict[str, str]) -> HclResult:
             try:
                 tfvars[key] = evaluate(raw, _EMPTY)
             except Unsupported as e:
+                line = _line_of(files.get(path, ""), r"^\s*" + re.escape(key) + r"\s*=") or 1
                 raise HclError(
-                    "unsupported", f"`{key}` in {path} uses {e.what}, which isn't supported yet.", file=path,
-                    module="",
+                    "unsupported", f"`{key}` in {path} uses {e.what}, which isn't supported yet.",
+                    line=line, file=path, module="",
                 ) from None
 
-    root = _Instance("", project, None, None, None, "", tfvars)
+    root = _Instance("", project, None, None, None, "", tfvars, files)
     _build_children(root, project, files, [""])
 
     resources: dict[str, Resource] = {}
@@ -247,13 +298,19 @@ def _header(files: dict[str, str], file: str, block_type: str, labels: list[str]
 
 
 def _build_children(inst: _Instance, project: Project, files: dict[str, str], stack: list[str]) -> None:
+    seen: dict[str, tuple[str, int | None]] = {}
     for file, entry in _blocks(inst.docs, "module"):
         for key, body in entry.items():
             if key == "__is_block__":
                 continue
             name = _unquote(key)
             address = f"module.{name}"
-            where = Where(inst.dir, file, _header(files, file, "module", [name]))
+            after = seen[name][1] or 0 if name in seen and seen[name][0] == file else 0
+            line = _line_of(files.get(file, ""), _block_pattern("module", name), after)
+            where = Where(inst.dir, file, line)
+            if name in seen:
+                raise _duplicate(f"`{address}`", seen[name], (file, line), inst.dir)
+            seen[name] = (file, line)
             for meta in ("count", "for_each"):
                 if meta in body:
                     raise unsupported(
@@ -284,7 +341,7 @@ def _build_children(inst: _Instance, project: Project, files: dict[str, str], st
                     " through " + ", ".join(through) if through else ""
                 )
                 raise unsupported(f"Modules call each other in a loop: {chain}.", where, address)
-            child = _Instance(dir_, project, inst, name, body, file, {})
+            child = _Instance(dir_, project, inst, name, body, file, {}, files)
             inst.children[name] = child
             _build_children(child, project, files, stack + [dir_])
 
@@ -305,6 +362,7 @@ def _read_instance(
             Where(inst.dir, file, _header(files, file, "data", labels)), address,
         )
 
+    first_seen: dict[str, tuple[str, int | None]] = {}
     for file, entry in _blocks(inst.docs, "resource"):
         for type_key, by_name in entry.items():
             if type_key == "__is_block__":
@@ -318,6 +376,12 @@ def _read_instance(
                 address = inst.prefix + local_address
                 span = project.spans.get(file, {}).get(local_address)
                 where = Where(inst.dir, file, span[0] if span else None)
+                if address in first_seen:
+                    prior = first_seen[address]
+                    after = (prior[1] or 0) if prior[0] == file else 0
+                    line = _line_of(files.get(file, ""), _block_pattern("resource", type_)[:-1] + r'"\s+"' + re.escape(name) + '"', after)
+                    raise _duplicate(f"`{address}`", prior, (file, line), inst.dir)
+                first_seen[address] = (file, where.line)
                 if not screen_resource(type_, body, address, where):
                     ignored.append(address)
                     continue
