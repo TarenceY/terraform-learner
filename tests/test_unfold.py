@@ -1,0 +1,149 @@
+import pytest
+
+from _build import NET_AND_WEB, ROOT, TWO_WEBS, example_tf
+from tfsandbox.hcl import HclError, model_from_hcl
+from tfsandbox.model import load_plan
+from tfsandbox.unfold import model_from_files
+
+FIXTURES = ROOT / "tests" / "fixtures"
+
+
+def _with(**overrides):
+    return {**NET_AND_WEB, **overrides}
+
+
+def test_single_main_tf_unchanged():
+    for ex in ("three-tier", "nacl-trap", "broken-net"):
+        r = model_from_hcl(example_tf(ex))
+        assert set(r.model.resources) == set(load_plan(FIXTURES / f"{ex}.plan.json").resources)
+        assert {span[0] for span in r.spans.values()} == {"main.tf"}
+
+
+def test_module_resources_get_full_names_and_cross_module_refs():
+    r = model_from_files(NET_AND_WEB)
+    assert "module.web.aws_instance.app" in r.model.resources
+    assert "aws_vpc.main" not in r.model.resources
+    sg = r.model.get("module.web.aws_security_group.app")
+    assert sg.refs["vpc_id"] == ["module.network.aws_vpc.main"]
+    assert sg.values["vpc_id"] == "module.network.aws_vpc.main"
+    inst = r.model.get("module.web.aws_instance.app")
+    assert inst.refs["vpc_security_group_ids"] == ["module.web.aws_security_group.app"]
+    assert r.spans["module.web.aws_security_group.app"][0] == "modules/web/main.tf"
+
+
+def test_values_from_tfvars_then_default_then_module_args():
+    files = {
+        "main.tf": 'variable "cidr" {\n  default = "10.9.0.0/16"\n}\nvariable "other" {\n  default = "x"\n}\n'
+                   'resource "aws_vpc" "v" {\n  cidr_block = var.cidr\n  tags = { Name = var.other }\n}\n'
+                   'module "m" {\n  source = "./m"\n  cidr = "10.5.0.0/16"\n}\n',
+        "m/main.tf": 'variable "cidr" {\n  default = "10.7.0.0/16"\n}\nvariable "d" {\n  default = "10.8.0.0/16"\n}\n'
+                     'resource "aws_vpc" "v" {\n  cidr_block = var.cidr\n}\nresource "aws_vpc" "w" {\n  cidr_block = var.d\n}\n',
+        "terraform.tfvars": 'cidr = "10.1.0.0/16"\n',
+        "z.auto.tfvars": 'cidr = "10.2.0.0/16"\n',
+    }
+    m = model_from_files(files).model
+    assert m.get("aws_vpc.v").values["cidr_block"] == "10.2.0.0/16"
+    assert m.get("module.m.aws_vpc.v").values["cidr_block"] == "10.5.0.0/16"
+    assert m.get("module.m.aws_vpc.w").values["cidr_block"] == "10.8.0.0/16"
+
+
+def test_cidrsubnet_in_a_module_gives_the_subnet_cidr():
+    m = model_from_files(NET_AND_WEB).model
+    assert m.get("module.network.aws_subnet.public").values["cidr_block"] == "10.0.1.0/24"
+
+
+def test_same_module_twice_is_two_copies():
+    r = model_from_files(TWO_WEBS)
+    a = r.model.get("module.web.aws_security_group.app")
+    b = r.model.get("module.web_b.aws_security_group.app")
+    assert a.values["ingress"][0]["cidr_blocks"] == ["0.0.0.0/0"]
+    assert b.values["ingress"][0]["cidr_blocks"] == ["10.0.0.0/8"]
+    assert r.model.get("module.web.aws_instance.app").refs["vpc_security_group_ids"] == [
+        "module.web.aws_security_group.app"
+    ]
+    assert r.model.get("module.web_b.aws_instance.app").refs["vpc_security_group_ids"] == [
+        "module.web_b.aws_security_group.app"
+    ]
+    assert r.model.get("module.web_b.aws_instance.app").values["tags"] == {"Name": "prod-app"}
+    assert r.model.get("module.web.aws_instance.app").values["tags"] == {"Name": "dev-app"}
+
+
+def test_labels_clash_for_repeated_labels():
+    files = _with(**{"modules/web/main.tf": NET_AND_WEB["modules/web/main.tf"].replace("${var.env}-app\"\n  }", "same\"\n  }")})
+    files["main.tf"] += 'module "web_b" {\n  source = "./modules/web"\n  vpc_id = module.network.vpc_id\n  subnet_id = module.network.subnet_id\n}\n'
+    r = model_from_files(files)
+    assert r.labels_clash == {"module.web.aws_instance.app", "module.web_b.aws_instance.app"}
+    assert model_from_files(NET_AND_WEB).labels_clash == set()
+
+
+def test_cosmetic_var_without_value_is_fine():
+    files = {"main.tf": 'variable "env" {}\nresource "aws_vpc" "v" {\n  cidr_block = "10.0.0.0/16"\n  tags = { Name = "${var.env}-v" }\n}\n'}
+    assert model_from_files(files).model.get("aws_vpc.v").values["tags"] is None
+
+
+def test_traffic_var_without_value_refuses():
+    files = _with(**{"modules/web/main.tf": NET_AND_WEB["modules/web/main.tf"].replace('default = "0.0.0.0/0"', "")})
+    with pytest.raises(HclError) as e:
+        model_from_files(files)
+    assert "var.app_cidr" in e.value.message and e.value.file == "modules/web/main.tf"
+    assert e.value.module == "modules/web" and isinstance(e.value.line, int)
+    assert "set it in the module block in main.tf" in e.value.message
+
+
+def test_refusals_carry_file_line_module():
+    files = _with(**{"modules/web/main.tf": 'resource "aws_instance" "x" {\n  count = 2\n}\n'})
+    with pytest.raises(HclError) as e:
+        model_from_files(files)
+    assert (e.value.file, e.value.line, e.value.module) == ("modules/web/main.tf", 1, "modules/web")
+
+
+MODULE_CASES = {
+    "registry_source": ({"main.tf": 'module "vpc" {\n  source = "terraform-aws-modules/vpc/aws"\n}\n'},
+                        "Terraform Registry", "main.tf", 1),
+    "git_source": ({"main.tf": 'module "vpc" {\n  source = "git::https://x/y.git"\n}\n'},
+                   "git::https://x/y.git", "main.tf", 1),
+    "missing_folder": ({"main.tf": '\nmodule "a" {\n  source = "./nope"\n}\n'}, "nope", "main.tf", 2),
+    "count_on_module": ({"main.tf": 'module "a" {\n  source = "./a"\n  count = 2\n}\n', "a/main.tf": ""},
+                        "count", "main.tf", 1),
+    "module_loop": ({"main.tf": 'module "a" {\n  source = "./modules/a"\n}\n',
+                     "modules/a/main.tf": 'module "b" {\n  source = "../b"\n}\n',
+                     "modules/b/main.tf": 'module "a" {\n  source = "../a"\n}\n'},
+                    "modules/a calls itself through modules/b", "modules/b/main.tf", 1),
+    "local_cycle": ({"main.tf": 'locals {\n  a = local.b\n  b = local.a\n}\nresource "aws_vpc" "v" {\n  cidr_block = local.a\n}\n'},
+                    "refers back to itself", "main.tf", 5),
+    "conditional": ({"main.tf": 'variable "x" {\n  default = true\n}\nresource "aws_vpc" "v" {\n  cidr_block = var.x ? "10.0.0.0/16" : "10.1.0.0/16"\n}\n'},
+                    "conditional", "main.tf", 4),
+    "data_in_module": ({"main.tf": 'module "a" {\n  source = "./a"\n}\n', "a/main.tf": '\ndata "aws_ami" "x" {\n}\n'},
+                       "data", "a/main.tf", 2),
+}
+
+
+@pytest.mark.parametrize("case", sorted(MODULE_CASES))
+def test_module_refusals(case):
+    files, word, file, line = MODULE_CASES[case]
+    with pytest.raises(HclError) as e:
+        model_from_files(files)
+    assert e.value.kind == "unsupported" and word in e.value.message
+    assert (e.value.file, e.value.line) == (file, line)
+    assert e.value.module is not None
+
+
+def test_nested_modules_and_output_refs():
+    files = {
+        "main.tf": 'module "app" {\n  source = "./app"\n}\n',
+        "app/main.tf": 'module "sg" {\n  source = "../sg"\n  vpc_id = aws_vpc.v.id\n}\nresource "aws_vpc" "v" {\n  cidr_block = "10.0.0.0/16"\n}\n'
+                       'resource "aws_instance" "i" {\n  vpc_security_group_ids = [module.sg.id]\n}\n',
+        "sg/main.tf": 'variable "vpc_id" {}\nresource "aws_security_group" "x" {\n  vpc_id = var.vpc_id\n}\noutput "id" {\n  value = aws_security_group.x.id\n}\n',
+    }
+    m = model_from_files(files).model
+    assert "module.app.module.sg.aws_security_group.x" in m.resources
+    assert m.get("module.app.aws_instance.i").refs["vpc_security_group_ids"] == ["module.app.module.sg.aws_security_group.x"]
+    assert m.get("module.app.module.sg.aws_security_group.x").refs["vpc_id"] == ["module.app.aws_vpc.v"]
+
+
+def test_uncalled_folder_read_for_parse_errors_only():
+    files = {"main.tf": "", "extra/main.tf": 'data "aws_ami" "x" {\n}\nresource "aws_instance" "i" {\n  count = 2\n}\n'}
+    assert model_from_files(files).model.resources == {}
+    with pytest.raises(HclError) as e:
+        model_from_files({"main.tf": "", "extra/main.tf": "resource {{{"})
+    assert e.value.kind == "parse" and e.value.file == "extra/main.tf"

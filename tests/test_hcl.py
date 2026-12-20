@@ -50,8 +50,8 @@ def test_block_markers_stripped():
 
 
 def test_spans_cover_resource_blocks():
-    assert three_tier().spans["aws_instance.web"] == (130, 136)
-    assert three_tier().spans["aws_security_group.db_sg"] == (118, 127)
+    assert three_tier().spans["aws_instance.web"] == ("main.tf", 130, 136)
+    assert three_tier().spans["aws_security_group.db_sg"] == ("main.tf", 118, 127)
 
 
 FOR_EACH_TF = '''
@@ -80,7 +80,7 @@ resource "aws_security_group" "g" {
 
 VAR_CIDR_TF = '''
 variable "cidr" {
-  default = "10.0.1.0/24"
+  type = string
 }
 resource "aws_vpc" "v" {
   cidr_block = "10.0.0.0/16"
@@ -115,7 +115,7 @@ resource "aws_route" "r" {
     (COUNT_TF, "count", "aws_instance.y"),
     (FOR_EACH_TF, "for_each", "aws_subnet.s"),
     (DYNAMIC_TF, "dynamic", "aws_security_group.g"),
-    (VAR_CIDR_TF, "cidr_block", "aws_subnet.s"),
+    (VAR_CIDR_TF, "var.cidr", "aws_subnet.s"),
     (CIDRSUBNET_TF, "cidr_block", "aws_subnet.s"),
     (AWS_ROUTE_TF, "aws_route", "aws_route.r"),
 ])

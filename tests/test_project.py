@@ -28,11 +28,23 @@ def test_resolve_source():
         resolve_source("", "terraform-aws-modules/vpc/aws")
 
 
-def test_resolve_source_registry_message_uses_address():
-    for src in ("git::https://x/y.git", "github.com/a/b", "https://x/y.zip", "s3::https://b/k"):
+def test_registry_source_message_uses_address():
+    for src in ("terraform-aws-modules/vpc/aws", "hashicorp/consul/aws", "app.terraform.io/acme/vpc/aws"):
         with pytest.raises(HclError, match=r"`module\.vpc` comes from the Terraform Registry") as e:
             resolve_source("", src, address="module.vpc")
         assert e.value.kind == "unsupported"
+
+
+def test_other_remote_sources_name_the_source():
+    for src in ("git::https://x/y.git", "github.com/a/b", "https://x/y.zip", "s3::https://b/k"):
+        with pytest.raises(HclError, match=r"`module\.vpc` comes from .*outside your project") as e:
+            resolve_source("", src, address="module.vpc")
+        assert src in e.value.message
+
+
+def test_bare_relative_path_is_explained():
+    with pytest.raises(HclError, match="starts with ./ or ../"):
+        resolve_source("", "modules/web", address="module.web")
 
 
 def test_source_above_root_refused():

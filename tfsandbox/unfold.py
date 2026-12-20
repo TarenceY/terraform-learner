@@ -1,0 +1,336 @@
+"""Unfold a project's modules into one flat Model.
+
+`model_from_files({path: text})` reads the project (project.py), builds one
+`_Instance` per `module` block (a folder called twice is two independent
+instances), and converts every resource of every instance into the engine's
+`Resource` under its full Terraform name (`module.web.aws_instance.app`;
+root resources keep short names). Expressions are worked out by expr.py in
+the scope of the instance the resource sits in.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from typing import Any
+
+from .expr import Unsupported, evaluate
+from .hcl import (
+    COSMETIC_ATTRS,
+    HclError,
+    HclResult,
+    MissingVar,
+    Where,
+    _convert_resource,
+    _header_line,
+    _labels,
+    _unquote,
+    refused_value,
+    resolve_attr_refs,
+    screen_resource,
+    unsupported,
+)
+from .model import Model, Resource
+from .project import ModuleSource, Project, read_project, resolve_source
+
+_MODULE_ARGS_IGNORED = frozenset({"source", "version", "providers", "depends_on"})
+
+
+class _EmptyScope:
+    """For values that can't mention anything (tfvars, module sources)."""
+
+    def var(self, name: str) -> Any:
+        raise Unsupported(f"a variable ({name})")
+
+    def local(self, name: str) -> Any:
+        raise Unsupported(f"a local value ({name})")
+
+    def module_output(self, module: str, name: str) -> Any:
+        raise Unsupported(f"a module output ({module}.{name})")
+
+    def resource(self, type_: str, name: str) -> str | None:
+        return None
+
+
+_EMPTY = _EmptyScope()
+
+
+def _display(dir_: str) -> str:
+    return dir_ or "the root module"
+
+
+def _blocks(docs: list[tuple[str, dict]], kind: str):
+    """Yield (file, entry) for each top-level block of `kind`."""
+    for path, doc in docs:
+        for entry in doc.get(kind) or []:
+            yield path, entry
+
+
+def _coerce(value: Any, declared: Any) -> Any:
+    """Convert a plain value to a variable's declared string/number/bool type."""
+    if not isinstance(declared, str):
+        return value
+    if declared == "number" and isinstance(value, str):
+        try:
+            return int(value)
+        except ValueError:
+            try:
+                return float(value)
+            except ValueError:
+                return value
+    if declared == "string" and isinstance(value, (int, float)) and not isinstance(value, bool):
+        return str(value)
+    if declared == "string" and isinstance(value, bool):
+        return "true" if value else "false"
+    if declared == "bool" and value in ("true", "false"):
+        return value == "true"
+    return value
+
+
+class _Instance:
+    """One module block's worth of a folder (or the root)."""
+
+    def __init__(self, dir_: str, project: Project, caller: _Instance | None, name: str | None,
+                 call_body: dict | None, call_file: str, tfvars: dict[str, Any]):
+        self.dir = dir_
+        self.docs = project.modules[dir_].docs
+        self.caller = caller
+        self.name = name
+        self.call_body = call_body or {}
+        self.call_file = call_file
+        self.tfvars = tfvars
+        self.prefix = "" if caller is None else f"{caller.prefix}module.{name}."
+        self.children: dict[str, _Instance] = {}
+        self.variables: dict[str, dict] = {}
+        for _, entry in _blocks(self.docs, "variable"):
+            for key, body in entry.items():
+                if key != "__is_block__":
+                    self.variables[_unquote(key)] = body
+        self.locals: dict[str, Any] = {}
+        for _, entry in _blocks(self.docs, "locals"):
+            for key, raw in entry.items():
+                if key != "__is_block__":
+                    self.locals[key] = raw
+        self.outputs: dict[str, Any] = {}
+        for _, entry in _blocks(self.docs, "output"):
+            for key, body in entry.items():
+                if key != "__is_block__" and "value" in body:
+                    self.outputs[_unquote(key)] = body["value"]
+        self._cache: dict[tuple[str, str], Any] = {}
+        self._busy: set[tuple[str, str]] = set()
+
+    # ---- Scope protocol ----
+    def var(self, name: str) -> Any:
+        return self._once(("var", name), lambda: self._var(name))
+
+    def local(self, name: str) -> Any:
+        if name not in self.locals:
+            raise Unsupported(f"local.{name}, which isn't defined in {_display(self.dir)}")
+        return self._once(("local", name), lambda: evaluate(self.locals[name], self))
+
+    def module_output(self, module: str, name: str) -> Any:
+        child = self.children.get(module)
+        if child is None:
+            raise Unsupported(f"module.{module}, which isn't called in {_display(self.dir)}")
+        if name not in child.outputs:
+            raise Unsupported(f"module.{module}.{name}, which isn't an output of that module")
+        return child._once(("output", name), lambda: evaluate(child.outputs[name], child))
+
+    def resource(self, type_: str, name: str) -> str | None:
+        # A name that isn't declared still becomes a (dangling) reference, as
+        # a single main.tf always has; the gates stop on it.
+        return f"{self.prefix}{type_}.{name}"
+
+    # ---- internals ----
+    def _once(self, key: tuple[str, str], compute):
+        if key in self._cache:
+            return self._cache[key]
+        if key in self._busy:
+            raise HclError(
+                "unsupported", f"`{key[0]}.{key[1]}` refers back to itself.", module=self.dir
+            )
+        self._busy.add(key)
+        try:
+            value = compute()
+        finally:
+            self._busy.discard(key)
+        self._cache[key] = value
+        return value
+
+    def _var(self, name: str) -> Any:
+        decl = self.variables.get(name)
+        if decl is None:
+            raise Unsupported(f"var.{name}, which isn't declared in {_display(self.dir)}")
+        declared_type = decl.get("type")
+        if self.caller is None:
+            if name in self.tfvars:
+                return _coerce(self.tfvars[name], declared_type)
+            how = "terraform.tfvars"
+        else:
+            if name in self.call_body and name not in _MODULE_ARGS_IGNORED:
+                return _coerce(evaluate(self.call_body[name], self.caller), declared_type)
+            how = f"the module block in {self.call_file}"
+        if "default" in decl:
+            return _coerce(evaluate(decl["default"], self), declared_type)
+        raise MissingVar(
+            f"`var.{name}` in {_display(self.dir)} has no value. "
+            f"Give it a default, or set it in {how}."
+        )
+
+
+def _locate(e: HclError, where: Where) -> HclError:
+    """Fill in what a refusal raised deep inside an expression didn't know."""
+    if e.file is None:
+        e.file = where.file
+    if e.line is None:
+        e.line = where.line
+    if e.module is None:
+        e.module = where.module
+    return e
+
+
+def model_from_files(files: dict[str, str]) -> HclResult:
+    project = read_project(files)
+    project.modules.setdefault("", ModuleSource(""))
+    tfvars: dict[str, Any] = {}
+    for path, doc in project.tfvars:
+        for key, raw in doc.items():
+            try:
+                tfvars[key] = evaluate(raw, _EMPTY)
+            except Unsupported as e:
+                raise HclError(
+                    "unsupported", f"`{key}` in {path} uses {e.what}, which isn't supported yet.", file=path,
+                    module="",
+                ) from None
+
+    root = _Instance("", project, None, None, None, "", tfvars)
+    _build_children(root, project, files, [""])
+
+    resources: dict[str, Resource] = {}
+    ignored: list[str] = []
+    spans: dict[str, tuple[str, int, int]] = {}
+    pending: list[tuple[_Instance, str, str, str, dict, dict, Where]] = []
+    _read_instance(root, project, files, pending, ignored, spans)
+
+    by_address = {address: values for _, address, _, _, values, _, _ in pending}
+    for inst, address, type_, name, values, refs, where in pending:
+        resolved = {}
+        for attr, value in values.items():
+            try:
+                resolved[attr] = resolve_attr_refs(value, by_address)
+            except Unsupported as e:
+                if attr in COSMETIC_ATTRS:
+                    resolved[attr] = None
+                    continue
+                raise refused_value(attr, address, e.what, where) from None
+        resources[address] = Resource(address=address, type=type_, name=name, values=resolved, refs=refs)
+
+    model = Model(resources)
+    return HclResult(
+        model=model, ignored=sorted(ignored), spans=spans, labels_clash=_labels_clash(model)
+    )
+
+
+def _labels_clash(model: Model) -> set[str]:
+    def label(r: Resource) -> str:
+        tags = r.values.get("tags")
+        if isinstance(tags, dict) and tags.get("Name"):
+            return str(tags["Name"])
+        return r.name
+
+    instances = model.of_type("aws_instance")
+    counts = Counter(label(r) for r in instances)
+    return {r.address for r in instances if counts[label(r)] > 1}
+
+
+def _header(files: dict[str, str], file: str, block_type: str, labels: list[str]) -> int | None:
+    return _header_line(files.get(file, ""), block_type, labels)
+
+
+def _build_children(inst: _Instance, project: Project, files: dict[str, str], stack: list[str]) -> None:
+    for file, entry in _blocks(inst.docs, "module"):
+        for key, body in entry.items():
+            if key == "__is_block__":
+                continue
+            name = _unquote(key)
+            address = f"module.{name}"
+            where = Where(inst.dir, file, _header(files, file, "module", [name]))
+            for meta in ("count", "for_each"):
+                if meta in body:
+                    raise unsupported(
+                        f'"{meta}" on {address} isn\'t supported yet. '
+                        f"Write each copy out as its own module block.",
+                        where, address,
+                    )
+            try:
+                source = evaluate(body.get("source"), _EMPTY) if "source" in body else None
+            except Unsupported:
+                source = None
+            if not isinstance(source, str):
+                raise unsupported(f"`{address}` needs a `source` written out as plain text.", where, address)
+            try:
+                dir_ = resolve_source(inst.dir, source, address=address)
+            except HclError as e:
+                raise _locate(e, where) from None
+            if dir_ not in project.modules:
+                raise unsupported(
+                    f"`{address}` has source \"{source}\", but there is no folder `{dir_ or '.'}` "
+                    f"with Terraform files in your project.",
+                    where, address,
+                )
+            if dir_ in stack:
+                loop = stack[stack.index(dir_):]
+                through = [d for d in loop[1:]]
+                chain = f"{_display(dir_)} calls itself" + (
+                    " through " + ", ".join(through) if through else ""
+                )
+                raise unsupported(f"Modules call each other in a loop: {chain}.", where, address)
+            child = _Instance(dir_, project, inst, name, body, file, {})
+            inst.children[name] = child
+            _build_children(child, project, files, stack + [dir_])
+
+
+def _read_instance(
+    inst: _Instance,
+    project: Project,
+    files: dict[str, str],
+    pending: list,
+    ignored: list[str],
+    spans: dict[str, tuple[str, int, int]],
+) -> None:
+    for file, entry in _blocks(inst.docs, "data"):
+        labels = _labels(entry)
+        address = ".".join(["data", *labels])
+        raise unsupported(
+            f'"data" blocks ({address}) aren\'t supported yet. Paste the resources themselves instead.',
+            Where(inst.dir, file, _header(files, file, "data", labels)), address,
+        )
+
+    for file, entry in _blocks(inst.docs, "resource"):
+        for type_key, by_name in entry.items():
+            if type_key == "__is_block__":
+                continue
+            type_ = _unquote(type_key)
+            for name_key, body in by_name.items():
+                if name_key == "__is_block__":
+                    continue
+                name = _unquote(name_key)
+                local_address = f"{type_}.{name}"
+                address = inst.prefix + local_address
+                span = project.spans.get(file, {}).get(local_address)
+                where = Where(inst.dir, file, span[0] if span else None)
+                if not screen_resource(type_, body, address, where):
+                    ignored.append(address)
+                    continue
+                try:
+                    values, refs = _convert_resource(
+                        body, address, where, lambda raw, _inst=inst: evaluate(raw, _inst)
+                    )
+                except HclError as e:
+                    raise _locate(e, where) from None
+                if span:
+                    spans[address] = (file, span[0], span[1])
+                pending.append((inst, address, type_, name, values, refs, where))
+
+    for child in inst.children.values():
+        _read_instance(child, project, files, pending, ignored, spans)
+

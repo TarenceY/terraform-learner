@@ -354,7 +354,7 @@ def _guard_rules(model: Model, result: HclResult, districts: list[dict[str, Any]
 
 def _lines(result: HclResult, address: str) -> list[int] | None:
     span = result.spans.get(address)
-    return list(span) if span else None
+    return list(span[1:]) if span else None
 
 
 def _car(model: Model, result: HclResult, source: str, destination: str, port: int) -> dict[str, Any]:
@@ -375,7 +375,7 @@ def _car(model: Model, result: HclResult, source: str, destination: str, port: i
             "analogy": analogy_for(gate),
             "detail": gate.detail,
             "fix": gate.fix,
-            "lines": list(span) if span else None,
+            "lines": list(span[1:]) if span else None,
         }
 
     return {
