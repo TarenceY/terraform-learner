@@ -73,6 +73,17 @@ test("Your Terraform has the starting card, hidden, linking to examples.html", (
   assert.ok(!examplesPage.includes('id="start-card"'));
 });
 
+test("the starting card sits on the map itself, not over the connections", () => {
+  const scroll = page.indexOf('<div class="map-scroll">');
+  const card = page.indexOf('id="start-card"');
+  assert.ok(scroll > -1 && card > scroll, "inside .map-scroll");
+  assert.ok(card < page.indexOf('id="connections"'), "before the connections");
+  const css = readFileSync(join(here, "..", "style.css"), "utf8");
+  const rule = css.match(/\.start-card\s*\{([^}]*)\}/)[1];
+  assert.match(rule, /max-height:\s*calc\(100% - 32px\)/, "never taller than the map");
+  assert.match(rule, /overflow-y:\s*auto/, "scrolls on a short screen");
+});
+
 test("Your Terraform's starting card offers Import folder", () => {
   const card = page.match(/<div id="start-card"[\s\S]*?<\/div>/)[0];
   assert.match(card, /<button type="button" id="import-folder"[^>]*>Import folder<\/button>/);
