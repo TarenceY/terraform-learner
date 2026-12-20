@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .describe import sg_rule_line
-from .model import Model, Resource
+from .model import Model, Resource, is_type
 from .rules import find_nacl, nacl_rules, normalize_protocol, sg_rules
 
 INTERNET = "0.0.0.0/0"
@@ -202,13 +202,13 @@ def gate_default_route(model: Model, route_table: Resource) -> tuple[Gate, dict[
 def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]:
     target = model.ref(route_table.address, "route")
 
-    if target and target.startswith("aws_internet_gateway."):
+    if target and is_type(target, "aws_internet_gateway"):
         return (
             Gate("Gateway", True, f"Routes to {target}, an internet gateway (two-way)", subject=route_table.address),
             "two-way",
         )
 
-    if target and target.startswith("aws_nat_gateway."):
+    if target and is_type(target, "aws_nat_gateway"):
         nat = model.get(target)
         if nat is not None and nat.values.get("connectivity_type") == "private":
             return (

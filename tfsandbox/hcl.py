@@ -8,8 +8,8 @@ resource-to-resource links in `refs`, followed by name, never by id.
 
 It only understands a deliberate subset of Terraform. Anything that could
 change reachability and isn't modelled (count, for_each, dynamic blocks,
-modules, data sources, variables, function calls, unsupported resource
-types) raises `HclError(kind="unsupported")` naming the construct, rather
+data sources, unsupported resource types, and expressions `expr.py` doesn't
+evaluate) raises `HclError(kind="unsupported")` naming the construct, rather
 than guessing.
 
 What `python-hcl2` 8.2.0 returns, and how each shape is handled:
@@ -27,10 +27,11 @@ from __future__ import annotations
 
 import io
 import re
-from dataclasses import dataclass
-from typing import Any, Literal
+from dataclasses import dataclass, field
+from typing import Any, Callable, Literal
 
-from .model import _NON_RESOURCE_PREFIXES, Model, Resource
+from .expr import Ref, Unsupported
+from .model import Model, is_type
 
 SUPPORTED_TYPES = frozenset({
     "aws_vpc",
@@ -84,17 +85,6 @@ COSMETIC_ATTRS = frozenset({
 # Terraform meta-arguments with no network meaning; dropped from values.
 _META_ATTRS = frozenset({"depends_on", "lifecycle", "provider", "provisioner", "connection", "timeouts"})
 
-# Top-level blocks that define no resources and are skipped.
-_SKIPPED_BLOCKS = frozenset({"variable", "locals", "output", "provider", "terraform", "__comments__"})
-
-# A whole value that is exactly one resource reference: `${aws_x.name}` or
-# `${aws_x.name.attr}`.
-_PURE_REF = re.compile(r"^\$\{(aws_[a-z0-9_]+)\.([A-Za-z0-9_-]+)(\.[^}]*)?\}$")
-
-# Attributes of a reference that mean "this resource" (an id), as opposed to
-# one of its literal values (`aws_vpc.main.cidr_block`).
-_IDENTITY_ATTRS = frozenset({"", "id", "arn"})
-
 _HEADER = re.compile(r'^\s*resource\s+"([^"]+)"\s+"([^"]+)"\s*\{')
 
 
@@ -112,134 +102,121 @@ class HclError(ValueError):
         message: str,
         line: int | None = None,
         address: str | None = None,
+        file: str | None = None,
+        module: str | None = None,
     ) -> None:
         super().__init__(message)
         self.kind = kind
         self.message = message
         self.line = line
         self.address = address
+        self.file = file
+        self.module = module
+
+
+class MissingVar(Unsupported):
+    """A variable with no value. `.what` is the whole plain sentence."""
+
+
+Span = tuple[str, int, int]  # (file, first line, last line), 1-based, inclusive
 
 
 @dataclass(frozen=True)
 class HclResult:
     model: Model
-    ignored: list[str]  # addresses of resource types that aren't drawn, sorted
-    spans: dict[str, tuple[int, int]]  # address -> (first line, last line), 1-based
-
-
-class _Unsupported(Exception):
-    """An expression the adapter can't evaluate; carries what to name."""
-
-
-@dataclass(frozen=True)
-class _AttrRef:
-    """A reference to a literal attribute of another resource, resolved
-    once every resource has been read."""
-
-    address: str
-    attr: str
+    ignored: list[str]  # full addresses of resource types that aren't drawn, sorted
+    spans: dict[str, Span]  # full address -> where it is written
+    # full addresses of aws_instances whose label (Name tag, else name) repeats
+    labels_clash: set[str] = field(default_factory=set)
 
 
 # ---------------------------------------------------------------------------
-# public entry point
+# public entry points
 # ---------------------------------------------------------------------------
 def model_from_hcl(text: str) -> HclResult:
+    return model_from_files({"main.tf": text})
+
+
+def model_from_files(files: dict[str, str]) -> HclResult:
+    from .unfold import model_from_files as _model_from_files  # unfold imports this module
+
+    return _model_from_files(files)
+
+
+def parse_hcl(text: str, file: str | None = None) -> dict[str, Any]:
+    """Parse one file's text with python-hcl2; a failure becomes
+    HclError("parse", ..., line=..., file=file)."""
     import hcl2  # imported here so the rest of the engine runs without it
 
     try:
-        doc = hcl2.load(io.StringIO(text))
+        return hcl2.load(io.StringIO(text))
     except Exception as e:  # lark raises several exception types
         first = (str(e).strip().splitlines() or ["could not parse this Terraform"])[0]
         line = getattr(e, "line", None)
-        raise HclError("parse", first, line=line if isinstance(line, int) and line > 0 else None) from None
-
-    spans = resource_spans(text)
-
-    for block_type in ("module", "data"):
-        for entry in doc.get(block_type) or []:
-            labels = _labels(entry)
-            address = ".".join([block_type, *labels]) if block_type == "data" else f"module.{labels[0]}"
-            raise HclError(
-                "unsupported",
-                f'"{block_type}" blocks ({address}) aren\'t supported yet. '
-                f"Paste the resources themselves instead.",
-                line=_header_line(text, block_type, labels),
-                address=address,
-            )
-
-    pending: list[tuple[str, str, str, dict[str, Any], dict[str, list[str]]]] = []
-    ignored: list[str] = []
-    for entry in doc.get("resource") or []:
-        for type_key, by_name in entry.items():
-            type_ = _unquote(type_key)
-            for name_key, body in by_name.items():
-                name = _unquote(name_key)
-                address = f"{type_}.{name}"
-                line = spans.get(address, (None, None))[0]
-
-                for meta in ("count", "for_each"):
-                    if meta in body:
-                        raise HclError(
-                            "unsupported",
-                            f'"{meta}" on {address} isn\'t supported yet. '
-                            f"Write each copy out as its own resource.",
-                            line=line,
-                            address=address,
-                        )
-                if "dynamic" in body:
-                    raise HclError(
-                        "unsupported",
-                        f'"dynamic" blocks on {address} aren\'t supported yet. '
-                        f"Write each block out by hand.",
-                        line=line,
-                        address=address,
-                    )
-                if type_ in UNSUPPORTED_TYPES:
-                    raise HclError(
-                        "unsupported",
-                        f"{type_} ({address}) changes how traffic flows, but it isn't supported yet.",
-                        line=line,
-                        address=address,
-                    )
-                if type_ not in SUPPORTED_TYPES:
-                    ignored.append(address)
-                    continue
-
-                values, refs = _convert_resource(body, address, line)
-                pending.append((address, type_, name, values, refs))
-
-    # Second pass: references to literal attributes of other resources
-    # (`aws_vpc.main.cidr_block`) become that resource's literal value.
-    by_address = {address: values for address, _, _, values, _ in pending}
-    resources: dict[str, Resource] = {}
-    for address, type_, name, values, refs in pending:
-        line = spans.get(address, (None, None))[0]
-        resolved = {}
-        for attr, value in values.items():
-            try:
-                resolved[attr] = _resolve(value, by_address)
-            except _Unsupported as e:
-                if attr in COSMETIC_ATTRS:
-                    resolved[attr] = None
-                    continue
-                raise HclError(
-                    "unsupported",
-                    f'"{attr}" on {address} uses {e}, which isn\'t supported yet. '
-                    f"Write the value out literally.",
-                    line=line,
-                    address=address,
-                ) from None
-        resources[address] = Resource(address=address, type=type_, name=name, values=resolved, refs=refs)
-
-    return HclResult(model=Model(resources), ignored=sorted(ignored), spans=spans)
+        raise HclError(
+            "parse", first, line=line if isinstance(line, int) and line > 0 else None, file=file
+        ) from None
 
 
 # ---------------------------------------------------------------------------
 # value conversion
 # ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Where:
+    """Where a refusal points: the module folder ("" for root), the file and
+    the line the construct starts on."""
+
+    module: str
+    file: str
+    line: int | None
+
+
+def unsupported(message: str, where: Where, address: str | None = None) -> HclError:
+    return HclError(
+        "unsupported", message, line=where.line, address=address, file=where.file, module=where.module
+    )
+
+
+def screen_resource(type_: str, body: dict[str, Any], address: str, where: Where) -> bool:
+    """Refuse a resource the engine can't draw truthfully; True when it is
+    a supported type, False when it is just left out (listed as ignored)."""
+    for meta in ("count", "for_each"):
+        if meta in body:
+            raise unsupported(
+                f'"{meta}" on {address} isn\'t supported yet. Write each copy out as its own resource.',
+                where, address,
+            )
+    if "dynamic" in body:
+        raise unsupported(
+            f'"dynamic" blocks on {address} aren\'t supported yet. Write each block out by hand.',
+            where, address,
+        )
+    if type_ in UNSUPPORTED_TYPES:
+        raise unsupported(
+            f"{type_} ({address}) changes how traffic flows, but it isn't supported yet.", where, address
+        )
+    return type_ in SUPPORTED_TYPES
+
+
+def refused_value(attr: str, address: str, what: str, where: Where) -> HclError:
+    return unsupported(
+        f'"{attr}" on {address} uses {what}, which isn\'t supported yet. Write the value out literally.',
+        where, address,
+    )
+
+
 def _convert_resource(
-    body: dict[str, Any], address: str, line: int | None
+    body: dict[str, Any],
+    address: str,
+    where: Where,
+    evaluate_value: Callable[[Any], Any],
 ) -> tuple[dict[str, Any], dict[str, list[str]]]:
+    """Turn one resource body into (values, refs). `evaluate_value` works
+    out a raw value in the resource's module (raising `Unsupported`).
+
+    A reference to a resource's identity becomes that resource's full
+    address in `values` and is listed in `refs`; a reference to one of its
+    literal attributes stays a `Ref` until every resource has been read."""
     values: dict[str, Any] = {}
     refs: dict[str, list[str]] = {}
     for key, raw in body.items():
@@ -248,27 +225,52 @@ def _convert_resource(
             continue
         found: list[str] = []
         try:
-            values[attr] = _convert(raw, found)
-        except _Unsupported as e:
+            values[attr] = _identities(evaluate_value(raw), found)
+        except Unsupported as e:
             if attr in COSMETIC_ATTRS:
                 values[attr] = None
                 continue
-            raise HclError(
-                "unsupported",
-                f'"{attr}" on {address} uses {e}, which isn\'t supported yet. '
-                f"Write the value out literally.",
-                line=line,
-                address=address,
-            ) from None
+            if isinstance(e, MissingVar):
+                raise unsupported(e.what, where, address) from None
+            raise refused_value(attr, address, e.what, where) from None
         cleaned = []
         for a in found:
-            if not a.startswith(_NON_RESOURCE_PREFIXES) and a not in cleaned:
+            if a not in cleaned:
                 cleaned.append(a)
         if cleaned:
             refs[attr] = cleaned
 
     _fill_defaults(address, values)
     return values, refs
+
+
+def _identities(value: Any, found: list[str]) -> Any:
+    """Replace identity `Ref`s with the address they name, collecting every
+    referenced address in `found`. Literal-attribute `Ref`s stay."""
+    if isinstance(value, Ref):
+        found.append(value.address)
+        return value.address if value.attr == "" else value
+    if isinstance(value, dict):
+        return {k: _identities(v, found) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_identities(v, found) for v in value]
+    return value
+
+
+def resolve_attr_refs(value: Any, by_address: dict[str, dict[str, Any]]) -> Any:
+    """Replace each literal-attribute `Ref` with that resource's literal
+    value; raises `Unsupported` when it isn't a literal."""
+    if isinstance(value, Ref):
+        target = by_address.get(value.address)
+        literal = None if target is None else target.get(value.attr)
+        if target is None or isinstance(literal, (Ref, dict, list)) or literal is None:
+            raise Unsupported(f"{value.address}.{value.attr}")
+        return literal
+    if isinstance(value, dict):
+        return {k: resolve_attr_refs(v, by_address) for k, v in value.items()}
+    if isinstance(value, list):
+        return [resolve_attr_refs(v, by_address) for v in value]
+    return value
 
 
 def _fill_defaults(address: str, values: dict[str, Any]) -> None:
@@ -286,72 +288,11 @@ def _fill_defaults(address: str, values: dict[str, Any]) -> None:
     else (the VPC's main route table, default NACL) is handled by the gates
     themselves when the association is absent.
     """
-    if address.startswith("aws_security_group."):
+    if is_type(address, "aws_security_group"):
         for direction in ("ingress", "egress"):
             for rule in values.get(direction) or []:
                 if isinstance(rule, dict):
                     rule.setdefault("security_groups", [])
-
-
-def _convert(value: Any, found: list[str]) -> Any:
-    if isinstance(value, dict):
-        return {
-            _unquote(k): _convert(v, found) for k, v in value.items() if k != "__is_block__"
-        }
-    if isinstance(value, list):
-        return [_convert(v, found) for v in value]
-    if isinstance(value, str):
-        return _convert_string(value, found)
-    return value
-
-
-def _convert_string(raw: str, found: list[str]) -> Any:
-    quoted = len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"'
-    inner = raw[1:-1] if quoted else raw
-
-    match = _PURE_REF.match(inner)
-    if match:
-        type_, name, attr = match.group(1), match.group(2), (match.group(3) or "").lstrip(".")
-        address = f"{type_}.{name}"
-        found.append(address)
-        if attr in _IDENTITY_ATTRS:
-            return address
-        return _AttrRef(address, attr)
-
-    if "${" in inner or "%{" in inner:
-        expr = inner.replace("$${", "").replace("%%{", "")
-        if "${" in expr or "%{" in expr:
-            raise _Unsupported(_describe(inner))
-    if quoted:
-        return inner.replace('\\"', '"').replace("\\\\", "\\").replace("$${", "${").replace("%%{", "%{")
-    return inner
-
-
-def _describe(expr: str) -> str:
-    """A short name for an expression the adapter won't evaluate."""
-    body = expr[2:-1] if expr.startswith("${") and expr.endswith("}") else expr
-    if body.startswith("var."):
-        return f"a variable ({body.split('.')[1].split()[0]})"
-    if body.startswith("local."):
-        return "a local value"
-    call = re.match(r"^([a-z_][a-z0-9_]*)\(", body)
-    if call:
-        return f"the function {call.group(1)}()"
-    return f"the expression {expr}"
-
-
-def _resolve(value: Any, by_address: dict[str, dict[str, Any]]) -> Any:
-    if isinstance(value, _AttrRef):
-        target = by_address.get(value.address)
-        literal = None if target is None else target.get(value.attr)
-        if target is None or isinstance(literal, (_AttrRef, dict, list)) or literal is None:
-            raise _Unsupported(f"{value.address}.{value.attr}")
-        return literal
-    if isinstance(value, dict):
-        return {k: _resolve(v, by_address) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_resolve(v, by_address) for v in value]
-    return value
 
 
 def _unquote(key: str) -> str:
@@ -467,3 +408,114 @@ def resource_spans(text: str) -> dict[str, tuple[int, int]]:
             stack = [["code", 0]]
 
     return spans
+
+
+# ---------------------------------------------------------------------------
+# declaration lines
+# ---------------------------------------------------------------------------
+_BLOCK_HEAD = re.compile(r'^\s*([A-Za-z_][\w-]*)((?:\s+(?:"[^"]*"|[A-Za-z_][\w-]*))*)\s*\{')
+_LABEL = re.compile(r'"([^"]*)"|([A-Za-z_][\w-]*)')
+_ATTR = re.compile(r"^\s*([A-Za-z_][\w-]*)\s*=(?!=)")
+_LOCALS_ONE_LINE = re.compile(r"^\s*locals\s*\{\s*([A-Za-z_][\w-]*)\s*=(?!=)")
+
+
+def scan_declarations(text: str) -> list[tuple[str, tuple[str, ...], int]]:
+    """Every declaration in one file, in order, as (kind, labels, line):
+
+    * a top-level block: `("resource", ("aws_vpc", "v"), 3)` (labels quoted
+      or bare);
+    * a key inside a `locals` block: `("local", ("name",), 8)`;
+    * a top-level attribute (what a `.tfvars` file holds):
+      `("attr", ("name",), 1)`.
+
+    Braces and `#`, `//`, `/* */` comments inside strings, `${}` templates,
+    heredocs and comments don't count, as in `resource_spans`."""
+    found: list[tuple[str, tuple[str, ...], int]] = []
+    depth = 0
+    stack: list[list[Any]] = [["code", 0]]
+    heredoc: str | None = None
+    in_block_comment = False
+    top: str | None = None
+
+    for number, line in enumerate(text.splitlines(), start=1):
+        if heredoc is not None:
+            if line.strip() == heredoc:
+                heredoc = None
+            continue
+        if in_block_comment:
+            end = line.find("*/")
+            if end == -1:
+                continue
+            in_block_comment = False
+            line = " " * (end + 2) + line[end + 2:]
+
+        if len(stack) == 1:
+            if depth == 0:
+                m = _BLOCK_HEAD.match(line)
+                if m:
+                    labels = tuple(a or b for a, b in _LABEL.findall(m.group(2)))
+                    found.append((m.group(1), labels, number))
+                    top = m.group(1)
+                    if top == "locals":
+                        one = _LOCALS_ONE_LINE.match(line)
+                        if one:
+                            found.append(("local", (one.group(1),), number))
+                else:
+                    a = _ATTR.match(line)
+                    if a:
+                        found.append(("attr", (a.group(1),), number))
+            elif depth == 1 and top == "locals":
+                a = _ATTR.match(line)
+                if a:
+                    found.append(("local", (a.group(1),), number))
+
+        i = 0
+        while i < len(line):
+            mode = stack[-1][0]
+            ch = line[i]
+            nxt = line[i + 1] if i + 1 < len(line) else ""
+            if mode == "str":
+                if ch == "\\":
+                    i += 2
+                    continue
+                if ch in "$%" and nxt == "{":
+                    stack.append(["interp", 0])
+                    i += 2
+                    continue
+                if ch == '"':
+                    stack.pop()
+            else:
+                if ch == "#" or (ch == "/" and nxt == "/"):
+                    break
+                if ch == "/" and nxt == "*":
+                    end = line.find("*/", i + 2)
+                    if end == -1:
+                        in_block_comment = True
+                        break
+                    i = end + 2
+                    continue
+                if ch == "<" and nxt == "<" and mode == "code":
+                    m = re.match(r"<<-?([A-Za-z_][A-Za-z0-9_]*)\s*$", line[i:])
+                    if m:
+                        heredoc = m.group(1)
+                        break
+                if ch == '"':
+                    stack.append(["str", 0])
+                elif ch == "{":
+                    if mode == "interp":
+                        stack[-1][1] += 1
+                    else:
+                        depth += 1
+                elif ch == "}":
+                    if mode == "interp":
+                        if stack[-1][1] == 0:
+                            stack.pop()
+                        else:
+                            stack[-1][1] -= 1
+                    else:
+                        depth -= 1
+            i += 1
+
+        if len(stack) == 2 and stack[-1][0] == "str":
+            stack = [["code", 0]]  # an unterminated string must not swallow the file
+    return found

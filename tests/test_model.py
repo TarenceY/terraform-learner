@@ -101,3 +101,12 @@ def test_route_table_gateway_is_a_reference_not_a_value(model):
     # to know which gateway a route points at is to read the reference.
     public_rt = model.get("aws_route_table.public")
     assert model.ref("aws_route_table.public", "route") == "aws_internet_gateway.igw"
+
+
+def test_split_address():
+    from tfsandbox.model import is_type, split_address
+
+    assert split_address("aws_vpc.v") == ("", "aws_vpc", "v")
+    assert split_address("module.a.module.b.aws_vpc.v") == ("module.a.module.b", "aws_vpc", "v")
+    assert is_type("module.a.aws_vpc.v", "aws_vpc")
+    assert not is_type("module.a.aws_vpc.v", "aws_subnet")

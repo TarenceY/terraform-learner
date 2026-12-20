@@ -26,14 +26,14 @@ test("a turnstile's details: its groups' rules and the two lights", () => {
   assert.equal(d.subtitle, "In: some. Out: nothing.");
   assert.ok(d.sections.some((s) => s.lines.includes("tcp 5432 from app_sg")));
   assert.ok(d.sections.some((s) => s.lines.includes("nothing")));
-  assert.deepEqual(d.codeLines, [124, 133]);
+  assert.deepEqual(d.codeLines, { file: "main.tf", first: 124, last: 133 });
 });
 
 test("a custom fence's details: the network ACL's rules", () => {
   const d = gateDetails(guardedDb, { kind: "fence", districtId: "aws_subnet.db" });
   assert.equal(d.title, "aws_network_acl.db");
   assert.ok(d.sections.some((s) => s.lines.includes("105 deny tcp 5432 from 10.0.0.0/16")));
-  assert.deepEqual(d.codeLines, [168, 203]);
+  assert.deepEqual(d.codeLines, { file: "main.tf", first: 168, last: 203 });
 });
 
 test("the default fence says it lets everything through", () => {
@@ -58,7 +58,7 @@ test("a server with two groups gets each group's own Terraform lines, never the 
   web.gate.groups = [web.gate.groups[0], db.gate.groups[0]];
   const d = gateDetails(scene, { kind: "turnstile", buildingId: "aws_instance.web" });
   assert.equal(d.codeLines, null);
-  assert.deepEqual(d.sections.map((s) => s.codeLines), [[91, 100], [124, 133]]);
+  assert.deepEqual(d.sections.map((s) => s.codeLines), [{ file: "main.tf", first: 91, last: 100 }, { file: "main.tf", first: 124, last: 133 }]);
 });
 
 test("verdictLine: one line per verdict-table row the fixtures cover", () => {
@@ -104,7 +104,7 @@ test("every verdict leads with the AWS term and brackets the analogy", () => {
 
 test("codePointer names the highlighted block, or what is missing", () => {
   const n = scenes["nacl-trap"], t = scenes["twovpc"];
-  assert.equal(codePointer(car(n, "aws_instance.trapped>internet:443")), "Highlighted in the editor: aws_network_acl.trapped, lines 66–88.");
+  assert.equal(codePointer(car(n, "aws_instance.trapped>internet:443")), "Highlighted in the editor (main.tf): aws_network_acl.trapped, lines 66–88.");
   assert.equal(codePointer(car(n, "aws_instance.correct>internet:443")), null);
   const same = structuredClone(car(t, "aws_instance.edge>aws_instance.app:8080"));
   same.blocked.lines = null;
@@ -119,7 +119,7 @@ test("codePointer names the highlighted block, or what is missing", () => {
 
 function panelFor(scene, id) {
   const el = document.createElement("div");
-  renderPanel(el, car(scene, id), scene, "");
+  renderPanel(el, car(scene, id), scene, {});
   return el;
 }
 
@@ -200,7 +200,7 @@ test("the stop card says what is missing when there is no block to highlight", (
   const c = car(t, "aws_instance.edge>aws_instance.app:8080");
   c.blocked.lines = null;
   const el = document.createElement("div");
-  renderPanel(el, c, t, "");
+  renderPanel(el, c, t, {});
   assert.match(el.querySelector(".stop-card .culprit").textContent, /aren't linked anywhere/);
 });
 
@@ -209,7 +209,7 @@ test("no fix, no empty fix section", () => {
   const c = car(n, "aws_instance.trapped>internet:443");
   delete c.blocked.fix;
   const el = document.createElement("div");
-  renderPanel(el, c, n, "");
+  renderPanel(el, c, n, {});
   assert.ok(el.querySelector(".stop-card"));
   assert.equal(el.querySelector(".stop-card details"), null);
 });
@@ -245,7 +245,7 @@ test("a stop at a check the panel doesn't know still shows the reason and the fi
   const c = car(n, "aws_instance.trapped>internet:443");
   for (const check of c.checks) if (!check.passed) check.gate = "Some new check";
   const el = document.createElement("div");
-  renderPanel(el, c, n, "");
+  renderPanel(el, c, n, {});
   const card = el.querySelector(".stop-card");
   assert.ok(card, "a stop card");
   assert.equal(card.querySelector(".stop-label").textContent, "Stopped here");
@@ -260,7 +260,7 @@ test("the steps list keeps its list role for screen readers", () => {
 
 test("nothing selected: a prompt", () => {
   const el = document.createElement("div");
-  renderPanel(el, null, null, "");
+  renderPanel(el, null, null, {});
   assert.match(el.textContent, /Pick a connection/);
   assert.match(el.textContent, /Click a row in the table, or a red ✕ on the map\./);
 });
@@ -287,4 +287,19 @@ test("NAT checks list only for trips that went through a NAT gateway", () => {
   const nat = steps(panelFor(p, "aws_instance.app>internet:443")).map(stepName);
   assert.ok(nat.some((t) => /NAT subnet route/i.test(t)));
   assert.ok(nat.some((t) => /NAT subnet network ACL/i.test(t)));
+});
+
+test("the panel's code block names the file and shows that file's lines", () => {
+  const scene = structuredClone(guardedDb);
+  const web = scene.buildings.find((b) => b.id === "aws_instance.web");
+  web.gate.groups[0].lines = { file: "modules/web/main.tf", first: 2, last: 3 };
+  const el = document.createElement("div");
+  const gate = gateDetails(scene, { kind: "turnstile", buildingId: "aws_instance.web" });
+  renderPanel(el, null, scene, { "main.tf": "WRONG\nWRONG", "modules/web/main.tf": "one\ntwo\nthree\nfour" }, gate);
+  const pre = el.querySelector("pre.code");
+  assert.ok(pre, "a code block");
+  assert.equal(pre.querySelector(".code-heading").textContent, "modules/web/main.tf, lines 2\u20133");
+  assert.doesNotMatch(pre.textContent, /WRONG|one|four/);
+  assert.match(pre.textContent, /two/);
+  assert.match(pre.textContent, /three/);
 });

@@ -55,10 +55,11 @@
       "rules_out": [
        "all traffic to 0.0.0.0/0"
       ],
-      "lines": [
-       59,
-       68
-      ]
+      "lines": {
+       "file": "main.tf",
+       "first": 59,
+       "last": 68
+      }
      }
     ]
    }
@@ -82,10 +83,11 @@
       "rules_out": [
        "all traffic to 0.0.0.0/0"
       ],
-      "lines": [
-       59,
-       68
-      ]
+      "lines": {
+       "file": "main.tf",
+       "first": 59,
+       "last": 68
+      }
      }
     ]
    }
@@ -109,10 +111,11 @@
       "rules_out": [
        "tcp 443 to 10.0.0.0/16"
       ],
-      "lines": [
-       69,
-       78
-      ]
+      "lines": {
+       "file": "main.tf",
+       "first": 69,
+       "last": 78
+      }
      }
     ]
    }
@@ -158,10 +161,11 @@
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
     "detail": "No 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
-    "lines": [
-     49,
-     52
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 49,
+     "last": 52
+    }
    }
   },
   {
@@ -201,10 +205,11 @@
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
     "detail": "No 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
-    "lines": [
-     49,
-     52
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 49,
+     "last": 52
+    }
    }
   },
   {
@@ -244,10 +249,11 @@
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
     "detail": "No 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
-    "lines": [
-     49,
-     52
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 49,
+     "last": 52
+    }
    }
   },
   {
@@ -301,10 +307,11 @@
     "analogy": "A security group is drawn as a turnstile because a turnstile remembers you: once it let you out, it lets you back in. Security groups are stateful the same way.",
     "detail": "No egress rule allows tcp port 443 to 0.0.0.0/0",
     "fix": "Add an egress rule on aws_security_group.locked_down allowing tcp port 443 to 0.0.0.0/0.",
-    "lines": [
-     69,
-     78
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 69,
+     "last": 78
+    }
    }
   },
   {
@@ -358,10 +365,11 @@
     "analogy": "A security group is drawn as a turnstile because a turnstile remembers you: once it let you out, it lets you back in. Security groups are stateful the same way.",
     "detail": "No egress rule allows tcp port 80 to 0.0.0.0/0",
     "fix": "Add an egress rule on aws_security_group.locked_down allowing tcp port 80 to 0.0.0.0/0.",
-    "lines": [
-     69,
-     78
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 69,
+     "last": 78
+    }
    }
   },
   {
@@ -415,10 +423,11 @@
     "analogy": "A security group is drawn as a turnstile because a turnstile remembers you: once it let you out, it lets you back in. Security groups are stateful the same way.",
     "detail": "No egress rule allows tcp port 22 to 0.0.0.0/0",
     "fix": "Add an egress rule on aws_security_group.locked_down allowing tcp port 22 to 0.0.0.0/0.",
-    "lines": [
-     69,
-     78
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 69,
+     "last": 78
+    }
    }
   },
   {

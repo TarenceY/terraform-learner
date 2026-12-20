@@ -68,10 +68,11 @@
       "rules_out": [
        "all traffic to 0.0.0.0/0"
       ],
-      "lines": [
-       91,
-       100
-      ]
+      "lines": {
+       "file": "main.tf",
+       "first": 91,
+       "last": 100
+      }
      }
     ]
    }
@@ -97,10 +98,11 @@
       "rules_out": [
        "all traffic to 0.0.0.0/0"
       ],
-      "lines": [
-       105,
-       120
-      ]
+      "lines": {
+       "file": "main.tf",
+       "first": 105,
+       "last": 120
+      }
      }
     ]
    }
@@ -124,10 +126,11 @@
        "tcp 5432 from app_sg"
       ],
       "rules_out": [],
-      "lines": [
-       124,
-       133
-      ]
+      "lines": {
+       "file": "main.tf",
+       "first": 124,
+       "last": 133
+      }
      }
     ]
    }
@@ -154,10 +157,11 @@
     "100 allow tcp 1024-65535 to 10.0.0.0/16",
     "* deny all traffic"
    ],
-   "lines": [
-    168,
-    203
-   ]
+   "lines": {
+    "file": "main.tf",
+    "first": 168,
+    "last": 203
+   }
   }
  ],
  "cars": [
@@ -207,7 +211,7 @@
     {
      "gate": "NACL (destination)",
      "passed": true,
-     "detail": "aws_network_acl.db allows the request on port 5432 and the reply on 1024\u201365535",
+     "detail": "aws_network_acl.db allows the request on port 5432 and the reply on 1024–65535",
      "subject": "aws_network_acl.db",
      "rule": null
     },
@@ -466,10 +470,11 @@
     "analogy": "A security group is drawn as a turnstile because a turnstile remembers you: once it let you out, it lets you back in. Security groups are stateful the same way.",
     "detail": "No egress rule on aws_security_group.db_sg allows tcp port 8080 to aws_instance.app",
     "fix": "Add an egress rule on aws_security_group.db_sg allowing tcp port 8080 to aws_instance.app's security group or its subnet CIDR 10.0.2.0/24.",
-    "lines": [
-     124,
-     133
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 124,
+     "last": 133
+    }
    }
   },
   {
@@ -509,10 +514,11 @@
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
     "detail": "No 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
-    "lines": [
-     68,
-     71
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 68,
+     "last": 71
+    }
    }
   },
   {
@@ -552,10 +558,11 @@
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
     "detail": "No 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
-    "lines": [
-     68,
-     71
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 68,
+     "last": 71
+    }
    }
   },
   {
@@ -595,10 +602,11 @@
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
     "detail": "No 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
-    "lines": [
-     68,
-     71
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 68,
+     "last": 71
+    }
    }
   },
   {
@@ -715,14 +723,15 @@
    "blocked": {
     "gate": "NACL (destination)",
     "subject": "aws_network_acl.db",
-    "explanation": "The destination subnet's network ACL stopped this traffic. A network ACL is stateless, so the reply needs its own rule, on the reply ports 1024\u201365535.",
+    "explanation": "The destination subnet's network ACL stopped this traffic. A network ACL is stateless, so the reply needs its own rule, on the reply ports 1024–65535.",
     "analogy": "A network ACL is drawn as a fence because a fence has no memory: it checks you on the way in and again on the way back out, so the reply needs its own rule. This is where the town picture bends: in real AWS the reply is a separate stream of packets, not the same traveller coming home.",
     "detail": "Request blocked: ingress rule 105 denies tcp port 5432 from 10.0.1.0/24",
     "fix": "Add an ingress rule to aws_network_acl.db allowing tcp port 5432 from 10.0.1.0/24, numbered below any deny that matches.",
-    "lines": [
-     168,
-     203
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 168,
+     "last": 203
+    }
    }
   },
   {

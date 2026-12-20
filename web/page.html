@@ -3,30 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Explore · CloudVane: see where your traffic stops</title>
+  <title>{{TITLE}}</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css?v={{VERSION}}">
 </head>
-<body>
+<body data-page="{{PAGE}}">
   <header>
     <h1><a href="index.html" class="brand"><img src="brand/cloudvane-logo.svg" alt="CloudVane" height="32"></a></h1>
-    <nav aria-label="Sections">
-      <a href="index.html">Home</a>
-      <a href="explore.html" class="here">Explore</a>
-    </nav>
-    <select id="source-pick" class="source-pick" aria-label="Terraform to show">
-      <option value="yours">Your Terraform</option>
-      <option value="three-tier">three-tier</option>
-      <option value="guarded-db">guarded-db</option>
-      <option value="nacl-trap">nacl-trap</option>
-      <option value="broken-net">broken-net</option>
-    </select>
+    {{NAV}}
+    {{PICKER}}
   </header>
 
   <main>
     <section class="editor" aria-label="Terraform">
       <div class="editor-head">
-        <span class="editor-tab">main.tf</span>
+        <div id="filebar" class="filebar"></div>
         <button type="button" id="toggle-code" class="hide-code" title="Hide the code to give the map more room">Hide ◂</button>
       </div>
       <div id="read-only-note" class="read-only-note" hidden>
@@ -34,12 +25,14 @@
         <button type="button" id="copy-to-edit" class="copy-to-edit" hidden>Copy to edit</button>
       </div>
       <div id="editor" class="editor-body"></div>
+      {{TOOLS}}
     </section>
 
     <section class="map" aria-label="Map and connections">
       <div id="status" class="status">Starting…</div>
       <div id="banner" class="banner" role="alert" hidden></div>
       <div id="notes" class="notes" hidden></div>
+      {{START_CARD}}
       <div class="map-toolbar">
         <button type="button" id="show-code" class="show-code" hidden>▸ Code</button>
         <div class="map-mode" role="group" aria-label="Map view">

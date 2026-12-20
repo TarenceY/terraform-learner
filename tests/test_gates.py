@@ -202,3 +202,16 @@ def test_engine_wording_uses_contractions_and_never_the_internal_name():
             assert "tfsandbox" not in t.lower(), gate
     assert "CloudVane can't" in scene._EXPLANATIONS["Same VPC"][0]
     assert "CloudVane can't" in scene._EXPLANATIONS["Same VPC"][1]
+
+
+def test_gateway_seen_through_a_module_name():
+    from _build import model_of
+
+    m = model_of(
+        {
+            "module.net.aws_route_table.rt": ({}, {"route": ["module.net.aws_internet_gateway.igw"]}),
+            "module.net.aws_internet_gateway.igw": ({}, {}),
+        }
+    )
+    gate, kind = gates.gate_gateway(m, m.get("module.net.aws_route_table.rt"))
+    assert gate.passed and kind == "two-way"

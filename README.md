@@ -34,7 +34,8 @@ never fades.
 
 The site opens on a short **home page** (`index.html`): what CloudVane does,
 a picture of the three-tier example drawn by the real 3D map (made when the
-site is built, so the page runs no script and loads no engine), three steps,
+site is built, so the page runs no script and loads no engine), four steps
+(the last: bring a whole project with your own modules),
 and two ways in: **Open the explorer** and **Try the three-tier example**.
 Home is laid out as a hero, the steps, the AWS terms, and a closing band.
 
@@ -43,20 +44,35 @@ fonts are Outfit and JetBrains Mono, served by the site itself from the
 `@fontsource-variable/outfit` and `@fontsource/jetbrains-mono` packages
 (SIL Open Font License), so no page asks another site for a font.
 
-The work happens on **Explore** (`explore.html`), with three columns: the
-Terraform on the left, the map and a connections table in the middle, and a
-panel on the right. (`examples.html` is a small page that sends you on to
-Explore with three-tier picked.)
+The work happens on two pages, linked in the header as Home · Examples ·
+Your Terraform. Both have the same three columns: the Terraform on the left,
+the map and a connections table in the middle, and a panel on the right.
 
-- **The Terraform** is a code editor with HCL colouring. The picker in the
-  header chooses what it shows: "Your Terraform" (editable; your text is
-  kept for the browser tab, and redraws a moment after you stop typing) or
-  one of the examples (three-tier, guarded-db, nacl-trap, broken-net).
-  Examples are read-only; **Copy to edit** turns one into your own draft,
-  and asks first if that would replace a draft you wrote. A link ending in
-  `#example=three-tier` (or another example's name) opens that example. The
-  **Hide** button gives the map the editor's room, and **Code** brings it
-  back.
+- **Examples** (`examples.html`) shows one of five examples (three-tier,
+  guarded-db, nacl-trap, broken-net, three-tier-modules), read-only. The last
+  is three-tier split into a `network` and a `web` module, with variables,
+  outputs and `terraform.tfvars`; its one stopped connection is in
+  `modules/web/main.tf`. Choose one with the picker
+  in the header, or open a link such as `examples.html#nacl-trap`.
+  **Copy to edit** opens Your Terraform with that example as your draft, and
+  asks first if that would replace a draft you wrote. Old
+  `explore.html#example=three-tier` links still work: they forward to
+  Examples.
+- **Your Terraform** (`explore.html`) is always editable and holds a whole
+  project, not one file. Module chips run along the top and each module's
+  file tabs sit under them. **Import folder** reads a folder of your own:
+  only `.tf`, `terraform.tfvars` and `*.auto.tfvars` files are kept;
+  `.terraform/`, `.git/` and state files are skipped. **+ File** adds a
+  file. A red dot marks the module and file holding the rule that stops a
+  connection. Your project is kept for the browser tab, and the map redraws
+  a moment after you stop typing. While it is empty, a starting card points
+  to the examples. Local modules (`source = "./..."`), `variable`, `locals`,
+  `output`, `terraform.tfvars` and the functions `cidrsubnet`, `concat`,
+  `lookup`, `merge` and `tostring` are followed. Registry and git modules,
+  `count`, `for_each`, `dynamic`, `data` blocks, conditionals (`a ? b : c`)
+  and any other function are refused, naming the construct, file and line.
+- **The code editor** has HCL colouring. The **Hide** button gives the map
+  the editor's room, and **Code** brings it back.
 - **The map** shows your network: VPCs, subnets and servers. A red ✕ marks
   each place where traffic stops, with a count when several connections
   stop there. Two views, switched by the 3D and 2D buttons above the map
@@ -140,10 +156,16 @@ cd web && npm test
 with `aws_network_acl_rule` and `aws_network_acl_association`, and
 `aws_instance`.
 
-It refuses, with a "not supported yet" message naming the construct and its
-line, anything it can't read truthfully: `count`, `for_each`, `dynamic`
-blocks, modules, data sources, variables, function calls, and resource types
-that change routing or filtering but aren't modelled (for example
+It reads local modules (`source = "./..."`), variables (a value from
+`terraform.tfvars` first, then the `module` block, then the default),
+`locals` and `output`s, and the functions `cidrsubnet`, `concat`, `lookup`,
+`merge` and `tostring`.
+
+It refuses, with a "not supported yet" message naming the construct, the
+file, the line and the module, anything it can't read truthfully: registry
+and git modules, `count`, `for_each`, `dynamic` blocks, `data` blocks,
+conditionals (`a ? b : c`), functions other than those five, and resource
+types that change routing or filtering but aren't modelled (for example
 `aws_route`, `aws_default_network_acl` and VPC peering). Other resource types
 (an S3 bucket, say) are listed as not drawn and otherwise ignored.
 

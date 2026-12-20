@@ -33,12 +33,22 @@ export interface Gateway {
 
 export type Light = "anything" | "some" | "nothing";
 
+/** The project the engine reads: file path to text. */
+export type Project = Record<string, string>;
+
+/** Where a resource's block sits: 1-based, inclusive lines of one file. */
+export interface CodeSpan {
+  file: string;
+  first: number;
+  last: number;
+}
+
 export interface GroupRules {
   id: string;
   label: string;
   rules_in: string[];
   rules_out: string[];
-  lines: [number, number] | null;
+  lines: CodeSpan | null;
 }
 
 export interface DoorSummary {
@@ -52,7 +62,7 @@ export interface GuardRules {
   allows_all: boolean;
   rules_in: string[];
   rules_out: string[];
-  lines: [number, number] | null;
+  lines: CodeSpan | null;
 }
 
 export interface Building {
@@ -83,7 +93,7 @@ export interface Blocked {
   analogy: string | null;
   detail: string;
   fix: string | null;
-  lines: [number, number] | null;
+  lines: CodeSpan | null;
 }
 
 export interface Car {
@@ -118,6 +128,7 @@ export interface EngineError {
   message: string;
   line: number | null;
   address: string | null;
+  file: string | null;
 }
 
 export type EngineResult = { ok: true; scene: Scene } | { ok: false; error: EngineError };

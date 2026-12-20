@@ -126,3 +126,14 @@ def test_find_nacl_via_subnet_ids():
 def test_find_nacl_none_means_default(three_tier):
     m = three_tier
     assert find_nacl(m, m.get("aws_subnet.public")) is None
+
+
+def test_sg_rule_group_refs_kept_under_a_module_name():
+    m = model_of({
+        "module.web.aws_security_group.app": (
+            {"ingress": [{"protocol": "tcp", "from_port": 80, "to_port": 80}]},
+            {"ingress": ["module.web.aws_security_group.lb"]},
+        ),
+    })
+    sg = m.get("module.web.aws_security_group.app")
+    assert sg_rules(m, sg, "ingress")[0]["security_groups"] == ["module.web.aws_security_group.lb"]

@@ -3,14 +3,14 @@
 // call the page needs: Terraform text in, scene JSON out. The pasted text
 // stays in the page; the only network fetches are Pyodide's CDN and PyPI.
 
-import type { EngineResult, Probe } from "./types.js";
+import type { EngineResult, Probe, Project } from "./types.js";
 import { versioned } from "./version.js";
 
 export const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
 export const PY_PACKAGES = ["python-hcl2==8.2.0", "lark==1.3.1"];
 
 export interface Engine {
-  run(text: string, extraProbes?: Probe[]): EngineResult;
+  run(project: Project, extraProbes?: Probe[]): EngineResult;
 }
 
 // Minimal shape of the Pyodide API used here.
@@ -48,12 +48,12 @@ export async function loadEngine(onStatus: (msg: string) => void): Promise<Engin
   const pyRun = pyodide.pyimport("tfsandbox.web").run;
 
   onStatus("Warming up the parser (the first run is slow)…");
-  pyRun(WARM_UP, "[]");
+  pyRun(JSON.stringify({ "main.tf": WARM_UP }), "[]");
 
   onStatus("Ready");
   return {
-    run(text: string, extraProbes: Probe[] = []): EngineResult {
-      return JSON.parse(pyRun(text, JSON.stringify(extraProbes))) as EngineResult;
+    run(project: Project, extraProbes: Probe[] = []): EngineResult {
+      return JSON.parse(pyRun(JSON.stringify(project), JSON.stringify(extraProbes))) as EngineResult;
     },
   };
 }

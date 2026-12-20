@@ -237,11 +237,18 @@ def build_scene(
     }
 
 
-def _label(resource: Resource) -> str:
+def _label(resource: Resource, clash: set[str] | None = None) -> str:
     tags = resource.values.get("tags")
     if isinstance(tags, dict) and isinstance(tags.get("Name"), str):
-        return tags["Name"]
-    return resource.name
+        label = tags["Name"]
+    else:
+        label = resource.name
+    if clash and resource.address in clash:
+        parts = resource.address.split(".")
+        modules = [parts[i + 1] for i in range(0, len(parts) - 2, 2) if parts[i] == "module"]
+        if modules:
+            return f"{modules[-1]} \u00b7 {label}"
+    return label
 
 
 def _city(model: Model, vpc: Resource) -> dict[str, Any]:
@@ -321,7 +328,7 @@ def _building(model: Model, result: HclResult, instance: Resource) -> dict[str, 
     return {
         "id": instance.address,
         "district": model.ref(instance.address, "subnet_id"),
-        "label": _label(instance),
+        "label": _label(instance, result.labels_clash),
         "private_ip": _private_ip(instance),
         "doors": addresses,
         "gate": {
@@ -352,9 +359,9 @@ def _guard_rules(model: Model, result: HclResult, districts: list[dict[str, Any]
     return out
 
 
-def _lines(result: HclResult, address: str) -> list[int] | None:
+def _lines(result: HclResult, address: str) -> dict[str, Any] | None:
     span = result.spans.get(address)
-    return list(span) if span else None
+    return {"file": span[0], "first": span[1], "last": span[2]} if span else None
 
 
 def _car(model: Model, result: HclResult, source: str, destination: str, port: int) -> dict[str, Any]:
@@ -367,7 +374,6 @@ def _car(model: Model, result: HclResult, source: str, destination: str, port: i
     blocked = None
     gate = verdict.blocked_at
     if gate is not None:
-        span = result.spans.get(gate.subject) if gate.subject else None
         blocked = {
             "gate": gate.name,
             "subject": gate.subject,
@@ -375,7 +381,7 @@ def _car(model: Model, result: HclResult, source: str, destination: str, port: i
             "analogy": analogy_for(gate),
             "detail": gate.detail,
             "fix": gate.fix,
-            "lines": list(span) if span else None,
+            "lines": _lines(result, gate.subject) if gate.subject else None,
         }
 
     return {

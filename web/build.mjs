@@ -1,13 +1,14 @@
 // After `tsc` has written dist/js, copy everything else the static page
 // needs into dist/: the Python engine (plus a manifest the loader reads),
-// the example configs, the Explore page filled in from page.html, and the
-// old addresses as redirects to it.
+// the example configs, the Examples and Your Terraform pages filled in from page.html.
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { redirectPage, renderPage } from "./pages.mjs";
+import { explorerPages, navHtml, renderPage } from "./pages.mjs";
 import { glossaryHtml } from "./glossary.mjs";
+import { EXAMPLES } from "./dist/js/sources.js";
+import { isKept } from "./dist/js/project.js";
 import { cityMapSvg } from "./snapshot.mjs";
 import { buildVersion, stampImports } from "./stamp.mjs";
 
@@ -15,8 +16,7 @@ const web = dirname(fileURLToPath(import.meta.url));
 const repo = join(web, "..");
 const dist = join(web, "dist");
 
-const PY_MODULES = ["__init__", "model", "gates", "rules", "reach", "hcl", "scene", "describe", "web"];
-const EXAMPLES = ["broken-net", "guarded-db", "nacl-trap", "three-tier"];
+const PY_MODULES = ["__init__", "model", "gates", "rules", "reach", "expr", "project", "unfold", "hcl", "scene", "describe", "web"];
 
 function copy(from, to) {
   mkdirSync(dirname(to), { recursive: true });
@@ -27,7 +27,19 @@ const manifest = PY_MODULES.map((m) => `tfsandbox/${m}.py`);
 for (const rel of manifest) copy(join(repo, rel), join(dist, "py", rel));
 writeFileSync(join(dist, "py", "manifest.json"), JSON.stringify(manifest, null, 1) + "\n");
 
-for (const ex of EXAMPLES) copy(join(repo, "examples", ex, "main.tf"), join(dist, "examples", `${ex}.tf`));
+// Each example is a folder: every kept file goes to dist/examples/<name>/<path>, with files.json listing them.
+function relativeFiles(dir, prefix = "") {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory() ? relativeFiles(path, `${prefix}${name}/`) : [`${prefix}${name}`];
+  });
+}
+for (const ex of EXAMPLES) {
+  const from = join(repo, "examples", ex);
+  const files = relativeFiles(from).filter(isKept).sort();
+  for (const file of files) copy(join(from, file), join(dist, "examples", ex, file));
+  writeFileSync(join(dist, "examples", ex, "files.json"), JSON.stringify(files) + "\n");
+}
 
 copy(join(web, "style.css"), join(dist, "style.css"));
 
@@ -64,19 +76,17 @@ function filesUnder(dir, prefix = "") {
 const version = buildVersion(filesUnder(dist));
 
 // Stamp the modules' imports of each other, then the pages: Home (with the
-// three-tier map drawn as its picture), Explore, and the old examples address.
+// three-tier map drawn as its picture), Examples and Your Terraform.
 const jsDir = join(dist, "js");
 for (const file of readdirSync(jsDir).filter((f) => f.endsWith(".js"))) {
   const path = join(jsDir, file);
   writeFileSync(path, stampImports(readFileSync(path, "utf8"), version));
 }
 const template = readFileSync(join(web, "page.html"), "utf8");
-const TITLE = "CloudVane: see where your traffic stops";
-writeFileSync(join(dist, "explore.html"), renderPage(template, version));
+for (const [file, html] of Object.entries(explorerPages(template, version, EXAMPLES))) writeFileSync(join(dist, file), html);
 const threeTier = JSON.parse(readFileSync(join(web, "test", "three-tier.scene.json"), "utf8"));
 const MAP_LABEL = "A three-tier VPC drawn as a small town: three subnets, three EC2 instances, and an internet gateway (town gate) to the internet";
 const home = readFileSync(join(web, "home.html"), "utf8");
-writeFileSync(join(dist, "index.html"), renderPage(home, version, { MAP: cityMapSvg(threeTier, MAP_LABEL), GLOSSARY: glossaryHtml() }));
-writeFileSync(join(dist, "examples.html"), redirectPage("explore.html#example=three-tier", TITLE));
+writeFileSync(join(dist, "index.html"), renderPage(home, version, { MAP: cityMapSvg(threeTier, MAP_LABEL), GLOSSARY: glossaryHtml(), NAV: navHtml("home") }));
 
 console.log(`built ${dist} (version ${version})`);

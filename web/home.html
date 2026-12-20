@@ -10,10 +10,7 @@
 <body class="home-body">
   <header>
     <h1><a href="index.html" class="brand"><img src="brand/cloudvane-logo.svg" alt="CloudVane" height="32"></a></h1>
-    <nav aria-label="Sections">
-      <a href="index.html" class="here">Home</a>
-      <a href="explore.html">Explore</a>
-    </nav>
+    {{NAV}}
     <a class="button primary" href="explore.html">Open the explorer</a>
   </header>
 
@@ -22,16 +19,16 @@
       <div class="home-intro">
         <p class="home-eyebrow">Learn AWS networking with Terraform</p>
         <h2 class="home-title">See where your AWS traffic stops, and why.</h2>
-        <p class="home-lead">Paste your Terraform. CloudVane draws your network as a small town, follows every connection the way AWS checks it, and points to the line that blocks one.</p>
+        <p class="home-lead">Paste or import your Terraform. CloudVane draws your network as a small town, follows every connection the way AWS checks it, and points to the line that blocks one.</p>
         <p class="home-actions">
           <a class="button primary" href="explore.html">Open the explorer</a>
-          <a class="button" href="explore.html#example=three-tier">Try the three-tier example</a>
+          <a class="button" href="examples.html#three-tier">Try the three-tier example</a>
         </p>
         <p class="home-assure">No AWS account · nothing is deployed · runs in your browser</p>
       </div>
 
       <figure class="home-window">
-        <div class="window-bar">Explore · three-tier</div>
+        <div class="window-bar">Examples · three-tier</div>
         <div class="window-map">
           {{MAP}}
         </div>
@@ -54,6 +51,11 @@
         <span class="step-num">03</span>
         <h3>Find the line</h3>
         <p>Pick a blocked connection to see which check stopped it, why, and the block of code responsible.</p>
+      </li>
+      <li>
+        <span class="step-num">04</span>
+        <h3>Bring the whole project</h3>
+        <p>Import a folder with your own modules. CloudVane follows variables and outputs from one module to the next.</p>
       </li>
     </ol>
 

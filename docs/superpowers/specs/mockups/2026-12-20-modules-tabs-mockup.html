@@ -1,0 +1,135 @@
+<title>Explore file tabs</title>
+<meta name="claude:search" content="Three mockups of the code editor column on a dark Terraform map page, showing how a project of several files and modules could be laid out as tabs in a narrow panel. Each mockup marks the file that holds the rule stopping a connection. A side-by-side comparison of editor tab layouts.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0A0E17;--surface:#0F1522;--raised:#131B2B;--line:#1C2433;--line-strong:#2A3547;--strong:#E4E9F0;--text:#A3B1C2;--dim:#7D8BA0;--accent:#5ED3E6;--stop:#E06A6A;--font:"Outfit",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--text);font:16px/1.55 var(--font);margin:0;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+h1{color:var(--strong);font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 12px;font-weight:700}
+.lede{max-width:68ch;margin:0}
+.lede b{color:var(--strong);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:28px;margin-top:36px}
+figure{margin:0;display:flex;flex-direction:column;gap:14px}
+figcaption h2{color:var(--strong);font-size:20px;margin:0 0 4px;font-weight:600;display:flex;gap:10px;align-items:baseline}
+figcaption h2 span{font-size:13px;font-weight:500;color:var(--accent);border:1px solid var(--accent);border-radius:99px;padding:0 8px}
+figcaption p{margin:0;font-size:15px}
+.pc{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:14px;margin-top:8px}
+.pc ul{margin:0;padding-left:18px}.pc h3{margin:0 0 2px;font-size:13px;color:var(--strong);font-weight:600}
+/* the editor panel, at the real width */
+.panel{width:100%;max-width:300px;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-family:var(--mono);font-size:12.5px;align-self:center}
+.bar{display:flex;align-items:center;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12px}
+.tabs{display:flex;overflow-x:auto;scrollbar-width:none;flex:1}
+.tab{padding:9px 11px;white-space:nowrap;color:var(--dim);border-right:1px solid var(--line);position:relative;flex:none}
+.tab .f{color:#5B6880}
+.tab.on{color:var(--strong);background:var(--raised);box-shadow:inset 0 2px 0 var(--accent)}
+.tab.bad::after{content:"";position:absolute;top:6px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--stop)}
+.fade{width:18px;align-self:stretch;background:linear-gradient(90deg,transparent,var(--surface));margin-left:-18px;pointer-events:none}
+.more{padding:0 9px;color:var(--dim);font-family:var(--font);font-size:12px;white-space:nowrap}
+.mods{display:flex;gap:4px;padding:8px 8px 0;font-family:var(--font);font-size:12.5px;flex-wrap:wrap}
+.mod{padding:3px 10px;border-radius:99px;border:1px solid var(--line-strong);color:var(--text);position:relative}
+.mod.on{background:var(--accent);border-color:var(--accent);color:#06121A;font-weight:600}
+.mod.bad{padding-right:20px}.mod.bad::after{content:"";position:absolute;top:50%;right:8px;margin-top:-3px;width:6px;height:6px;border-radius:50%;background:var(--stop)}
+.tree{border-bottom:1px solid var(--line);padding:6px 0;font-size:12px;line-height:1.75}
+.tree div{padding-left:calc(10px + var(--d,0)*14px);color:var(--dim);position:relative}
+.tree .dir{color:var(--text)}
+.tree .on{background:var(--raised);color:var(--strong);box-shadow:inset 2px 0 0 var(--accent)}
+.tree .bad::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--stop);margin-left:8px;vertical-align:1px}
+.tools{display:flex;gap:6px;padding:7px 8px;border-top:1px solid var(--line);font-family:var(--font);font-size:12.5px}
+.btn{border:1px solid var(--line-strong);border-radius:6px;padding:3px 9px;color:var(--text)}
+.btn.main{border-color:var(--accent);color:var(--accent)}
+.code{padding:6px 0;line-height:1.6}
+.ln{display:grid;grid-template-columns:28px 1fr;white-space:pre;overflow:hidden}
+.ln i{font-style:normal;color:#4B5670;text-align:right;padding-right:8px}
+.ln.x{background:rgba(224,106,106,.16);box-shadow:inset 2px 0 0 var(--stop)}
+.k{color:#61AFEF}.s{color:#98C379}.a{color:#E06C75}.c{color:#6B778C}.n{color:#D19A66}
+.note{font-family:var(--font);font-size:12px;color:var(--stop);padding:6px 10px;border-top:1px solid var(--line);background:rgba(224,106,106,.08)}
+.shared{margin-top:44px;border-top:1px solid var(--line);padding-top:28px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px}
+.shared h2{color:var(--strong);font-size:20px;margin:0 0 6px;font-weight:600}
+.shared p,.shared li{font-size:15px}.shared ul{padding-left:18px;margin:0}
+.small{font-size:13px;color:var(--dim);margin-top:14px}
+</style>
+
+<div class="band">
+  <h1>Several files in a 260px editor</h1>
+  <p class="lede">Explore's editor column is narrow. A learner's project with two modules has about <b>8 files</b>. Below are three ways to give each file a tab. Each mockup shows the same moment: the map has stopped a connection, and the rule that stops it is in <b>modules/web/main.tf</b>. The red dot shows which file to open.</p>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="shared">
+    <div>
+      <h2>The same in all three</h2>
+      <ul>
+        <li><b>Import folder</b> picks or drops a project folder. Only <code>.tf</code> and <code>.tfvars</code> files are read.</li>
+        <li><b>+ File</b> adds an empty file, for people who paste instead.</li>
+        <li>Each file can be edited. The draft keeps all of them.</li>
+        <li>Examples stay read-only, and most stay a single <code>main.tf</code>.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>When a connection stops</h2>
+      <p style="margin:0">The red dot marks the tab of the file that holds the blocking rule. Clicking the stop on the map opens that tab and shows its lines in red, the same as today, just in the right file.</p>
+    </div>
+  </div>
+  <p class="small">Sample project and file names, for illustration only.</p>
+</div>
+
+<script>
+{
+const L=(n,h,x)=>`<div class="ln${x?' x':''}"><i>${n}</i><span>${h}</span></div>`;
+const code=[
+ L(9,'<span class="k">resource</span> <span class="s">"aws_security_group"</span> <span class="s">"app"</span> {'),
+ L(10,'  <span class="a">vpc_id</span> = var.vpc_id'),
+ L(11,''),
+ L(12,'  <span class="a">ingress</span> {',1),
+ L(13,'    <span class="a">from_port</span>   = <span class="n">443</span>',1),
+ L(14,'    <span class="a">to_port</span>     = <span class="n">443</span>',1),
+ L(15,'    <span class="a">protocol</span>    = <span class="s">"tcp"</span>',1),
+ L(16,'    <span class="a">cidr_blocks</span> = [var.web_cidr]',1),
+ L(17,'  }',1),
+ L(18,'}')
+].join('');
+const note='<div class="note">Stops web → app on port 8080</div>';
+const tools='<div class="tools"><span class="btn main">Import folder</span><span class="btn">+ File</span></div>';
+
+const A=`<div class="panel">
+ <div class="bar"><div class="tabs">
+  <span class="tab">main.tf</span><span class="tab">variables.tf</span><span class="tab">terraform.tfvars</span><span class="tab">network/<span class="f"></span>main.tf</span><span class="tab on bad">web/main.tf</span><span class="tab">web/variables.tf</span>
+ </div><span class="fade"></span><span class="more">+3 ▸</span></div>
+ <div class="code">${code}</div>${note}${tools}</div>`;
+
+const B=`<div class="panel">
+ <div class="mods"><span class="mod">root</span><span class="mod">network</span><span class="mod on bad">web</span></div>
+ <div class="bar" style="margin-top:8px"><div class="tabs">
+  <span class="tab on bad">main.tf</span><span class="tab">variables.tf</span><span class="tab">outputs.tf</span>
+ </div></div>
+ <div class="code">${code}</div>${note}${tools}</div>`;
+
+const C=`<div class="panel">
+ <div class="tree">
+  <div class="dir">▾ my-network</div>
+  <div style="--d:1">main.tf</div><div style="--d:1">variables.tf</div><div style="--d:1">terraform.tfvars</div>
+  <div class="dir" style="--d:1">▸ modules/network</div>
+  <div class="dir" style="--d:1">▾ modules/web</div>
+  <div style="--d:2" class="on bad">main.tf</div><div style="--d:2">variables.tf</div>
+ </div>
+ <div class="bar"><div class="tabs"><span class="tab">main.tf</span><span class="tab on bad">web/main.tf</span></div><span class="more">Hide ◂</span></div>
+ <div class="code">${code}</div>${note}${tools}</div>`;
+
+const opts=[
+ {k:'A',t:'One row of tabs',p:'Every file is a tab in one row that scrolls sideways. Names are shortened to the module and file, like <code>web/main.tf</code>.',
+  pro:['Closest to today','Nothing new to learn'],con:['Most tabs sit off-screen','Same names repeat, like 3 main.tf files'],m:A},
+ {k:'B',t:'Modules, then files',p:'A row of chips picks the module: root, network or web. Under it, the tabs are only that module\'s files. Most modules have 2 or 3 files, so they always fit.',
+  pro:['Always fits 260px','Teaches the idea that one folder is one module','Can tie to the map later'],con:['Two clicks to reach some files','Files outside a module folder need a home'],m:B,pick:1},
+ {k:'C',t:'Folder tree above tabs',p:'The project folder is shown as a tree, like in a code editor. Files you open become tabs underneath.',
+  pro:['Familiar from VS Code','Shows the real folder layout'],con:['The tree takes a third of the column','More than learners need'],m:C}
+];
+document.getElementById('grid').innerHTML=opts.map(o=>`<figure>
+ <figcaption><h2>${o.k}. ${o.t}${o.pick?' <span>my pick</span>':''}</h2><p>${o.p}</p>
+ <div class="pc"><div><h3>Good</h3><ul>${o.pro.map(x=>`<li>${x}</li>`).join('')}</ul></div><div><h3>Costs</h3><ul>${o.con.map(x=>`<li>${x}</li>`).join('')}</ul></div></div></figcaption>
+ ${o.m}</figure>`).join('');
+for(const t of document.querySelectorAll('.tab.on')){const r=t.parentElement;r.scrollLeft=t.offsetLeft-r.offsetLeft-40}
+}
+</script>

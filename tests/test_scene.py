@@ -69,7 +69,7 @@ def test_blocked_pair_car(cars):
     car = cars["aws_instance.web>aws_instance.db:5432"]
     assert car["reachable"] is False
     assert car["blocked"]["gate"] == "Security group (destination)"
-    assert car["blocked"]["subject"] == "aws_security_group.db_sg" and car["blocked"]["lines"] == [118, 127]
+    assert car["blocked"]["subject"] == "aws_security_group.db_sg" and car["blocked"]["lines"] == {"file": "main.tf", "first": 118, "last": 127}
 
 
 def test_reachable_car_not_blocked(cars):
@@ -89,7 +89,7 @@ def test_nacl_explanation_mentions_reply():
     assert car["blocked"]["gate"] == "NACL"
     assert "reply" in car["blocked"]["explanation"].lower()
     assert car["blocked"]["subject"] == "aws_network_acl.trapped"
-    assert isinstance(car["blocked"]["lines"], list)
+    assert isinstance(car["blocked"]["lines"], dict)
 
 
 def test_extra_probe_first(text):
@@ -261,7 +261,7 @@ def test_building_gate_groups_three_tier(s):
     assert db["gate"]["inbound"] == "some" and db["gate"]["outbound"] == "nothing"
     grp = db["gate"]["groups"][0]
     assert grp["label"] == "db_sg" and grp["rules_in"] == ["tcp 5432 from app_sg"]
-    assert grp["lines"] and len(grp["lines"]) == 2
+    assert grp["lines"]["file"] == "main.tf" and grp["lines"]["first"] < grp["lines"]["last"]
 
 
 def test_private_nat_has_no_exit():
