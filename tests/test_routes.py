@@ -409,3 +409,48 @@ def test_plan_path_inline_replan_with_state_ids_still_passes():
     model = from_plan_dict(plan)
     gate, kind = gates.gate_gateway(model, model.get("aws_route_table.rt"))
     assert gate.passed and kind == "two-way"
+
+
+NAT_IN_GATEWAY_ID_INLINE = BASE + '''
+resource "aws_eip" "e" {}
+resource "aws_nat_gateway" "n" {
+  allocation_id = aws_eip.e.id
+  subnet_id     = aws_subnet.pub.id
+}
+resource "aws_route_table" "rt" {
+  vpc_id = aws_vpc.main.id
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_nat_gateway.n.id
+  }
+}
+'''
+
+NAT_IN_GATEWAY_ID_SEPARATE = BASE + '''
+resource "aws_eip" "e" {}
+resource "aws_nat_gateway" "n" {
+  allocation_id = aws_eip.e.id
+  subnet_id     = aws_subnet.pub.id
+}
+resource "aws_route_table" "rt" { vpc_id = aws_vpc.main.id }
+resource "aws_route" "r" {
+  route_table_id         = aws_route_table.rt.id
+  destination_cidr_block = "0.0.0.0/0"
+  gateway_id             = aws_nat_gateway.n.id
+}
+'''
+
+
+@pytest.mark.parametrize("text", [NAT_IN_GATEWAY_ID_INLINE, NAT_IN_GATEWAY_ID_SEPARATE], ids=["inline", "aws_route"])
+def test_nat_gateway_written_in_gateway_id_is_outbound_only(text):
+    model = model_from_hcl(text).model
+    gate, kind = gates.gate_gateway(model, model.get("aws_route_table.rt"))
+    assert gate.passed and kind == "outbound-only"
+    assert "aws_nat_gateway.n" in gate.detail
+
+
+@pytest.mark.parametrize("text", [LITERAL_AWS_ROUTE, LITERAL_INLINE], ids=["aws_route", "inline"])
+def test_literal_default_target_is_named_in_the_detail(text):
+    model = model_from_hcl(text).model
+    gate, _ = gates.gate_gateway(model, model.get("aws_route_table.rt"))
+    assert "(igw-123)" in gate.detail and "nothing" not in gate.detail
