@@ -1,6 +1,6 @@
 // The Terraform editor: CodeMirror 6 with HCL colouring and a red band over the
 // lines of the block that stops a connection. Bundled by esbuild (see build.mjs).
-import { Annotation, Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField } from "@codemirror/state";
+import { Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField } from "@codemirror/state";
 import type { Extension } from "@codemirror/state";
 import { Decoration, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
 import type { DecorationSet } from "@codemirror/view";
@@ -13,12 +13,12 @@ export type Span = [first: number, last: number]; // 1-based, inclusive, as the 
 export interface CodeEditor {
   view: EditorView;
   getText(): string;
-  setText(text: string): void;
+  showFile(path: string, text: string): void;
+  forget(path: string): void;
   setReadOnly(readOnly: boolean): void;
   highlight(span: Span | null): void;
 }
 
-const fromSetText = Annotation.define<boolean>();
 const setSpan = StateEffect.define<Span | null>();
 const blockedLine = Decoration.line({ class: "cm-blocked" });
 
@@ -60,48 +60,53 @@ export const editorTheme: Extension = EditorView.theme({
   ".cm-activeLineGutter": { backgroundColor: "#131B2B" },
 }, { dark: true });
 
-export function createEditor(parent: HTMLElement, options: { label: string; onChange: (text: string) => void }): CodeEditor {
+export function createEditor(parent: HTMLElement, options: { label: string; onChange: (path: string, text: string) => void }): CodeEditor {
   const accessibility = new Compartment();
-  const undoHistory = new Compartment(); // emptied by setText: undo never goes back past new text
-  const view = new EditorView({
-    parent,
-    state: EditorState.create({
-      doc: "",
+  let readOnly = false;
+  let current: string | null = null; // the path the view shows
+  const states = new Map<string, EditorState>(); // one state per file: its own undo history
+  const newState = (doc: string): EditorState =>
+    EditorState.create({
+      doc,
       extensions: [
         lineNumbers(),
         highlightActiveLine(),
         highlightActiveLineGutter(),
-        undoHistory.of(history()),
+        history(),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         hcl(),
         oneDark,
         Prec.highest(editorTheme),
         EditorView.contentAttributes.of({ "aria-label": options.label }),
-        accessibility.of(access(false)),
+        accessibility.of(access(readOnly)),
         blockedField,
         EditorView.updateListener.of((update) => {
-          // Every document change counts (typing, undo, comment toggle, re-indent...) except setText's own.
-          if (update.docChanged && update.transactions.some((t) => t.docChanged && !t.annotation(fromSetText))) {
-            options.onChange(update.state.doc.toString());
-          }
+          // Every document change counts (typing, undo, comment toggle, re-indent...). Swapping files isn't one.
+          if (update.docChanged && current !== null) options.onChange(current, update.state.doc.toString());
         }),
       ],
-    }),
-  });
+    });
+  const view = new EditorView({ parent, state: newState("") });
   let lastSpan: Span | null = null; // what highlight() last drew, to scroll only on a change
   return {
     view,
     getText: () => view.state.doc.toString(),
-    setText(text) {
-      view.dispatch({
-        changes: { from: 0, to: view.state.doc.length, insert: text },
-        effects: [setSpan.of(null), undoHistory.reconfigure([])],
-        annotations: fromSetText.of(true),
-      });
+    showFile(path, text) {
+      if (current !== null) states.set(current, view.state);
+      const kept = states.get(path);
+      const state = kept && kept.doc.toString() === text ? kept : newState(text);
+      current = path;
+      view.setState(state);
+      // A kept state may still hold an old band, and the access rule can have changed since it was stored.
+      view.dispatch({ effects: [setSpan.of(null), accessibility.reconfigure(access(readOnly))] });
       lastSpan = null;
-      view.dispatch({ effects: undoHistory.reconfigure(history()) });
     },
-    setReadOnly(readOnly) {
+    forget(path) {
+      states.delete(path);
+      if (current === path) current = null;
+    },
+    setReadOnly(value) {
+      readOnly = value;
       view.dispatch({ effects: accessibility.reconfigure(access(readOnly)) });
     },
     highlight(span) {

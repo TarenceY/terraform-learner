@@ -139,7 +139,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 // and re-runs the engine after a pause. Examples are read-only.
 const editor = createEditor($("editor"), {
   label: "Terraform",
-  onChange: (text) => {
+  onChange: (_path, text) => {
     editor.highlight(null); // the engine's lines belong to the old text
     if (page === "yours") {
       saveProject(session(), { "main.tf": text });
@@ -659,7 +659,7 @@ async function openExample(name: Example): Promise<void> {
   if (token !== openToken) return; // another pick came first
   window.clearTimeout(timer); // a run typing scheduled is for the old text
   exampleName = name;
-  editor.setText(text);
+  editor.showFile("main.tf", text);
   extraProbes = [];
   scene = null;
   sceneProject = {};
@@ -678,7 +678,7 @@ function openExampleOrSay(name: Example): void {
 
 // Opens Your Terraform with the draft (nothing, if there is none), editable.
 function openYours(): void {
-  editor.setText(loadProject(session())?.["main.tf"] ?? "");
+  editor.showFile("main.tf", loadProject(session())?.["main.tf"] ?? "");
   textReady = true;
   runNow();
 }

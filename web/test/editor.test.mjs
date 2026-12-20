@@ -12,7 +12,7 @@ function make(text = "", onChange = () => {}) {
   const div = document.createElement("div");
   document.body.appendChild(div);
   const editor = createEditor(div, { label: "Terraform", onChange });
-  if (text) editor.setText(text);
+  if (text) editor.showFile("main.tf", text);
   return { div, editor };
 }
 const blocked = (div) => [...div.querySelectorAll(".cm-line.cm-blocked")].map((l) => l.textContent);
@@ -33,42 +33,86 @@ test("a span highlights exactly its lines", () => {
   assert.deepEqual(blocked(div), []);
 });
 
-test("setText clears the highlight and doesn't call onChange", () => {
+test("showFile clears the highlight and doesn't call onChange", () => {
   let calls = 0;
   const { div, editor } = make("", () => calls++);
-  editor.setText(FIVE);
+  editor.showFile("main.tf", FIVE);
   editor.highlight([1, 1]);
-  editor.setText("x");
+  editor.showFile("main.tf", "x");
   assert.deepEqual(blocked(div), []);
   assert.equal(calls, 0);
 });
 
-test("setText starts a fresh undo history: undo never brings back the text before it", () => {
+test("showFile with new text starts a fresh undo history: undo never brings back the text before it", () => {
   const { editor } = make("first");
-  editor.setText("second");
+  editor.showFile("main.tf", "second");
   editor.view.dispatch({ changes: { from: 0, insert: "z" }, userEvent: "input.type" });
   const undo = () => editor.view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }));
   undo();
   assert.equal(editor.getText(), "second", "undo takes back the typing");
   undo();
   undo();
-  assert.equal(editor.getText(), "second", "but not the text setText put in");
+  assert.equal(editor.getText(), "second", "but not the text showFile put in");
 });
 
 test("typing calls onChange with the new text", () => {
   const seen = [];
-  const { editor } = make("old", (t) => seen.push(t));
+  const { editor } = make("old", (p, t) => seen.push([p, t]));
   editor.view.dispatch({ changes: { from: 0, insert: "z" }, userEvent: "input.type" });
-  assert.deepEqual(seen, ["zold"]);
+  assert.deepEqual(seen, [["main.tf", "zold"]]);
 });
 
-test("a change with no user event (comment toggle) calls onChange; setText doesn't", () => {
+test("a change with no user event (comment toggle) calls onChange; showFile doesn't", () => {
   const seen = [];
-  const { editor } = make("old", (t) => seen.push(t));
+  const { editor } = make("old", (p, t) => seen.push([p, t]));
   editor.view.dispatch({ changes: { from: 0, insert: "# " } });
-  assert.deepEqual(seen, ["# old"]);
-  editor.setText("fresh");
-  assert.deepEqual(seen, ["# old"]);
+  assert.deepEqual(seen, [["main.tf", "# old"]]);
+  editor.showFile("main.tf", "fresh");
+  assert.deepEqual(seen, [["main.tf", "# old"]]);
+});
+
+const undo = (editor) => editor.view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true }));
+const type = (editor, ch) => editor.view.dispatch({ changes: { from: 0, insert: ch }, userEvent: "input.type" });
+
+test("showFile keeps each file's own undo history", () => {
+  const seen = [];
+  const { editor } = make("", (p, t) => seen.push([p, t]));
+  editor.showFile("a.tf", "A");
+  type(editor, "1");
+  editor.showFile("b.tf", "B");
+  type(editor, "2");
+  assert.deepEqual(seen, [["a.tf", "1A"], ["b.tf", "2B"]]);
+  editor.showFile("a.tf", "1A"); // same text: its state, and its undo, come back
+  assert.equal(editor.getText(), "1A");
+  undo(editor);
+  assert.equal(editor.getText(), "A");
+  editor.showFile("b.tf", "2B");
+  undo(editor);
+  assert.equal(editor.getText(), "B");
+});
+
+test("showFile with different text replaces that file's state; forget drops it", () => {
+  const { editor } = make("", () => {});
+  editor.showFile("a.tf", "A");
+  type(editor, "1");
+  editor.showFile("b.tf", "B");
+  editor.showFile("a.tf", "changed elsewhere");
+  assert.equal(editor.getText(), "changed elsewhere");
+  undo(editor);
+  assert.equal(editor.getText(), "changed elsewhere", "no undo into the old state");
+  type(editor, "!");
+  editor.showFile("b.tf", "B");
+  editor.forget("a.tf");
+  editor.showFile("a.tf", "!changed elsewhere");
+  undo(editor);
+  assert.equal(editor.getText(), "!changed elsewhere", "forgotten: fresh history");
+});
+
+test("read-only holds across showFile", () => {
+  const { div, editor } = make("a");
+  editor.setReadOnly(true);
+  editor.showFile("b.tf", "b");
+  assert.equal(div.querySelector(".cm-content").getAttribute("contenteditable"), "false");
 });
 
 test("read-only refuses typing", () => {

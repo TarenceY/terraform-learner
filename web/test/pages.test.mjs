@@ -52,10 +52,10 @@ test("only Examples has the picker, listing the four examples", () => {
   assert.deepEqual(options, ["three-tier", "guarded-db", "nacl-trap", "broken-net"].map((n) => [n, n]));
 });
 
-test("the editor has a main.tf tab, Copy to edit (hidden) and Hide", () => {
+test("the editor has a filebar, Copy to edit (hidden) and Hide", () => {
   for (const html of [page, examplesPage]) {
     assert.match(html, /<div id="editor"/);
-    assert.ok(html.includes("main.tf"));
+    assert.match(html, /<div id="filebar" class="filebar"><\/div>/);
     assert.match(html, /<button type="button" id="copy-to-edit"[^>]*hidden>Copy to edit<\/button>/);
     assert.match(html, /<button type="button" id="toggle-code"/);
     assert.match(html, /<button type="button" id="show-code"[^>]*hidden>/);
