@@ -121,6 +121,15 @@ main.code-hidden .editor { display: none; }
 .notes { background: var(--raised); color: var(--text); padding: 6px 12px; border-radius: 8px; font-size: .8rem; }
 
 /* the toolbar: 3D | 2D, zoom −, +, Fit, Replay, then the legend on the right */
+.start-card {
+  position: absolute; z-index: 2; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: min(420px, calc(100% - 32px)); padding: 24px; text-align: center;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+}
+.start-card[hidden] { display: none; }
+.start-card h2 { margin: 0 0 12px; color: var(--text-strong); font-size: 1.25rem; }
+.start-card p { margin: 0 0 12px; }
+.start-card p:last-child { margin-bottom: 0; }
 .map-toolbar { position: relative; flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .map-mode, .zoom { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; }
 .map-mode button, .zoom button {

@@ -1,11 +1,11 @@
-// One page, Explore, filled in from page.html; the old addresses redirect to it.
+// Two pages, Examples and Your Terraform, filled in from page.html; Home from home.html.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { redirectPage, renderPage } from "../pages.mjs";
+import { explorerPages, renderPage } from "../pages.mjs";
 import { STALE_WORDS } from "../dist/js/words.js";
 import { TOWN_GATE } from "../dist/js/palette.js";
 import { LIGHT } from "../dist/js/look.js";
@@ -14,43 +14,73 @@ import { declared } from "./css.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "..", "dist");
 const template = readFileSync(join(here, "..", "page.html"), "utf8");
-const page = renderPage(template, "abc1234567");
+const EXAMPLES = ["broken-net", "guarded-db", "nacl-trap", "three-tier"];
+const pages = explorerPages(template, "abc1234567", EXAMPLES);
+const page = pages["explore.html"];
+const examplesPage = pages["examples.html"];
 const BRAND = '<h1><a href="index.html" class="brand"><img src="brand/cloudvane-logo.svg" alt="CloudVane" height="32"></a></h1>';
 const FOOTER = "CloudVane shows only what your Terraform can prove: whether traffic is allowed, and where it stops. It doesn't measure load, speed or cost.";
 
-test("Explore is the one page, and it's marked here", () => {
-  assert.ok(page.includes('<a href="explore.html" class="here">Explore</a>'));
-  assert.ok(!page.includes('href="examples.html"'));
+test("each page marks itself in the nav: Home · Examples · Your Terraform", () => {
+  const links = (html) => [...html.match(/<nav aria-label="Sections">([\s\S]*?)<\/nav>/)[1].matchAll(/<a href="([^"]+)"([^>]*)>([^<]+)<\/a>/g)].map((m) => [m[1], m[3], m[2]]);
+  for (const [html, here] of [[page, "Your Terraform"], [examplesPage, "Examples"]]) {
+    const nav = links(html);
+    assert.deepEqual(nav.map((l) => l[1]), ["Home", "Examples", "Your Terraform"]);
+    assert.deepEqual(nav.map((l) => l[0]), ["index.html", "examples.html", "explore.html"]);
+    for (const [, label, attrs] of nav) {
+      assert.equal(attrs.includes('class="here"') && attrs.includes('aria-current="page"'), label === here, label);
+    }
+  }
   assert.ok(!page.includes("<textarea"));
 });
 
 test("the page fills every placeholder and keeps the footer", () => {
-  assert.ok(!page.includes("{{"));
-  assert.ok(page.includes(FOOTER));
+  for (const html of [page, examplesPage]) {
+    assert.ok(!html.includes("{{"));
+    assert.ok(html.includes(FOOTER));
+  }
   assert.throws(() => renderPage("{{NOPE}}", "v"), /unknown placeholder/);
 });
 
-test("the header holds the picker: Your Terraform, then the four examples", () => {
-  const header = page.match(/<header>([\s\S]*?)<\/header>/);
+test("only Examples has the picker, listing the four examples", () => {
+  assert.ok(!page.includes('id="source-pick"'));
+  const header = examplesPage.match(/<header>([\s\S]*?)<\/header>/);
   assert.ok(header, "a header");
-  const select = header[1].match(/<select id="source-pick"[^>]*>([\s\S]*?)<\/select>/);
+  const select = header[1].match(/<select id="source-pick"[^>]*aria-label="Example to show"[^>]*>([\s\S]*?)<\/select>/);
   assert.ok(select, "#source-pick in the header");
   const options = [...select[1].matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(options, [
-    ["yours", "Your Terraform"],
-    ["three-tier", "three-tier"],
-    ["guarded-db", "guarded-db"],
-    ["nacl-trap", "nacl-trap"],
-    ["broken-net", "broken-net"],
-  ]);
+  assert.deepEqual(options, EXAMPLES.map((n) => [n, n]));
 });
 
 test("the editor has a main.tf tab, Copy to edit (hidden) and Hide", () => {
-  assert.match(page, /<div id="editor"/);
-  assert.ok(page.includes("main.tf"));
-  assert.match(page, /<button type="button" id="copy-to-edit"[^>]*hidden>Copy to edit<\/button>/);
-  assert.match(page, /<button type="button" id="toggle-code"/);
-  assert.match(page, /<button type="button" id="show-code"[^>]*hidden>/);
+  for (const html of [page, examplesPage]) {
+    assert.match(html, /<div id="editor"/);
+    assert.ok(html.includes("main.tf"));
+    assert.match(html, /<button type="button" id="copy-to-edit"[^>]*hidden>Copy to edit<\/button>/);
+    assert.match(html, /<button type="button" id="toggle-code"/);
+    assert.match(html, /<button type="button" id="show-code"[^>]*hidden>/);
+  }
+});
+
+test("Your Terraform has the starting card, hidden, linking to examples.html", () => {
+  const card = page.match(/<div id="start-card" class="start-card" hidden>([\s\S]*?)<\/div>/);
+  assert.ok(card, "a hidden start card");
+  assert.ok(page.indexOf('id="start-card"') > page.indexOf('class="map"'), "inside .map");
+  assert.match(card[1], /<h2>Your Terraform<\/h2>/);
+  assert.ok(card[1].includes("New here? See how CloudVane reads a network in the examples."));
+  assert.ok(card[1].includes('<a class="button" href="examples.html">Open examples →</a>'));
+  assert.ok(card[1].includes("Then try your own: paste or type your Terraform into the editor on the left."));
+  assert.ok(!examplesPage.includes('id="start-card"'));
+});
+
+test("the starting card offers no Import folder yet", () => {
+  const card = page.match(/<div id="start-card"[\s\S]*?<\/div>/)[0].replace(/<[^>]+>/g, " ");
+  assert.doesNotMatch(card, /Import/);
+});
+
+test("each page sets its body's data-page", () => {
+  assert.match(page, /<body data-page="yours">/);
+  assert.match(examplesPage, /<body data-page="examples">/);
 });
 
 test("the map toolbar reads 3D, 2D, −, +, Fit, Replay, Legend in that order", () => {
@@ -160,21 +190,20 @@ test("the page loads nothing from other sites", () => {
   assert.doesNotMatch(page, /href="http/);
 });
 
-test("the old examples address goes to Explore, with three-tier picked", () => {
-  const redirect = redirectPage("explore.html", "CloudVane");
-  assert.ok(redirect.includes('<meta http-equiv="refresh" content="0; url=explore.html">'));
-  assert.ok(redirect.includes('<a href="explore.html">'));
-  assert.match(redirect, /<title>CloudVane<\/title>/);
-  assert.ok(!redirect.includes("<script"));
-  const examples = readFileSync(join(dist, "examples.html"), "utf8");
-  assert.ok(examples.includes('content="0; url=explore.html#example=three-tier"'));
-  assert.ok(examples.includes('<a href="explore.html#example=three-tier">'));
-  assert.match(examples, /<title>[^<]*CloudVane[^<]*<\/title>/);
+test("examples.html is a real page, not a redirect", () => {
+  const built = readFileSync(join(dist, "examples.html"), "utf8");
+  assert.doesNotMatch(built, /http-equiv="refresh"/);
+  assert.ok(built.includes('id="source-pick"'));
+  assert.ok(built.includes('<script type="module" src="js/main.js'));
+  assert.match(built, /<title>Examples · CloudVane[^<]*<\/title>/);
+  assert.doesNotMatch(built, /\{\{/);
 });
 
-test("the built Explore page is the template filled in", () => {
+test("the built Your Terraform page is the template filled in", () => {
   const built = readFileSync(join(dist, "explore.html"), "utf8");
-  assert.ok(built.includes('id="source-pick"'));
+  assert.ok(!built.includes('id="source-pick"'));
+  assert.ok(built.includes('id="start-card"'));
+  assert.match(built, /<title>Your Terraform · CloudVane[^<]*<\/title>/);
   assert.doesNotMatch(built, /\{\{/);
 });
 
@@ -213,7 +242,8 @@ test("the legend paints no light-world colour", () => {
 // --- the home page (home.html) ---
 import { glossaryHtml } from "../glossary.mjs";
 const homeTemplate = readFileSync(join(here, "..", "home.html"), "utf8");
-const home = renderPage(homeTemplate, "abc1234567", { MAP: '<svg class="iso home-map"></svg>', GLOSSARY: glossaryHtml() });
+import { navHtml } from "../pages.mjs";
+const home = renderPage(homeTemplate, "abc1234567", { MAP: '<svg class="iso home-map"></svg>', GLOSSARY: glossaryHtml(), NAV: navHtml("home") });
 // the screen-reader brackets are spans of their own; read them as part of the text
 const homeText = home.replace(/<span class="sr-only">([^<]*)<\/span>/g, "$1").replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ");
 const GITHUB = "https://github.com/TarenceY/terraform-learner";
@@ -226,7 +256,7 @@ test("the home page says what the spec says, in order", () => {
     "Open the explorer",
     "Try the three-tier example",
     "No AWS account · nothing is deployed · runs in your browser",
-    "Explore · three-tier",
+    "Examples · three-tier",
     "The three-tier example, drawn by CloudVane.",
     "01", "Paste your Terraform", "02", "See every connection", "03", "Find the line",
     "Every AWS term has a place in town.",
@@ -251,9 +281,9 @@ test("the header has the explorer button", () => {
   assert.ok(header.includes('<a class="button primary" href="explore.html">Open the explorer</a>'));
 });
 
-test("the home buttons go to Explore, and to three-tier", () => {
+test("the home buttons go to Your Terraform, and to three-tier on Examples", () => {
   assert.match(home, /<a class="button primary" href="explore.html">Open the explorer<\/a>/);
-  assert.match(home, /<a class="button" href="explore.html#example=three-tier">Try the three-tier example<\/a>/);
+  assert.match(home, /<a class="button" href="examples.html#three-tier">Try the three-tier example<\/a>/);
 });
 
 test("the footer has the symbol and the source link", () => {
@@ -304,11 +334,14 @@ test("the home page keeps the site's name and footer", () => {
   assert.ok(!home.includes("{{"));
 });
 
-test("Home and Explore link to each other", () => {
-  assert.ok(home.includes('<a href="index.html" class="here">Home</a>'));
-  assert.ok(home.includes('<a href="explore.html">Explore</a>'));
-  assert.ok(page.includes('<a href="index.html">Home</a>'));
-  assert.ok(page.indexOf('href="index.html">Home') < page.indexOf('href="explore.html" class="here">Explore'));
+test("every page links to the other two", () => {
+  const all = { Home: "index.html", Examples: "examples.html", "Your Terraform": "explore.html" };
+  for (const [html, here] of [[home, "Home"], [examplesPage, "Examples"], [page, "Your Terraform"]]) {
+    for (const [label, href] of Object.entries(all)) {
+      assert.ok(html.includes(`<a href="${href}"`) && html.includes(`>${label}</a>`), `${here} links to ${label}`);
+    }
+  }
+  assert.ok(home.includes('<a href="index.html" class="here" aria-current="page">Home</a>'));
 });
 
 test("renderPage fills given values and refuses unknown ones", () => {
