@@ -769,6 +769,9 @@ function runNow(): void {
     fillCustomForm(scene);
   } else {
     setBanner(errorMessage(result.error));
+    // An import's skipped count still belongs on screen when the folder has no servers yet.
+    notes.textContent = importNote ?? "";
+    notes.hidden = !importNote;
   }
   draw();
 }

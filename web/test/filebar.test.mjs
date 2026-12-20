@@ -70,3 +70,9 @@ test("read-only: no + File, no ×", () => {
   assert.equal(root.querySelector(".tab-x"), null);
   assert.equal(root.querySelectorAll('[role="tab"]').length, 2);
 });
+
+test("no bare .chip rule: the glossary swatch must not size the module chips", async () => {
+  const { css } = await import("./css.mjs");
+  const bare = [...css.matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(",").map((s) => s.trim())).filter((s) => s === ".chip");
+  assert.deepEqual(bare, []);
+});
