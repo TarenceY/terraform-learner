@@ -193,3 +193,29 @@ def test_duplicate_variable_local_output_and_resource_refuse():
 def test_tfvars_refusal_has_file_and_line():
     err = _dup({"main.tf": 'variable "a" {}\n', "terraform.tfvars": 'x = 1\na = var.zzz\n'})
     assert (err.file, err.line) == ("terraform.tfvars", 2)
+
+
+def test_same_file_duplicate_resource_names_both_lines():
+    err = _dup({"main.tf": 'resource "aws_vpc" "v" {\n}\n\nresource "aws_vpc" "v" {\n}\n'})
+    assert err.message == "`aws_vpc.v` is declared twice (main.tf line 1, main.tf line 4)."
+    assert (err.file, err.line) == ("main.tf", 4)
+
+
+def test_local_lines_ignore_same_named_nested_attributes():
+    files = {"main.tf": 'resource "aws_vpc" "v" {\n  cidr_block = local.name\n  tags = { name = "x" }\n}\n\n\n\nlocals {\n  name = local.name\n}\n'}
+    err = _dup(files)
+    assert "refers back to itself" in err.message and err.line == 9
+
+
+def test_duplicate_locals_report_their_own_lines():
+    files = {"main.tf": 'resource "aws_vpc" "v" {\n  tags = { x = "y" }\n}\n\n\n\nlocals {\n  x = 1\n}\n\nlocals {\n  x = 2\n}\n'}
+    err = _dup(files)
+    assert err.message == "`local.x` is declared twice (main.tf line 8, main.tf line 12)."
+    assert err.line == 12
+
+
+def test_scanner_skips_strings_comments_and_heredocs():
+    from tfsandbox.hcl import scan_declarations
+    text = 'locals {\n  a = "{"\n  # b = 1\n  c = <<EOT\n  d = 1\nEOT\n  e = 2\n}\n'
+    assert [d for d in scan_declarations(text) if d[0] == "local"] == [
+        ("local", ("a",), 2), ("local", ("c",), 4), ("local", ("e",), 7)]

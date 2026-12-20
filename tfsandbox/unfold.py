@@ -10,8 +10,8 @@ the scope of the instance the resource sits in.
 
 from __future__ import annotations
 
-import re
 from collections import Counter
+from functools import lru_cache
 from typing import Any
 
 from .expr import Unsupported, evaluate
@@ -22,11 +22,11 @@ from .hcl import (
     MissingVar,
     Where,
     _convert_resource,
-    _header_line,
     _labels,
     _unquote,
     refused_value,
     resolve_attr_refs,
+    scan_declarations,
     screen_resource,
     unsupported,
 )
@@ -66,17 +66,15 @@ def _blocks(docs: list[tuple[str, dict]], kind: str):
             yield path, entry
 
 
-def _line_of(text: str, pattern: str, after: int = 0) -> int | None:
-    """The first line number after `after` matching `pattern`."""
-    rx = re.compile(pattern)
-    for number, line in enumerate(text.splitlines(), start=1):
-        if number > after and rx.match(line):
-            return number
-    return None
+@lru_cache(maxsize=256)
+def _scan(text: str):
+    return scan_declarations(text)
 
 
-def _block_pattern(kind: str, name: str) -> str:
-    return r'^\s*' + kind + r'\s+"' + re.escape(name) + '"'
+def _decl_line(files: dict[str, str], file: str, kind: str, labels: tuple[str, ...], nth: int = 0) -> int | None:
+    """The line of the `nth` declaration of `kind` with these labels in `file`."""
+    lines = [n for k, lb, n in _scan(files.get(file, "")) if k == kind and lb == labels]
+    return lines[nth] if nth < len(lines) else None
 
 
 def _duplicate(what: str, first: tuple[str, int | None], second: tuple[str, int | None], dir_: str) -> HclError:
@@ -140,30 +138,30 @@ class _Instance:
             raise _duplicate(what, self.where[key], (file, line), self.dir)
         self.where[key] = (file, line)
 
-    def _line(self, files: dict[str, str], kind: str, name: str, file: str, pattern: str) -> int | None:
+    def _line(self, files: dict[str, str], kind: str, name: str, file: str,
+              decl_kind: str, labels: tuple[str, ...]) -> int | None:
         prior = self.where.get((kind, name))
-        after = (prior[1] or 0) if prior and prior[0] == file else 0
-        return _line_of(files.get(file, ""), pattern, after)
+        return _decl_line(files, file, decl_kind, labels, 1 if prior and prior[0] == file else 0)
 
     def _declare_all(self, files: dict[str, str]) -> None:
         for file, entry in _blocks(self.docs, "variable"):
             for key, body in entry.items():
                 if key != "__is_block__":
                     name = _unquote(key)
-                    line = self._line(files, "var", name, file, _block_pattern("variable", name))
+                    line = self._line(files, "var", name, file, "variable", (name,))
                     self._declare("var", name, file, line)
                     self.variables[name] = body
         for file, entry in _blocks(self.docs, "locals"):
             for key, raw in entry.items():
                 if key != "__is_block__":
-                    line = self._line(files, "local", key, file, r"^\s*" + re.escape(key) + r"\s*=")
+                    line = self._line(files, "local", key, file, "local", (key,))
                     self._declare("local", key, file, line)
                     self.locals[key] = raw
         for file, entry in _blocks(self.docs, "output"):
             for key, body in entry.items():
                 if key != "__is_block__":
                     name = _unquote(key)
-                    line = self._line(files, "output", name, file, _block_pattern("output", name))
+                    line = self._line(files, "output", name, file, "output", (name,))
                     self._declare("output", name, file, line)
                     if "value" in body:
                         self.outputs[name] = body["value"]
@@ -247,7 +245,7 @@ def model_from_files(files: dict[str, str]) -> HclResult:
             try:
                 tfvars[key] = evaluate(raw, _EMPTY)
             except Unsupported as e:
-                line = _line_of(files.get(path, ""), r"^\s*" + re.escape(key) + r"\s*=") or 1
+                line = _decl_line(files, path, "attr", (key,)) or 1
                 raise HclError(
                     "unsupported", f"`{key}` in {path} uses {e.what}, which isn't supported yet.",
                     line=line, file=path, module="",
@@ -293,10 +291,6 @@ def _labels_clash(model: Model) -> set[str]:
     return {r.address for r in instances if counts[label(r)] > 1}
 
 
-def _header(files: dict[str, str], file: str, block_type: str, labels: list[str]) -> int | None:
-    return _header_line(files.get(file, ""), block_type, labels)
-
-
 def _build_children(inst: _Instance, project: Project, files: dict[str, str], stack: list[str]) -> None:
     seen: dict[str, tuple[str, int | None]] = {}
     for file, entry in _blocks(inst.docs, "module"):
@@ -305,8 +299,7 @@ def _build_children(inst: _Instance, project: Project, files: dict[str, str], st
                 continue
             name = _unquote(key)
             address = f"module.{name}"
-            after = seen[name][1] or 0 if name in seen and seen[name][0] == file else 0
-            line = _line_of(files.get(file, ""), _block_pattern("module", name), after)
+            line = _decl_line(files, file, "module", (name,), 1 if name in seen and seen[name][0] == file else 0)
             where = Where(inst.dir, file, line)
             if name in seen:
                 raise _duplicate(f"`{address}`", seen[name], (file, line), inst.dir)
@@ -359,7 +352,7 @@ def _read_instance(
         address = ".".join(["data", *labels])
         raise unsupported(
             f'"data" blocks ({address}) aren\'t supported yet. Paste the resources themselves instead.',
-            Where(inst.dir, file, _header(files, file, "data", labels)), address,
+            Where(inst.dir, file, _decl_line(files, file, "data", tuple(labels))), address,
         )
 
     first_seen: dict[str, tuple[str, int | None]] = {}
@@ -375,13 +368,13 @@ def _read_instance(
                 local_address = f"{type_}.{name}"
                 address = inst.prefix + local_address
                 span = project.spans.get(file, {}).get(local_address)
-                where = Where(inst.dir, file, span[0] if span else None)
-                if address in first_seen:
-                    prior = first_seen[address]
-                    after = (prior[1] or 0) if prior[0] == file else 0
-                    line = _line_of(files.get(file, ""), _block_pattern("resource", type_)[:-1] + r'"\s+"' + re.escape(name) + '"', after)
+                prior = first_seen.get(address)
+                nth = 1 if prior and prior[0] == file else 0
+                line = _decl_line(files, file, "resource", (type_, name), nth) or (span[0] if span else None)
+                where = Where(inst.dir, file, line)
+                if prior:
                     raise _duplicate(f"`{address}`", prior, (file, line), inst.dir)
-                first_seen[address] = (file, where.line)
+                first_seen[address] = (file, line)
                 if not screen_resource(type_, body, address, where):
                     ignored.append(address)
                     continue

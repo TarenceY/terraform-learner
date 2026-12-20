@@ -408,3 +408,114 @@ def resource_spans(text: str) -> dict[str, tuple[int, int]]:
             stack = [["code", 0]]
 
     return spans
+
+
+# ---------------------------------------------------------------------------
+# declaration lines
+# ---------------------------------------------------------------------------
+_BLOCK_HEAD = re.compile(r'^\s*([A-Za-z_][\w-]*)((?:\s+(?:"[^"]*"|[A-Za-z_][\w-]*))*)\s*\{')
+_LABEL = re.compile(r'"([^"]*)"|([A-Za-z_][\w-]*)')
+_ATTR = re.compile(r"^\s*([A-Za-z_][\w-]*)\s*=(?!=)")
+_LOCALS_ONE_LINE = re.compile(r"^\s*locals\s*\{\s*([A-Za-z_][\w-]*)\s*=(?!=)")
+
+
+def scan_declarations(text: str) -> list[tuple[str, tuple[str, ...], int]]:
+    """Every declaration in one file, in order, as (kind, labels, line):
+
+    * a top-level block: `("resource", ("aws_vpc", "v"), 3)` (labels quoted
+      or bare);
+    * a key inside a `locals` block: `("local", ("name",), 8)`;
+    * a top-level attribute (what a `.tfvars` file holds):
+      `("attr", ("name",), 1)`.
+
+    Braces and `#`, `//`, `/* */` comments inside strings, `${}` templates,
+    heredocs and comments don't count, as in `resource_spans`."""
+    found: list[tuple[str, tuple[str, ...], int]] = []
+    depth = 0
+    stack: list[list[Any]] = [["code", 0]]
+    heredoc: str | None = None
+    in_block_comment = False
+    top: str | None = None
+
+    for number, line in enumerate(text.splitlines(), start=1):
+        if heredoc is not None:
+            if line.strip() == heredoc:
+                heredoc = None
+            continue
+        if in_block_comment:
+            end = line.find("*/")
+            if end == -1:
+                continue
+            in_block_comment = False
+            line = " " * (end + 2) + line[end + 2:]
+
+        if len(stack) == 1:
+            if depth == 0:
+                m = _BLOCK_HEAD.match(line)
+                if m:
+                    labels = tuple(a or b for a, b in _LABEL.findall(m.group(2)))
+                    found.append((m.group(1), labels, number))
+                    top = m.group(1)
+                    if top == "locals":
+                        one = _LOCALS_ONE_LINE.match(line)
+                        if one:
+                            found.append(("local", (one.group(1),), number))
+                else:
+                    a = _ATTR.match(line)
+                    if a:
+                        found.append(("attr", (a.group(1),), number))
+            elif depth == 1 and top == "locals":
+                a = _ATTR.match(line)
+                if a:
+                    found.append(("local", (a.group(1),), number))
+
+        i = 0
+        while i < len(line):
+            mode = stack[-1][0]
+            ch = line[i]
+            nxt = line[i + 1] if i + 1 < len(line) else ""
+            if mode == "str":
+                if ch == "\\":
+                    i += 2
+                    continue
+                if ch in "$%" and nxt == "{":
+                    stack.append(["interp", 0])
+                    i += 2
+                    continue
+                if ch == '"':
+                    stack.pop()
+            else:
+                if ch == "#" or (ch == "/" and nxt == "/"):
+                    break
+                if ch == "/" and nxt == "*":
+                    end = line.find("*/", i + 2)
+                    if end == -1:
+                        in_block_comment = True
+                        break
+                    i = end + 2
+                    continue
+                if ch == "<" and nxt == "<" and mode == "code":
+                    m = re.match(r"<<-?([A-Za-z_][A-Za-z0-9_]*)\s*$", line[i:])
+                    if m:
+                        heredoc = m.group(1)
+                        break
+                if ch == '"':
+                    stack.append(["str", 0])
+                elif ch == "{":
+                    if mode == "interp":
+                        stack[-1][1] += 1
+                    else:
+                        depth += 1
+                elif ch == "}":
+                    if mode == "interp":
+                        if stack[-1][1] == 0:
+                            stack.pop()
+                        else:
+                            stack[-1][1] -= 1
+                    else:
+                        depth -= 1
+            i += 1
+
+        if len(stack) == 2 and stack[-1][0] == "str":
+            stack = [["code", 0]]  # an unterminated string must not swallow the file
+    return found
