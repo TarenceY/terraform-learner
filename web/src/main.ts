@@ -17,7 +17,7 @@ import { TRAIN_HALT as CITY_HALT, cityBuildingBox, cityPoint, cityTrain, renderC
 import { layout, routeFor } from "./layout.js";
 import { TRAIN_HALT as PLAIN_HALT, plainBuildingBox, plainTrain, renderPlain } from "./plain.js";
 import { roomModel } from "./room.js";
-import { copyNeedsConfirm, exampleFromHash, hashFor, legacyExampleRedirect, loadDraft, saveDraft, showStartCard, type Example, type Page } from "./sources.js";
+import { copyNeedsConfirm, exampleFromHash, hashFor, legacyExampleRedirect, loadProject, saveProject, showStartCard, type Example, type Page } from "./sources.js";
 import { clearRoom, renderRoom, zoomInto } from "./roomScene.js";
 import { gateDetails, renderPanel } from "./panel.js";
 import { tripEnd, type TripEnd } from "./look.js";
@@ -142,8 +142,8 @@ const editor = createEditor($("editor"), {
   onChange: (text) => {
     editor.highlight(null); // the engine's lines belong to the old text
     if (page === "yours") {
-      saveDraft(session(), text);
-      if (startCard) startCard.hidden = !showStartCard(text);
+      saveProject(session(), { "main.tf": text });
+      if (startCard) startCard.hidden = !showStartCard({ "main.tf": text });
     }
     schedule();
   },
@@ -601,7 +601,7 @@ function showNotes(current: Scene): void {
 function runNow(): void {
   const text = editor.getText();
   if (startCard) {
-    startCard.hidden = !showStartCard(text);
+    startCard.hidden = !showStartCard({ "main.tf": text });
     if (!startCard.hidden) {
       // Blank text: the card stands in for the map. No engine run, no banner, no notes.
       scene = null;
@@ -678,7 +678,7 @@ function openExampleOrSay(name: Example): void {
 
 // Opens Your Terraform with the draft (nothing, if there is none), editable.
 function openYours(): void {
-  editor.setText(loadDraft(session()) ?? "");
+  editor.setText(loadProject(session())?.["main.tf"] ?? "");
   textReady = true;
   runNow();
 }
@@ -689,8 +689,8 @@ async function copyExampleToEdit(): Promise<void> {
   // The address names the example; exampleName lags it while a fetch is out.
   const example = await exampleText(exampleFromHash(location.hash));
   const storage = session();
-  if (copyNeedsConfirm(loadDraft(storage), example) && !window.confirm("Replace your Terraform with this example?")) return;
-  saveDraft(storage, example);
+  if (copyNeedsConfirm(loadProject(storage), { "main.tf": example }) && !window.confirm("Replace your Terraform with this example?")) return;
+  saveProject(storage, { "main.tf": example });
   location.assign("explore.html");
 }
 
