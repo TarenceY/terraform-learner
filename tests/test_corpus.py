@@ -111,10 +111,22 @@ def test_engine_never_crashes_on_corpus():
         _attempt(folder)  # fails, naming the folder, on anything but HclError
 
 
+def check_passing(name: str) -> None:
+    folder = CORPUS / name
+    assert folder.is_dir(), f"{name} is in passing.txt but tests/corpus/{name} doesn't exist"
+    assert snippet_files(folder), f"{name} is in passing.txt but has no .tf or .tfvars files"
+    ok, line = score_snippet(folder)
+    assert ok, f"{name} used to go through and now {line}"
+
+
 def test_passing_snippets_still_pass():
     for name in _passing_names():
-        ok, line = score_snippet(CORPUS / name)
-        assert ok, f"{name} used to go through and now {line}"
+        check_passing(name)
+
+
+def test_passing_guard_rejects_missing_snippet(tmp_path):
+    with pytest.raises(AssertionError, match="doesn't exist"):
+        check_passing("no-such-snippet")
 
 
 def test_new_passes_are_recorded():
