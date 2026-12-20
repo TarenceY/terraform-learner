@@ -11,7 +11,7 @@ provider "aws" {
   skip_region_validation      = true
 }
 
-# The same three-tier network as examples/three-tier, split into two modules:
+# three-tier's town, split into two modules, with a NAT so the private tiers can get out:
 # "network" builds the town (VPC, subnets, gateways, route tables) and "web"
 # puts the security groups and servers in it. One connection stops, in
 # modules/web/main.tf -- open that file to see the red band.

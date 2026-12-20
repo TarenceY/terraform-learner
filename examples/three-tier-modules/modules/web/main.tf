@@ -10,16 +10,15 @@ resource "aws_security_group" "web_sg" {
   }
 }
 
-# app_sg lets only the web tier in, on the app port. The db server is not in
-# web_sg, so its connection to the app stops here.
+# app_sg lets anything inside the VPC reach the app port.
 resource "aws_security_group" "app_sg" {
   name   = "three-tier-app-sg"
   vpc_id = var.vpc_id
   ingress {
-    from_port       = var.app_port
-    to_port         = var.app_port
-    protocol        = "tcp"
-    security_groups = [aws_security_group.web_sg.id]
+    from_port   = var.app_port
+    to_port     = var.app_port
+    protocol    = "tcp"
+    cidr_blocks = [var.vpc_cidr]
   }
   egress {
     from_port   = 0
@@ -29,15 +28,16 @@ resource "aws_security_group" "app_sg" {
   }
 }
 
-# db_sg lets anything inside the VPC reach the database port.
+# db_sg lets only the app tier reach the database port. The web server is not
+# in app_sg, so its connection to the database stops here.
 resource "aws_security_group" "db_sg" {
   name   = "three-tier-db-sg"
   vpc_id = var.vpc_id
   ingress {
-    from_port   = 5432
-    to_port     = 5432
-    protocol    = "tcp"
-    cidr_blocks = [var.vpc_cidr]
+    from_port       = 5432
+    to_port         = 5432
+    protocol        = "tcp"
+    security_groups = [aws_security_group.app_sg.id]
   }
   egress {
     from_port   = 0

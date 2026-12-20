@@ -156,10 +156,16 @@ cd web && npm test
 with `aws_network_acl_rule` and `aws_network_acl_association`, and
 `aws_instance`.
 
-It refuses, with a "not supported yet" message naming the construct and its
-line, anything it can't read truthfully: `count`, `for_each`, `dynamic`
-blocks, modules, data sources, variables, function calls, and resource types
-that change routing or filtering but aren't modelled (for example
+It reads local modules (`source = "./..."`), variables (a value from
+`terraform.tfvars` first, then the `module` block, then the default),
+`locals` and `output`s, and the functions `cidrsubnet`, `concat`, `lookup`,
+`merge` and `tostring`.
+
+It refuses, with a "not supported yet" message naming the construct, the
+file, the line and the module, anything it can't read truthfully: registry
+and git modules, `count`, `for_each`, `dynamic` blocks, `data` blocks,
+conditionals (`a ? b : c`), functions other than those five, and resource
+types that change routing or filtering but aren't modelled (for example
 `aws_route`, `aws_default_network_acl` and VPC peering). Other resource types
 (an S3 bucket, say) are listed as not drawn and otherwise ignored.
 
