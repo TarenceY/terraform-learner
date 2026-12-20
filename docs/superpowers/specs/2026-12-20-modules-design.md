@@ -1,6 +1,6 @@
 # Modules and multi-file projects: design
 
-Date: 2026-12-20. Owner: TarenceY. Status: draft for approval. Builds on the two-page split (`2026-12-20-split-pages-design.md`), which ships first. Branch `claude/modules`. Mockup: `mockups/2026-12-20-modules-tabs-mockup.html` (layout B chosen).
+Date: 2026-12-20. Owner: TarenceY. Status: approved in conversation. Builds on the two-page split (`2026-12-20-split-pages-design.md`), which ships first. Branch `claude/modules`. Mockup: `mockups/2026-12-20-modules-tabs-mockup.html` (layout B chosen).
 
 ## Intent and the why
 
