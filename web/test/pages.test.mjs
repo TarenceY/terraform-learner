@@ -327,6 +327,21 @@ test("the built home page holds the real map", () => {
   assert.doesNotMatch(built, /<script/);
 });
 
+test("step 01 lists what to add, not a single main.tf", () => {
+  assert.ok(homeText.includes("Add your VPC, subnets, route tables, security groups and EC2 instances. Nothing leaves your browser."));
+  assert.ok(!homeText.includes("main.tf"));
+});
+
+test("the steps strip lays out any number of steps in one row from 960px", () => {
+  const css = readFileSync(join(here, "..", "style.css"), "utf8");
+  const wide = css.match(/@media \(min-width: 960px\)\s*\{([\s\S]*?)\n\}/)[1];
+  const rule = wide.match(/\.home-steps\s*\{([^}]*)\}/);
+  assert.ok(rule, ".home-steps in the 960px block");
+  assert.match(rule[1], /grid-auto-flow:\s*column/);
+  assert.match(rule[1], /grid-auto-columns:\s*minmax\(0, 1fr\)/);
+  assert.doesNotMatch(rule[1], /repeat\(3/);
+});
+
 test("the home page stacks to one column under 960px", () => {
   const css = readFileSync(join(here, "..", "style.css"), "utf8");
   const wide = css.match(/@media \(min-width: 960px\)\s*\{([\s\S]*?)\n\}/);

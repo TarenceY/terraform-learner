@@ -76,7 +76,7 @@ The gate panel (a clicked turnstile or fence) and the empty state ("Pick a conne
 
 ### Home
 
-- **Step 01's copy.** "Drop in a `main.tf` with your VPC, subnets, route tables, security groups and EC2 instances." becomes "Paste your Terraform: your VPC, subnets, route tables, security groups and EC2 instances." The second sentence, "Nothing leaves your browser.", stays.
+- **Step 01's copy.** "Drop in a `main.tf` with your VPC, subnets, route tables, security groups and EC2 instances." becomes "Add your VPC, subnets, route tables, security groups and EC2 instances." The second sentence, "Nothing leaves your browser.", stays.
 - **Nothing else changes.**
 - **When modules and file import ship (not now):**
   - the steps strip gains a fourth step about importing files and modules;
