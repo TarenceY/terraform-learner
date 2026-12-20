@@ -93,7 +93,6 @@ def test_lines_carry_file_first_last():
     assert car["blocked"]["lines"] == {"file": "main.tf", "first": 118, "last": 127}
 
 
-@pytest.mark.skip(reason="example added in Task 10")
 def test_stop_lines_name_the_file():
     out = json.loads(run(json.dumps(example_files("three-tier-modules"))))
     car = next(c for c in out["scene"]["cars"] if c["blocked"])

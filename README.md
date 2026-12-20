@@ -34,7 +34,8 @@ never fades.
 
 The site opens on a short **home page** (`index.html`): what CloudVane does,
 a picture of the three-tier example drawn by the real 3D map (made when the
-site is built, so the page runs no script and loads no engine), three steps,
+site is built, so the page runs no script and loads no engine), four steps
+(the last: bring a whole project with your own modules),
 and two ways in: **Open the explorer** and **Try the three-tier example**.
 Home is laid out as a hero, the steps, the AWS terms, and a closing band.
 
@@ -47,16 +48,29 @@ The work happens on two pages, linked in the header as Home · Examples ·
 Your Terraform. Both have the same three columns: the Terraform on the left,
 the map and a connections table in the middle, and a panel on the right.
 
-- **Examples** (`examples.html`) shows one of four examples (three-tier,
-  guarded-db, nacl-trap, broken-net), read-only. Choose one with the picker
+- **Examples** (`examples.html`) shows one of five examples (three-tier,
+  guarded-db, nacl-trap, broken-net, three-tier-modules), read-only. The last
+  is three-tier split into a `network` and a `web` module, with variables,
+  outputs and `terraform.tfvars`; its one stopped connection is in
+  `modules/web/main.tf`. Choose one with the picker
   in the header, or open a link such as `examples.html#nacl-trap`.
   **Copy to edit** opens Your Terraform with that example as your draft, and
   asks first if that would replace a draft you wrote. Old
   `explore.html#example=three-tier` links still work: they forward to
   Examples.
-- **Your Terraform** (`explore.html`) is always editable. Your text is kept
-  for the browser tab, and the map redraws a moment after you stop typing.
-  While it is empty, a starting card points to the examples.
+- **Your Terraform** (`explore.html`) is always editable and holds a whole
+  project, not one file. Module chips run along the top and each module's
+  file tabs sit under them. **Import folder** reads a folder of your own:
+  only `.tf`, `terraform.tfvars` and `*.auto.tfvars` files are kept;
+  `.terraform/`, `.git/` and state files are skipped. **+ File** adds a
+  file. A red dot marks the module and file holding the rule that stops a
+  connection. Your project is kept for the browser tab, and the map redraws
+  a moment after you stop typing. While it is empty, a starting card points
+  to the examples. Local modules (`source = "./..."`), `variable`, `locals`,
+  `output`, `terraform.tfvars` and the functions `cidrsubnet`, `concat`,
+  `lookup`, `merge` and `tostring` are followed. Registry and git modules,
+  `count`, `for_each`, `dynamic`, `data` blocks, conditionals (`a ? b : c`)
+  and any other function are refused, naming the construct, file and line.
 - **The code editor** has HCL colouring. The **Hide** button gives the map
   the editor's room, and **Code** brings it back.
 - **The map** shows your network: VPCs, subnets and servers. A red ✕ marks

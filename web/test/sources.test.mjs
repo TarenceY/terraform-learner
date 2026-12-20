@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { DEFAULT_EXAMPLE, DRAFT_KEY, EXAMPLES, PROJECT_KEY, copyNeedsConfirm, exampleFromHash, hashFor, legacyExampleRedirect, loadProject, saveProject, showStartCard } from "../dist/js/sources.js";
 
 test("constants: the examples, three-tier by default, today's draft key", () => {
-  assert.deepEqual([...EXAMPLES], ["three-tier", "guarded-db", "nacl-trap", "broken-net"]);
+  assert.deepEqual([...EXAMPLES], ["three-tier", "guarded-db", "nacl-trap", "broken-net", "three-tier-modules"]);
   assert.equal(DEFAULT_EXAMPLE, "three-tier");
   assert.equal(DRAFT_KEY, "tfsandbox-draft");
 });

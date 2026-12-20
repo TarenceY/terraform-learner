@@ -42,14 +42,14 @@ test("the page fills every placeholder and keeps the footer", () => {
   assert.throws(() => renderPage("{{NOPE}}", "v"), /unknown placeholder/);
 });
 
-test("only Examples has the picker, listing the four examples", () => {
+test("only Examples has the picker, listing the five examples", () => {
   assert.ok(!page.includes('id="source-pick"'));
   const header = examplesPage.match(/<header>([\s\S]*?)<\/header>/);
   assert.ok(header, "a header");
   const select = header[1].match(/<select id="source-pick"[^>]*aria-label="Example to show"[^>]*>([\s\S]*?)<\/select>/);
   assert.ok(select, "#source-pick in the header");
   const options = [...select[1].matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(options, ["three-tier", "guarded-db", "nacl-trap", "broken-net"].map((n) => [n, n]));
+  assert.deepEqual(options, ["three-tier", "guarded-db", "nacl-trap", "broken-net", "three-tier-modules"].map((n) => [n, n]));
 });
 
 test("the editor has a filebar, Copy to edit (hidden) and Hide", () => {
@@ -90,7 +90,7 @@ test("the build copies each example as a folder with files.json", () => {
   assert.ok(!existsSync(join(dist, "examples", "three-tier.tf")), "no flat copy");
   assert.deepEqual(JSON.parse(readFileSync(join(dir, "files.json"), "utf8")), ["main.tf"]); // the lock file is not kept
   assert.ok(!existsSync(join(dir, ".terraform.lock.hcl")));
-  for (const name of ["guarded-db", "nacl-trap", "broken-net"]) assert.ok(existsSync(join(dist, "examples", name, "files.json")));
+  for (const name of ["guarded-db", "nacl-trap", "broken-net", "three-tier-modules"]) assert.ok(existsSync(join(dist, "examples", name, "files.json")));
 });
 
 test("each page sets its body's data-page", () => {
@@ -266,13 +266,13 @@ test("the home page says what the spec says, in order", () => {
   const lines = [
     "Learn AWS networking with Terraform",
     "See where your AWS traffic stops, and why.",
-    "Paste your Terraform. CloudVane draws your network as a small town, follows every connection the way AWS checks it, and points to the line that blocks one.",
+    "Paste or import your Terraform. CloudVane draws your network as a small town, follows every connection the way AWS checks it, and points to the line that blocks one.",
     "Open the explorer",
     "Try the three-tier example",
     "No AWS account · nothing is deployed · runs in your browser",
     "Examples · three-tier",
     "The three-tier example, drawn by CloudVane.",
-    "01", "Paste your Terraform", "02", "See every connection", "03", "Find the line",
+    "01", "Paste your Terraform", "02", "See every connection", "03", "Find the line", "04", "Bring the whole project",
     "Every AWS term has a place in town.",
     "The AWS name always comes first; the town name helps it stick.",
     "VPC (town)",

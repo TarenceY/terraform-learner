@@ -4,7 +4,7 @@
 
 import type { Project } from "./types.js";
 
-export const EXAMPLES = ["three-tier", "guarded-db", "nacl-trap", "broken-net"] as const;
+export const EXAMPLES = ["three-tier", "guarded-db", "nacl-trap", "broken-net", "three-tier-modules"] as const;
 export type Example = (typeof EXAMPLES)[number];
 export type Page = "yours" | "examples";
 export const DEFAULT_EXAMPLE: Example = "three-tier";
