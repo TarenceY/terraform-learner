@@ -56,17 +56,25 @@ test("a root file marks the root chip", () => {
   assert.equal(root.querySelector(".chip.marked").firstChild.textContent, "root");
 });
 
-test("+ File and × call back, and × deletes by full path", () => {
+test("× deletes by full path", () => {
   const calls = [];
-  const root = bar({ project: MODULES, dir: "modules/web" }, { ...NOOP, addFile: () => calls.push("add"), deleteFile: (p) => calls.push(p) });
-  root.querySelector(".add-file").click();
+  const root = bar({ project: MODULES, dir: "modules/web" }, { ...NOOP, deleteFile: (p) => calls.push(p) });
   root.querySelector(".tab-x").click();
-  assert.deepEqual(calls, ["add", "modules/web/main.tf"]);
+  assert.deepEqual(calls, ["modules/web/main.tf"]);
+});
+
+test("the trailing button (Hide) ends the chip row, or the tab row when there are no chips", () => {
+  const hide = document.createElement("button");
+  const withChips = bar({ project: MODULES, trailing: hide });
+  assert.equal(hide.parentElement, withChips.querySelector(".chips"));
+  assert.equal(hide, withChips.querySelector(".chips").lastElementChild);
+  const plain = bar({ project: { "main.tf": "" }, trailing: hide });
+  assert.equal(hide.parentElement, plain.querySelector(".tabrow"));
+  assert.equal(plain.querySelector(".add-file"), null, "+ File lives in the tools row, not the bar");
 });
 
 test("read-only: no + File, no ×", () => {
   const root = bar({ project: MODULES, readOnly: true });
-  assert.equal(root.querySelector(".add-file"), null);
   assert.equal(root.querySelector(".tab-x"), null);
   assert.equal(root.querySelectorAll('[role="tab"]').length, 2);
 });

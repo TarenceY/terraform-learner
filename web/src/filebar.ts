@@ -9,12 +9,12 @@ export interface FileBarState {
   file: string; // the open file's path
   marked: string | null; // the file holding the rule that stops the selected connection
   readOnly: boolean;
+  trailing?: HTMLElement; // e.g. Hide: ends the first row (the chips, or the tabs when there are no chips)
 }
 
 export interface FileBarHandlers {
   pickDir(dir: string): void;
   pickFile(path: string): void;
-  addFile(): void;
   deleteFile(path: string): void;
 }
 
@@ -55,6 +55,10 @@ export function renderFileBar(root: HTMLElement, s: FileBarState, on: FileBarHan
       if (dir === markedDir) mark(chip);
       chips.append(chip);
     }
+    if (s.trailing) {
+      s.trailing.classList.add("bar-end");
+      chips.append(s.trailing);
+    }
     root.append(chips);
   }
 
@@ -78,6 +82,18 @@ export function renderFileBar(root: HTMLElement, s: FileBarState, on: FileBarHan
     tabs.append(wrap);
   }
   row.append(tabs);
-  if (!s.readOnly) row.append(button("add-file", "+ File", () => on.addFile()));
+  if (dirs.length <= 1 && s.trailing) {
+    s.trailing.classList.add("bar-end");
+    row.append(s.trailing);
+  }
   root.append(row);
+  // the open tab stays in view in a row that scrolls sideways
+  const open = tabs.querySelector<HTMLElement>('[aria-selected="true"]');
+  if (open) {
+    const wrap = open.parentElement as HTMLElement;
+    const left = wrap.offsetLeft;
+    const right = left + wrap.offsetWidth;
+    if (right > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = right - tabs.clientWidth;
+    if (left < tabs.scrollLeft) tabs.scrollLeft = left;
+  }
 }

@@ -76,12 +76,17 @@ test("Your Terraform has the starting card, hidden, linking to examples.html", (
 test("Your Terraform's starting card offers Import folder", () => {
   const card = page.match(/<div id="start-card"[\s\S]*?<\/div>/)[0];
   assert.match(card, /<button type="button" id="import-folder"[^>]*>Import folder<\/button>/);
-  assert.match(page, /<button type="button" id="import-folder-bar"[^>]*>Import folder<\/button>/);
+  const tools = page.match(/<div id="editor-tools"[\s\S]*?<\/div>/)[0];
+  assert.match(tools, /<button type="button" id="import-folder-bar"[^>]*>Import folder<\/button>/);
+  assert.match(tools, /<button type="button" id="add-file-bar"[^>]*>\+ File<\/button>/);
+  const head = page.match(/<div class="editor-head">[\s\S]*?<\/div>\s*<div id="read-only-note"/)[0];
+  assert.doesNotMatch(head, /Import folder/);
+  assert.ok(page.indexOf('id="editor-tools"') > page.indexOf('id="editor"'), "tools row sits below the code");
   assert.match(page, /<input type="file" id="import-input" webkitdirectory multiple hidden>/);
 });
 
 test("Examples has no Import folder", () => {
-  assert.doesNotMatch(examplesPage, /Import folder|import-input/);
+  assert.doesNotMatch(examplesPage, /Import folder|import-input|editor-tools|add-file-bar/);
 });
 
 test("the build copies each example as a folder with files.json", () => {

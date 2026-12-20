@@ -39,20 +39,23 @@ const START_CARD = `<div id="start-card" class="start-card" hidden>
         <p>Or bring a whole project: <button type="button" id="import-folder" class="button">Import folder</button></p>
       </div>`;
 
-// Your Terraform's file bar also has Import folder, and both buttons share the hidden folder picker.
-const IMPORT_BAR = `<button type="button" id="import-folder-bar" class="import-folder">Import folder</button>
-        <input type="file" id="import-input" webkitdirectory multiple hidden>`;
+// Your Terraform's tools row (under the code) has Import folder and + File; Import folder shares the hidden picker with the starting card's button.
+const TOOLS_ROW = `<div id="editor-tools" class="editor-tools">
+        <button type="button" id="import-folder-bar" class="import-folder">Import folder</button>
+        <button type="button" id="add-file-bar" class="add-file">+ File</button>
+        <input type="file" id="import-input" webkitdirectory multiple hidden>
+      </div>`;
 
 // Both explorer pages from page.html: Your Terraform (explore.html) and Examples.
 export function explorerPages(template, version, examples) {
   return {
     "explore.html": renderPage(template, version, {
       PAGE: "yours", TITLE: "Your Terraform · CloudVane: see where your traffic stops",
-      NAV: navHtml("yours"), PICKER: "", START_CARD, IMPORT: IMPORT_BAR,
+      NAV: navHtml("yours"), PICKER: "", START_CARD, TOOLS: TOOLS_ROW,
     }),
     "examples.html": renderPage(template, version, {
       PAGE: "examples", TITLE: "Examples · CloudVane: see where your traffic stops",
-      NAV: navHtml("examples"), PICKER: pickerHtml(examples), START_CARD: "", IMPORT: "",
+      NAV: navHtml("examples"), PICKER: pickerHtml(examples), START_CARD: "", TOOLS: "",
     }),
   };
 }

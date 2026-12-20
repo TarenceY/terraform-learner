@@ -267,7 +267,7 @@ function renderBar(): void {
   const marked = selectedCar()?.blocked?.lines?.file ?? null;
   renderFileBar(
     filebar,
-    { project, dir, file: openPath, marked, readOnly: page === "examples" },
+    { project, dir, file: openPath, marked, readOnly: page === "examples", trailing: toggleCode },
     {
       pickDir(d) {
         const name = filesIn(project, d)[0];
@@ -280,7 +280,6 @@ function renderBar(): void {
         renderBar();
         highlightNow();
       },
-      addFile: () => showAddFile(true),
       deleteFile: removeFile,
     },
   );
@@ -293,7 +292,8 @@ addRow.hidden = true;
 addRow.innerHTML = '<label>New file name <input type="text" class="add-file-name" size="22" spellcheck="false" autocomplete="off"></label> <button type="submit">Add</button> <button type="button" class="add-file-cancel">Cancel</button> <span class="add-file-error" role="alert"></span>';
 const addName = addRow.querySelector<HTMLInputElement>(".add-file-name") as HTMLInputElement;
 const addError = addRow.querySelector<HTMLElement>(".add-file-error") as HTMLElement;
-if (page === "yours") filebar.closest(".editor-head")?.insertAdjacentElement("afterend", addRow);
+if (page === "yours") document.getElementById("editor-tools")?.insertAdjacentElement("beforebegin", addRow);
+document.getElementById("add-file-bar")?.addEventListener("click", () => showAddFile(true));
 
 function showAddFile(show: boolean): void {
   addRow.hidden = !show;
