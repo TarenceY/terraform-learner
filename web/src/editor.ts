@@ -80,6 +80,11 @@ export function createEditor(parent: HTMLElement, options: { label: string; onCh
         EditorView.contentAttributes.of({ "aria-label": options.label }),
         accessibility.of(access(readOnly)),
         blockedField,
+        // Dropped files are the page's to import, never CodeMirror's to read into the text.
+        EditorView.domEventHandlers({
+          drop: (event) => (event.dataTransfer?.files?.length ?? 0) > 0,
+          dragover: (event) => (event.dataTransfer?.types ?? []).includes("Files"),
+        }),
         EditorView.updateListener.of((update) => {
           // Every document change counts (typing, undo, comment toggle, re-indent...). Swapping files isn't one.
           if (update.docChanged && current !== null) options.onChange(current, update.state.doc.toString());

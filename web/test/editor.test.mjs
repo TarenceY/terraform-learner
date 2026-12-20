@@ -206,3 +206,15 @@ test("the active line and its gutter cell are marked", () => {
   assert.ok(div.querySelector(".cm-activeLine"), "active line");
   assert.ok(div.querySelector(".cm-activeLineGutter"), "active line gutter");
 });
+
+test("dropping files on the editor never puts their text in the document", () => {
+  const changes = [];
+  const { div, editor } = make("keep", (p, t) => changes.push(t));
+  const drop = new Event("drop", { bubbles: true, cancelable: true });
+  const file = { name: "terraform.tfstate", text: async () => "SECRET" };
+  Object.defineProperty(drop, "dataTransfer", { value: { files: [file], types: ["Files"], getData: () => "" } });
+  div.querySelector(".cm-content").dispatchEvent(drop);
+  assert.equal(editor.getText(), "keep");
+  assert.deepEqual(changes, []);
+  assert.equal(drop.defaultPrevented, true);
+});

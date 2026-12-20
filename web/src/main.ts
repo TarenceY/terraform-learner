@@ -109,7 +109,7 @@ let exampleName: Example | null = null; // the example shown (null on Your Terra
 let project: Project = { "main.tf": "" };
 let dir = "";
 let openPath = "main.tf";
-let revealedFor: string | null = null; // the selected trip whose stopping file was last opened
+let revealPending = false; // a stop was just picked: open the file holding its rule once a current run is in
 let importNote: string | null = null; // "Skipped N files..." after an import
 // A pick waits for its text to arrive; a later pick wins over an earlier one.
 let openToken = 0;
@@ -245,14 +245,22 @@ function openFile(path: string): void {
   openPath = path in project ? path : firstPath(project);
   dir = dirOf(openPath);
   editor.showFile(openPath, project[openPath] ?? "");
+  renderBar(); // the bar matches the editor even while the engine loads
 }
 
-// A newly selected stopped connection opens the file holding its rule, in that file's module.
+// Picking a stopped connection (the stop on the map, or its row) opens the file
+// holding its rule, in that file's module, every time. It waits (stays pending)
+// while the run on screen is of older text.
 function revealStop(): void {
-  if (view.selected === revealedFor) return;
-  revealedFor = view.selected;
+  if (!revealPending) return;
+  if (view.selected === null) {
+    revealPending = false;
+    return;
+  }
+  if (!sameProject(sceneProject, project)) return;
+  revealPending = false;
   const file = selectedCar()?.blocked?.lines?.file;
-  if (file && file in project && file !== openPath && sameProject(sceneProject, project)) openFile(file);
+  if (file && file in project) openFile(file);
 }
 
 function renderBar(): void {
@@ -359,6 +367,7 @@ function drawAll(): void {
     view.filter ? filterTrips(view.filter, current) : null,
     (id) => {
       view = selectTrip(view, id);
+      revealPending = true;
       draw();
     },
     () => {
@@ -438,6 +447,7 @@ function drawMap(): void {
     },
     onStopClick: (ids) => {
       view = clickStop(view, ids);
+      revealPending = true;
       draw();
     },
     onInspect: (target) => {
@@ -798,7 +808,6 @@ async function openExample(name: Example): Promise<void> {
   exampleName = name;
   project = files;
   openFile(firstPath(project));
-  revealedFor = null;
   extraProbes = [];
   scene = null;
   sceneProject = {};
@@ -857,7 +866,6 @@ async function importFrom(read: () => Promise<Imported>): Promise<void> {
   saveProject(session(), project);
   openFile(firstPath(project));
   showAddFile(false);
-  revealedFor = null;
   extraProbes = [];
   scene = null;
   sceneProject = {};
@@ -969,6 +977,7 @@ function init(): void {
       ...extraProbes.filter((p) => !(p.source === probe.source && p.destination === probe.destination && p.port === probe.port)),
     ];
     view = pickTrip(view, `${probe.source}>${probe.destination}:${probe.port}`);
+    revealPending = true;
     runNow();
   });
   draw();
