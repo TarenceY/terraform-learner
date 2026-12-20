@@ -74,6 +74,14 @@ class Verdict:
         return None
 
 
+def _clause(detail: str) -> str:
+    """A gate's detail carried on mid-sentence: first letter lower-cased,
+    unless it starts an acronym ("VPC")."""
+    if len(detail) > 1 and detail[0].isupper() and not detail[1].isupper():
+        return detail[0].lower() + detail[1:]
+    return detail
+
+
 # ---------------------------------------------------------------------------
 # GATE 1 -- which subnet does this instance sit in?
 # ---------------------------------------------------------------------------
@@ -84,7 +92,7 @@ def gate_subnet(model: Model, instance: Resource) -> tuple[Gate, Resource | None
             Gate(
                 "Subnet",
                 False,
-                "instance has no subnet_id reference",
+                "The instance has no subnet_id reference",
                 fix=f"Set subnet_id on {instance.address} to attach it to a subnet.",
                 subject=instance.address,
             ),
@@ -97,7 +105,7 @@ def gate_subnet(model: Model, instance: Resource) -> tuple[Gate, Resource | None
             Gate(
                 "Subnet",
                 False,
-                f"subnet_id references {subnet_address}, which is not in this plan",
+                f"subnet_id references {subnet_address}, which isn't in this plan",
                 fix=f"Fix the subnet_id reference on {instance.address}, or add the missing subnet.",
                 subject=instance.address,
             ),
@@ -105,7 +113,7 @@ def gate_subnet(model: Model, instance: Resource) -> tuple[Gate, Resource | None
         )
 
     az = subnet.values.get("availability_zone", "?")
-    return Gate("Subnet", True, f"sits in {subnet.address} ({az})", subject=instance.address), subnet
+    return Gate("Subnet", True, f"Sits in {subnet.address} ({az})", subject=instance.address), subnet
 
 
 # ---------------------------------------------------------------------------
@@ -123,7 +131,7 @@ def gate_route_table(model: Model, subnet: Resource) -> tuple[Gate, Resource | N
             Gate(
                 "Route table",
                 False,
-                "no route table associated -- falls back to the VPC main route "
+                "No route table associated, so it falls back to the VPC's main route "
                 "table, which has no internet route by default",
                 fix=(
                     f"Add an aws_route_table_association linking {subnet.address} "
@@ -141,7 +149,7 @@ def gate_route_table(model: Model, subnet: Resource) -> tuple[Gate, Resource | N
             Gate(
                 "Route table",
                 False,
-                f"{associations[0].address} does not reference a route_table_id",
+                f"{associations[0].address} doesn't reference a route_table_id",
                 fix=f"Set route_table_id on {associations[0].address}.",
                 subject=associations[0].address,
             ),
@@ -149,7 +157,7 @@ def gate_route_table(model: Model, subnet: Resource) -> tuple[Gate, Resource | N
         )
 
     return (
-        Gate("Route table", True, f"governed by {route_table.address}", subject=route_table.address),
+        Gate("Route table", True, f"Governed by {route_table.address}", subject=route_table.address),
         route_table,
     )
 
@@ -169,7 +177,7 @@ def gate_default_route(model: Model, route_table: Resource) -> tuple[Gate, dict[
             Gate(
                 "Default route",
                 False,
-                "no 0.0.0.0/0 route",
+                "No 0.0.0.0/0 route",
                 fix=(
                     f'Add a route in {route_table.address} with cidr_block = "0.0.0.0/0" '
                     f"pointing at an internet gateway or NAT gateway."
@@ -196,7 +204,7 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
 
     if target and target.startswith("aws_internet_gateway."):
         return (
-            Gate("Gateway", True, f"{target} -- internet gateway (two-way)", subject=route_table.address),
+            Gate("Gateway", True, f"Routes to {target}, an internet gateway (two-way)", subject=route_table.address),
             "two-way",
         )
 
@@ -207,8 +215,8 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
                 Gate(
                     "Gateway",
                     False,
-                    f'{target} is a NAT gateway with connectivity_type = "private" -- '
-                    f"it can reach other VPC traffic but not the internet",
+                    f'{target} has connectivity_type = "private", so it can reach other '
+                    f"networks but not the internet",
                     fix=(
                         f'Use connectivity_type = "public" on {target}, or route '
                         f"through an internet gateway instead."
@@ -218,7 +226,7 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
                 None,
             )
         return (
-            Gate("Gateway", True, f"{target} -- NAT gateway (outbound only)", subject=route_table.address),
+            Gate("Gateway", True, f"Routes to {target}, a NAT gateway (outbound only)", subject=route_table.address),
             "outbound-only",
         )
 
@@ -226,7 +234,7 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
         Gate(
             "Gateway",
             False,
-            f"default route does not point at a usable gateway ({target or 'nothing'})",
+            f"The 0.0.0.0/0 route doesn't point at a usable gateway ({target or 'nothing'})",
             fix=f"Point the 0.0.0.0/0 route on {route_table.address} at an aws_internet_gateway or aws_nat_gateway.",
             subject=route_table.address,
         ),
@@ -246,7 +254,7 @@ def gate_security_group(model: Model, instance: Resource, port: int, protocol: s
         return Gate(
             "Security group",
             False,
-            "no security group attached",
+            "No security group attached",
             fix=f"Attach a security group to {instance.address} via vpc_security_group_ids.",
             subject=instance.address,
         )
@@ -269,7 +277,7 @@ def gate_security_group(model: Model, instance: Resource, port: int, protocol: s
     return Gate(
         "Security group",
         False,
-        "egress too narrow",
+        f"No egress rule allows {protocol} port {port} to 0.0.0.0/0",
         fix=(
             f"Add an egress rule on {', '.join(sg_addresses)} allowing "
             f"{protocol} port {port} to 0.0.0.0/0."
@@ -333,7 +341,7 @@ def gate_nacl(
     """
     nacl = find_nacl(model, subnet)
     if nacl is None:
-        return Gate(name, True, f"{subnet.address} uses the VPC default NACL, which allows all traffic")
+        return Gate(name, True, f"{subnet.address} uses the VPC's default network ACL, which allows all traffic")
 
     proto = normalize_protocol(protocol)
     if initiator:
@@ -349,7 +357,7 @@ def gate_nacl(
     return Gate(
         name,
         True,
-        f"{nacl.address} allows the request on port {port} and the reply on 1024-65535",
+        f"{nacl.address} allows the request on port {port} and the reply on 1024–65535",
         subject=nacl.address,
     )
 
@@ -371,7 +379,7 @@ def _nacl_leg_gate(
     if allowed:
         return None
     peer_label = "the internet" if peer == INTERNET else (peer or "an unknown address")
-    ports = f"port {lo}" if lo == hi else f"ports {lo}-{hi}"
+    ports = f"port {lo}" if lo == hi else f"ports {lo}–{hi}"
     towards = "to" if direction == "egress" else "from"
     if rule is not None:
         why = f"{direction} rule {rule['rule_no']} denies {proto} {ports} {towards} {peer_label}"
@@ -379,17 +387,17 @@ def _nacl_leg_gate(
         why = f"no {direction} rule allows {proto} {ports} {towards} {peer_label} (implicit deny)"
     if leg == "reply":
         fix = (
-            f"Add an {direction} rule to {nacl.address} allowing {proto} 1024-65535 "
-            f"{towards} {peer_label}, numbered below any deny that matches. NACLs are "
+            f"Add an {direction} rule to {nacl.address} allowing {proto} ports 1024–65535 "
+            f"{towards} {peer_label}, numbered below any deny that matches. Network ACLs are "
             f"stateless, so the reply needs its own rule; AWS recommends the whole "
-            f"1024-65535 range because the reply port depends on the client's operating system."
+            f"1024–65535 range because the reply port depends on the client's operating system."
         )
     else:
         fix = (
             f"Add an {direction} rule to {nacl.address} allowing {proto} {ports} "
             f"{towards} {peer_label}, numbered below any deny that matches."
         )
-    return Gate(name, False, f"{leg} blocked: {why}", fix=fix, subject=nacl.address)
+    return Gate(name, False, f"{leg.capitalize()} blocked: {why}", fix=fix, subject=nacl.address)
 
 
 def _first_match_allows(
@@ -474,7 +482,7 @@ def gate_nat_subnet_route(model: Model, nat: Resource) -> Gate:
     if subnet is None:
         detail = f"{nat.address} has no subnet" if not subnet_address else (
             f"{nat.address} has no subnet: subnet_id references {subnet_address}, "
-            f"which is not in this plan"
+            f"which isn't in this plan"
         )
         return Gate(name, False, detail, fix=fix, subject=nat.address)
 
@@ -484,13 +492,14 @@ def gate_nat_subnet_route(model: Model, nat: Resource) -> Gate:
     if inner.passed:
         inner, kind = gate_gateway(model, route_table)
         if inner.passed and kind != "two-way":
-            inner = Gate("Gateway", False, f"its default route is {inner.detail}")
+            target = model.ref(route_table.address, "route")
+            inner = Gate("Gateway", False, f"its 0.0.0.0/0 route goes to {target}, a NAT gateway, not an internet gateway")
     if not inner.passed:
         subject = route_table.address if route_table is not None else subnet.address
         return Gate(
             name,
             False,
-            f"{nat.address}'s subnet {subnet.address} has no route to an internet gateway: {inner.detail}",
+            f"{nat.address}'s subnet {subnet.address} has no route to an internet gateway: {_clause(inner.detail)}",
             fix=fix,
             subject=subject,
         )
@@ -515,7 +524,7 @@ def gate_nat_subnet_nacl(
 
     nacl = find_nacl(model, subnet)
     if nacl is None:
-        return Gate(name, True, f"{subnet.address} uses the VPC default NACL, which allows all traffic")
+        return Gate(name, True, f"{subnet.address} uses the VPC's default network ACL, which allows all traffic")
 
     proto = normalize_protocol(protocol)
     legs = [
@@ -532,8 +541,8 @@ def gate_nat_subnet_nacl(
     return Gate(
         name,
         True,
-        f"{nacl.address} lets the trip through {nat.address}'s subnet: request on port {port}, "
-        f"reply on 1024-65535, both ways",
+        f"{nacl.address} lets the traffic through {nat.address}'s subnet: request on port {port}, "
+        f"reply on 1024–65535, both ways",
         subject=nacl.address,
     )
 
@@ -552,7 +561,7 @@ def gate_same_vpc(model: Model, src_subnet: Resource, dst_subnet: Resource) -> G
         return Gate(
             "Same VPC",
             True,
-            f"both subnets are in {src_vpc}; the VPC's local route connects them",
+            f"Both subnets are in {src_vpc}, joined by the VPC's local route",
             subject=dst_subnet.address,
         )
     if not src_vpc or not dst_vpc:
@@ -560,7 +569,7 @@ def gate_same_vpc(model: Model, src_subnet: Resource, dst_subnet: Resource) -> G
         return Gate(
             "Same VPC",
             False,
-            f"can't tell which VPC {missing} is in (no vpc_id reference)",
+            f"Can't tell which VPC {missing} is in (no vpc_id reference)",
             fix=f"Set vpc_id on {missing} to reference its aws_vpc.",
             subject=dst_subnet.address,
         )
@@ -570,7 +579,7 @@ def gate_same_vpc(model: Model, src_subnet: Resource, dst_subnet: Resource) -> G
         f"{src_subnet.address} is in {src_vpc} but {dst_subnet.address} is in {dst_vpc}",
         fix=(
             "Traffic between VPCs needs VPC peering or a transit gateway, "
-            "which tfsandbox does not support yet."
+            "which CloudVane doesn't support yet."
         ),
         subject=dst_subnet.address,
     )
@@ -608,7 +617,7 @@ def _sg_gate(
         return Gate(
             name,
             False,
-            "no security group attached",
+            "No security group attached",
             fix=f"Attach a security group to {owner.address} via vpc_security_group_ids.",
             subject=owner.address,
         )
@@ -636,7 +645,7 @@ def _sg_gate(
     return Gate(
         name,
         False,
-        f"no {direction} rule on {', '.join(owner_groups)} allows {proto} port {port} "
+        f"No {direction} rule on {', '.join(owner_groups)} allows {proto} port {port} "
         f"{towards} {peer.address}{cidr_note}",
         fix=(
             f"Add an {direction} rule on {owner_groups[0]} allowing {proto} port {port} "

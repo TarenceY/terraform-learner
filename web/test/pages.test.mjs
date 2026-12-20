@@ -7,12 +7,16 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { redirectPage, renderPage } from "../pages.mjs";
 import { STALE_WORDS } from "../dist/js/words.js";
+import { TOWN_GATE } from "../dist/js/palette.js";
+import { LIGHT } from "../dist/js/look.js";
+import { declared } from "./css.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "..", "dist");
 const template = readFileSync(join(here, "..", "page.html"), "utf8");
 const page = renderPage(template, "abc1234567");
-const FOOTER = "Shows only what your Terraform can prove: whether traffic is allowed, and where it stops. It doesn't measure load, speed or cost.";
+const BRAND = '<h1><a href="index.html" class="brand"><img src="brand/cloudvane-logo.svg" alt="CloudVane" height="32"></a></h1>';
+const FOOTER = "CloudVane shows only what your Terraform can prove: whether traffic is allowed, and where it stops. It doesn't measure load, speed or cost.";
 
 test("Explore is the one page, and it's marked here", () => {
   assert.ok(page.includes('<a href="explore.html" class="here">Explore</a>'));
@@ -109,17 +113,36 @@ test("compiled scripts use no leftover words in their strings", () => {
 
 test("the site is called CloudVane", () => {
   assert.match(page, /<title>[^<]*CloudVane[^<]*<\/title>/);
-  assert.match(page, /<h1>CloudVane<\/h1>/);
+  assert.ok(page.includes(BRAND));
+});
+
+test("every page has the favicon", () => {
+  const icon = '<link rel="icon" href="favicon.svg" type="image/svg+xml">';
+  assert.ok(page.includes(icon));
+  assert.ok(home.includes(icon));
+});
+
+test("the header's logo is the brand file, unchanged", () => {
+  for (const html of [page, home]) {
+    const img = html.match(/<header>[\s\S]*?<img ([^>]*)>/)[1];
+    assert.match(img, /src="brand\/cloudvane-logo\.svg"/);
+    assert.match(img, /alt="CloudVane"/);
+    assert.match(img, /height="32"/);
+  }
+  assert.equal(
+    readFileSync(join(dist, "brand", "cloudvane-logo.svg"), "utf8"),
+    readFileSync(join(here, "..", "..", "docs", "brand", "cloudvane-logo.svg"), "utf8"),
+  );
 });
 
 test("the legend keeps its six rows", () => {
   const legend = page.match(/<details class="legend">([\s\S]*?)<\/details>/);
   assert.ok(legend, "a collapsible legend");
   assert.equal(legend[1].match(/<div><svg /g).length, 6);
-  for (const words of ["Internet gateway (town gate)", "Two-way road", "One-way road (NAT gateway)", "Low fence", "Fence + guard", "Turnstile lights"]) {
+  for (const words of ["Internet gateway (town gate)", "Two-way road", "One-way road (NAT gateway)", "Low fence", "Fence and guard", "Turnstile lights"]) {
     assert.ok(legend[1].includes(`<b>${words}</b>`), words);
   }
-  const fenceRow = legend[1].split("<div>").find((row) => row.includes("<b>Fence + guard</b>"));
+  const fenceRow = legend[1].split("<div>").find((row) => row.includes("<b>Fence and guard</b>"));
   assert.ok(fenceRow.includes("network ACL (fence)"), fenceRow);
 });
 
@@ -155,29 +178,65 @@ test("the built Explore page is the template filled in", () => {
   assert.doesNotMatch(built, /\{\{/);
 });
 
-test("the legend's turnstile swatch matches the map: white box, slate outline", () => {
+test("the legend's swatches match the map", () => {
   const legend = page.match(/<details class="legend">([\s\S]*?)<\/details>/)[1];
-  const row = legend.split("<div>").find((r) => r.includes("<b>Turnstile lights</b>"));
-  const box = row.match(/<rect [^>]*>/)[0];
-  assert.match(box, /fill="#ffffff"/);
-  assert.match(box, /stroke="#334155"/);
+  const rowOf = (words) => legend.split("<div>").find((r) => r.includes(`<b>${words}</b>`));
+  const attr = (tag, name) => tag.match(new RegExp(`${name}="([^"]+)"`))[1];
+  const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+  const turn = rowOf("Turnstile lights");
+  const box = turn.match(/<rect [^>]*>/)[0];
+  assert.ok(same(attr(box, "fill"), declared("svg.iso .turnstile-box", "fill")), box);
+  assert.ok(same(attr(box, "stroke"), declared("svg.iso .turnstile-box", "stroke")), box);
+  const lamps = [...turn.matchAll(/<circle [^>]*>/g)].map((m) => attr(m[0], "fill"));
+  assert.deepEqual(lamps, [LIGHT.anything.colour, LIGHT.nothing.colour]);
+  for (const m of turn.matchAll(/<text [^>]*>/g)) assert.ok(same(attr(m[0], "fill"), "#0A0E17"), m[0]);
+
+  const igw = rowOf("Internet gateway (town gate)");
+  assert.ok(same(attr(igw.match(/<path [^>]*>/)[0], "stroke"), declared("svg.iso .road.igw .road-bed", "stroke")));
+  const faces = Object.values(TOWN_GATE).map((c) => c.toLowerCase());
+  const gateRects = [...igw.matchAll(/<rect [^>]*>/g)].map((m) => attr(m[0], "fill").toLowerCase());
+  assert.equal(gateRects.length, 3);
+  for (const f of gateRects) assert.ok(faces.includes(f), f);
+
+  const local = rowOf("Two-way road");
+  assert.ok(same(attr(local.match(/<path [^>]*>/)[0], "stroke"), declared("svg.iso .road.local .road-bed", "stroke")));
+  const nat = rowOf("One-way road (NAT gateway)");
+  assert.ok(same(attr(nat.match(/<path [^>]*>/)[0], "stroke"), declared("svg.iso .road.nat .road-bed", "stroke")));
+});
+
+test("the legend paints no light-world colour", () => {
+  const legend = page.match(/<details class="legend">([\s\S]*?)<\/details>/)[1];
+  assert.doesNotMatch(legend, /#ffffff|#fff\b|#0e7490|#6d28d9|#334155/i);
 });
 
 // --- the home page (home.html) ---
+import { glossaryHtml } from "../glossary.mjs";
 const homeTemplate = readFileSync(join(here, "..", "home.html"), "utf8");
-const home = renderPage(homeTemplate, "abc1234567", { MAP: '<svg class="iso home-map"></svg>' });
-const homeText = home.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+const home = renderPage(homeTemplate, "abc1234567", { MAP: '<svg class="iso home-map"></svg>', GLOSSARY: glossaryHtml() });
+// the screen-reader brackets are spans of their own; read them as part of the text
+const homeText = home.replace(/<span class="sr-only">([^<]*)<\/span>/g, "$1").replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ");
+const GITHUB = "https://github.com/TarenceY/terraform-learner";
 
 test("the home page says what the spec says, in order", () => {
   const lines = [
-    "For students learning Terraform on AWS",
-    "See whether your AWS network lets traffic through, and why not.",
+    "Learn AWS networking with Terraform",
+    "See where your AWS traffic stops, and why.",
+    "Paste your Terraform. CloudVane draws your network as a small town, follows every connection the way AWS checks it, and points to the line that blocks one.",
     "Open the explorer",
     "Try the three-tier example",
-    "No AWS account needed · nothing is deployed · runs in your browser",
-    "Paste your Terraform",
-    "See every connection",
-    "Find the line",
+    "No AWS account · nothing is deployed · runs in your browser",
+    "Explore · three-tier",
+    "The three-tier example, drawn by CloudVane.",
+    "01", "Paste your Terraform", "02", "See every connection", "03", "Find the line",
+    "Every AWS term has a place in town.",
+    "The AWS name always comes first; the town name helps it stick.",
+    "VPC (town)",
+    "NAT gateway (exit booth)",
+    "Paste your Terraform and see where your traffic stops.",
+    "Open the explorer",
+    FOOTER,
+    "Source on GitHub",
   ];
   let at = -1;
   for (const line of lines) {
@@ -187,15 +246,47 @@ test("the home page says what the spec says, in order", () => {
   }
 });
 
+test("the header has the explorer button", () => {
+  const header = home.match(/<header>([\s\S]*?)<\/header>/)[1];
+  assert.ok(header.includes('<a class="button primary" href="explore.html">Open the explorer</a>'));
+});
+
 test("the home buttons go to Explore, and to three-tier", () => {
   assert.match(home, /<a class="button primary" href="explore.html">Open the explorer<\/a>/);
   assert.match(home, /<a class="button" href="explore.html#example=three-tier">Try the three-tier example<\/a>/);
 });
 
+test("the footer has the symbol and the source link", () => {
+  const footer = home.match(/<footer[\s\S]*?<\/footer>/)[0];
+  assert.ok(footer.includes('<img src="brand/cloudvane-symbol.svg" alt=""'));
+  assert.ok(footer.includes(`<a href="${GITHUB}">Source on GitHub</a>`));
+  assert.ok(footer.includes(FOOTER));
+});
+
+test("no play button or clip", () => {
+  assert.doesNotMatch(home, /<video/);
+  assert.doesNotMatch(home, /aria-label="[^"]*(play|pause)/i);
+  assert.doesNotMatch(homeText, /12 s loop|sandbox|architecture/i);
+});
+
+function outsideRequests(html) {
+  const bad = [];
+  if (/<script/i.test(html)) bad.push("script");
+  if (/pyodide/i.test(html)) bad.push("pyodide");
+  if (/src="(https?:)?\/\//.test(html)) bad.push("outside src");
+  if (/<link[^>]*href="(https?:)?\/\//.test(html)) bad.push("outside link href");
+  if (/@import/.test(html)) bad.push("@import");
+  if (/url\(\s*["']?(https?:)?\/\//.test(html)) bad.push("url(http");
+  for (const m of html.matchAll(/<(\w+)[^>]*\shref="(https?:[^"]*)"/g)) {
+    if (m[1] !== "a" || m[2] !== GITHUB) bad.push(`href ${m[2]}`);
+  }
+  return bad;
+}
+
 test("the home page runs no script and loads nothing from other sites", () => {
-  assert.doesNotMatch(home, /<script/);
-  assert.doesNotMatch(home, /pyodide/i);
-  assert.doesNotMatch(home, /(src|href)="https?:/);
+  assert.deepEqual(outsideRequests(home), []);
+  assert.deepEqual(outsideRequests(readFileSync(join(dist, "index.html"), "utf8")), []);
+  assert.deepEqual(outsideRequests(readFileSync(join(here, "..", "style.css"), "utf8")), []);
 });
 
 test("the home page loads its styles with the build version", () => {
@@ -207,7 +298,7 @@ test("the home page uses no leftover words", () => {
 });
 
 test("the home page keeps the site's name and footer", () => {
-  assert.match(home, /<h1>CloudVane<\/h1>/);
+  assert.ok(home.includes(BRAND));
   assert.ok(home.includes(FOOTER));
   assert.match(home, /<title>[^<]*CloudVane[^<]*<\/title>/);
   assert.ok(!home.includes("{{"));
@@ -228,6 +319,7 @@ test("renderPage fills given values and refuses unknown ones", () => {
 test("the built home page holds the real map", () => {
   const built = readFileSync(join(dist, "index.html"), "utf8");
   assert.ok(built.includes('class="iso home-map"'));
+  assert.ok(built.includes('class="glossary"'));
   assert.ok(built.includes('class="city-gate"'));
   assert.ok(built.includes('role="img"'));
   assert.ok(!built.includes("{{"));
@@ -235,14 +327,31 @@ test("the built home page holds the real map", () => {
   assert.doesNotMatch(built, /<script/);
 });
 
+test("step 01 lists what to add, not a single main.tf", () => {
+  assert.ok(homeText.includes("Add your VPC, subnets, route tables, security groups and EC2 instances. Nothing leaves your browser."));
+  assert.ok(!homeText.includes("main.tf"));
+});
+
+test("the steps strip lays out any number of steps in one row from 960px", () => {
+  const css = readFileSync(join(here, "..", "style.css"), "utf8");
+  const wide = css.match(/@media \(min-width: 960px\)\s*\{([\s\S]*?)\n\}/)[1];
+  const rule = wide.match(/\.home-steps\s*\{([^}]*)\}/);
+  assert.ok(rule, ".home-steps in the 960px block");
+  assert.match(rule[1], /grid-auto-flow:\s*column/);
+  assert.match(rule[1], /grid-auto-columns:\s*minmax\(0, 1fr\)/);
+  assert.doesNotMatch(rule[1], /repeat\(3/);
+});
+
 test("the home page stacks to one column under 960px", () => {
   const css = readFileSync(join(here, "..", "style.css"), "utf8");
   const wide = css.match(/@media \(min-width: 960px\)\s*\{([\s\S]*?)\n\}/);
   assert.ok(wide, "a min-width: 960px rule");
-  assert.match(wide[1], /main\.home\s*\{[^}]*grid-template-columns/);
-  // Outside it, the home page has one track.
-  const base = css.replace(wide[0], "").match(/main\.home\s*\{[^}]*grid-template-columns:\s*([^;]+);/);
-  assert.ok(base, "a base main.home grid");
+  const two = wide[1].match(/\.home-hero\s*\{[^}]*grid-template-columns:\s*([^;]+);/);
+  assert.ok(two, "the hero sets its columns from 960px");
+  assert.equal(two[1].trim().split(/\s+(?=minmax)/).length, 2, "two tracks");
+  // Outside it, the hero has one track.
+  const base = css.replace(wide[0], "").match(/\.home-hero\s*\{[^}]*grid-template-columns:\s*([^;]+);/);
+  assert.ok(base, "a base .home-hero grid");
   assert.equal(base[1].trim(), "minmax(0, 1fr)");
 });
 

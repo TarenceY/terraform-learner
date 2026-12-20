@@ -270,7 +270,7 @@ test("3D: a VPC with a gateway gets an arch, one without gets the wall", () => {
   const w = draw(bare);
   assert.equal(w.querySelectorAll(".city-gate").length, 0);
   assert.equal(w.querySelectorAll(".city-wall").length, 1);
-  assert.ok(w.textContent.includes("no internet gateway"));
+  assert.ok(w.textContent.includes("No internet gateway"));
   assert.ok(w.textContent.includes("(no town gate)"));
   assert.equal(draw(scenes.twovpc).querySelectorAll(".city-gate").length, 2);
 });

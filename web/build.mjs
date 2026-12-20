@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { redirectPage, renderPage } from "./pages.mjs";
+import { glossaryHtml } from "./glossary.mjs";
 import { cityMapSvg } from "./snapshot.mjs";
 import { buildVersion, stampImports } from "./stamp.mjs";
 
@@ -29,6 +30,16 @@ writeFileSync(join(dist, "py", "manifest.json"), JSON.stringify(manifest, null, 
 for (const ex of EXAMPLES) copy(join(repo, "examples", ex, "main.tf"), join(dist, "examples", `${ex}.tf`));
 
 copy(join(web, "style.css"), join(dist, "style.css"));
+
+// Fonts (Outfit, JetBrains Mono: OFL) and the owner's logo files, copied unchanged.
+const FONTS = [
+  ["@fontsource-variable/outfit", "outfit-latin-wght-normal.woff2"],
+  ["@fontsource/jetbrains-mono", "jetbrains-mono-latin-400-normal.woff2"],
+  ["@fontsource/jetbrains-mono", "jetbrains-mono-latin-500-normal.woff2"],
+];
+for (const [pkg, file] of FONTS) copy(join(web, "node_modules", pkg, "files", file), join(dist, "fonts", file));
+for (const f of ["cloudvane-logo.svg", "cloudvane-symbol.svg"]) copy(join(repo, "docs", "brand", f), join(dist, "brand", f));
+copy(join(repo, "docs", "brand", "favicon.svg"), join(dist, "favicon.svg"));
 
 // The editor is the one bundled module: esbuild overwrites tsc's unbundled
 // dist/js/editor.js with a single self-contained file (before hashing/stamping).
@@ -63,9 +74,9 @@ const template = readFileSync(join(web, "page.html"), "utf8");
 const TITLE = "CloudVane: see where your traffic stops";
 writeFileSync(join(dist, "explore.html"), renderPage(template, version));
 const threeTier = JSON.parse(readFileSync(join(web, "test", "three-tier.scene.json"), "utf8"));
-const MAP_LABEL = "A three-tier VPC drawn as a small town: three subnets, three servers, and the town gate out to the internet";
+const MAP_LABEL = "A three-tier VPC drawn as a small town: three subnets, three EC2 instances, and an internet gateway (town gate) to the internet";
 const home = readFileSync(join(web, "home.html"), "utf8");
-writeFileSync(join(dist, "index.html"), renderPage(home, version, { MAP: cityMapSvg(threeTier, MAP_LABEL) }));
+writeFileSync(join(dist, "index.html"), renderPage(home, version, { MAP: cityMapSvg(threeTier, MAP_LABEL), GLOSSARY: glossaryHtml() }));
 writeFileSync(join(dist, "examples.html"), redirectPage("explore.html#example=three-tier", TITLE));
 
 console.log(`built ${dist} (version ${version})`);

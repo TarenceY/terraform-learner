@@ -36,6 +36,12 @@ The site opens on a short **home page** (`index.html`): what CloudVane does,
 a picture of the three-tier example drawn by the real 3D map (made when the
 site is built, so the page runs no script and loads no engine), three steps,
 and two ways in: **Open the explorer** and **Try the three-tier example**.
+Home is laid out as a hero, the steps, the AWS terms, and a closing band.
+
+The whole site is dark. It uses the CloudVane logo from `docs/brand/`. The
+fonts are Outfit and JetBrains Mono, served by the site itself from the
+`@fontsource-variable/outfit` and `@fontsource/jetbrains-mono` packages
+(SIL Open Font License), so no page asks another site for a font.
 
 The work happens on **Explore** (`explore.html`), with three columns: the
 Terraform on the left, the map and a connections table in the middle, and a
@@ -56,10 +62,10 @@ Explore with three-tier picked.)
   stop there. Two views, switched by the 3D and 2D buttons above the map
   (your choice is remembered): **3D** (the default) draws an isometric town
   of platforms, buildings, fences and roads, and **2D** draws the same
-  network flat. Both sit on a light, gridded ground in AWS colours: a VPC
+  network flat. Both sit on a dark, gridded ground in AWS colours: a VPC
   floor has a purple edge, public subnets are green, private subnets are
-  blue, and servers are buildings with orange (EC2) roofs. Labels are dark
-  with a white outline, so they stay readable over any colour. The internet
+  blue, and servers are buildings with orange (EC2) roofs. Labels are light
+  with a dark outline, so they stay readable over any colour. The internet
   gateway is a town gate: an archway a little way along the road out of the
   VPC, with the road running through it, in both views. A VPC with no
   internet gateway has a closed wall instead. Red still marks where a trip

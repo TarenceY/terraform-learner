@@ -71,7 +71,7 @@ export function renderConnections(
 
   const table = node("table", "connections-table");
   const headRow = node("tr");
-  for (const title of ["From → To", "Port", "Result", "Stopped at"]) {
+  for (const title of ["From → to", "Port", "Result", "Stopped at"]) {
     const th = node("th", undefined, title);
     th.scope = "col";
     headRow.append(th);
@@ -89,7 +89,7 @@ export function renderConnections(
     button.type = "button";
     button.dataset.trip = row.id;
     button.setAttribute("aria-pressed", row.id === selected ? "true" : "false");
-    button.style.setProperty("--line", colours[row.port] ?? "#57534e");
+    button.style.setProperty("--port", colours[row.port] ?? "#7D8BA0");
     button.append(node("span", "swatch"), `${row.from} → ${row.to}`);
     // Hovering or focusing a row previews its route on the map.
     button.addEventListener("click", (e) => {

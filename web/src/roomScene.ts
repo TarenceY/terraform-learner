@@ -11,7 +11,7 @@
 // rest only draws it. What lights and what's missing comes from room.ts,
 // and from the engine before it.
 
-import { EC2_ROOF, TRAIN, WALLS, type Faces } from "./palette.js";
+import { EC2_ROOF, ROOM_FLOOR, ROOM_WALL, TRAIN, WALLS, type Faces } from "./palette.js";
 import type { Box } from "./camera.js";
 import type { Point } from "./layout.js";
 import { LIGHT, LIGHT_R, actionable } from "./look.js";
@@ -40,7 +40,7 @@ const OUTSIDE = 40; // how far a passing train walks on past the Out door
 const HALT = 18; // a stopped train halts this far short of its door
 const CHAR = 12 * 0.6; // a 12px character, estimated
 const TITLE_CHAR = 13 * 0.62;
-const BACK = { w: 150, h: 28, words: "← Back to the city" };
+const BACK = { w: 150, h: 28, words: "← Back to the town" };
 const MARGIN = 14;
 const SLOT_SHIFT = 13; // half a plaque pitch
 
@@ -109,7 +109,7 @@ export function roomParts(model: RoomModel) {
   });
   const headers = walls.flatMap((wall) => wall.groups.map((g) => ({ wall, g, label: wallLabel(wall, g.at, g.label + HEADER_ANALOGY) })));
   const plaques = walls.flatMap((wall) => wall.plaques.map((p) => ({ wall, p, label: wallLabel(wall, p.at, (p.lit ? "✓ " : "") + p.text) })));
-  // "no outbound rules" (or no group at all) sits in the wall's free slot.
+  // "No outbound rules" (or no group at all) sits in the wall's free slot.
   // Where the missing rule's dashed slot will take that spot, it yields:
   // it shows while the train walks and fades as the slot appears.
   const empties = walls.flatMap((wall) => {
@@ -261,11 +261,11 @@ export function renderRoom(svg: SVGSVGElement, model: RoomModel, opts: { reduced
   const marks = layer("marks");
 
   // Floor, then the two back walls (their inner faces).
-  el("polygon", { points: pts([roomPoint({ x: 0, y: 0 }), roomPoint({ x: w, y: 0 }), roomPoint({ x: w, y: d }), roomPoint({ x: 0, y: d })]), class: "room-floor" }, floor);
-  const face = (a: Point, b: Point, cls: string) =>
-    el("polygon", { points: pts([roomPoint(a, 0), roomPoint(b, 0), roomPoint(b, ROOM.wall), roomPoint(a, ROOM.wall)]), class: cls }, wallsG);
-  face({ x: 0, y: 0 }, { x: 0, y: d }, "room-wall in");
-  face({ x: 0, y: 0 }, { x: w, y: 0 }, "room-wall out");
+  el("polygon", { points: pts([roomPoint({ x: 0, y: 0 }), roomPoint({ x: w, y: 0 }), roomPoint({ x: w, y: d }), roomPoint({ x: 0, y: d })]), class: "room-floor", fill: ROOM_FLOOR.top }, floor);
+  const face = (a: Point, b: Point, cls: string, fill: string) =>
+    el("polygon", { points: pts([roomPoint(a, 0), roomPoint(b, 0), roomPoint(b, ROOM.wall), roomPoint(a, ROOM.wall)]), class: cls, fill }, wallsG);
+  face({ x: 0, y: 0 }, { x: 0, y: d }, "room-wall in", ROOM_WALL.in);
+  face({ x: 0, y: 0 }, { x: w, y: 0 }, "room-wall out", ROOM_WALL.out);
 
   for (const t of parts.titles) {
     const node = keep(el("text", { x: t.label.at.x.toFixed(1), y: t.label.at.y.toFixed(1), class: `room-title ${t.wall.dir}`, "text-anchor": t.label.anchor }, labels));
@@ -338,7 +338,7 @@ export function renderRoom(svg: SVGSVGElement, model: RoomModel, opts: { reduced
   const back = el("g", { class: "room-back" }, root);
   el("rect", { x: parts.back.x, y: parts.back.y.toFixed(1), width: parts.back.w, height: parts.back.h, rx: 14 }, back);
   keep(text(back, { at: { x: parts.back.x + parts.back.w / 2, y: parts.back.y + 18 }, text: BACK.words, anchor: "middle", size: 12 }, "room-back-text"));
-  actionable(back, "Back to the city", opts.onBack);
+  actionable(back, "Back to the town", opts.onBack);
 
   const track = parts.track;
   if (!story || !track) return bounds;

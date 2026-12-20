@@ -22,9 +22,9 @@ test("every port in the scene gets its own colour", () => {
 
 test("443, 80 and 22 keep their fixed colours", () => {
   const colours = portColours(scene);
-  assert.equal(colours[443], "#2563eb");
-  assert.equal(colours[80], "#15803d");
-  assert.equal(colours[22], "#ea580c");
+  assert.equal(colours[443], "#60A5FA");
+  assert.equal(colours[80], "#4ADE80");
+  assert.equal(colours[22], "#FB923C");
 });
 
 test("up to eleven ports are all distinct, and colours are deterministic", () => {

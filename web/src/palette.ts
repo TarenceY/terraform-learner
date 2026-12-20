@@ -1,34 +1,39 @@
 // Every colour the map paints from TypeScript, in one place. The AWS anchors:
-// VPC purple edge, public subnets green, private subnets blue, EC2 orange.
-// The stylesheet paints the rest (ground, grid, text); the contrast test
-// reads SURFACES, so the CSS and the TS agree on what labels sit on.
+// VPC purple edge, public subnets green, private subnets blue, EC2 orange,
+// all on a dark night ground with light labels on a dark halo. The
+// stylesheet paints the rest (grid, text); the contrast test reads SURFACES,
+// so the CSS and the TS agree on what labels sit on.
 
 export type Faces = { top: string; left: string; right: string; edge?: string };
 
-export const VPC_FLOOR: Faces = { top: "#f5f0ff", left: "#c9b3ff", right: "#ddd0ff", edge: "#8c4fff" };
-// The edge is the AWS green (#7aa116) darkened to 3:1 on its own fill.
-export const PUBLIC_TOP: Faces = { top: "#eef6e2", left: "#6e9a14", right: "#8db83a", edge: "#5b7d10" };
-export const PRIVATE_TOP: Faces = { top: "#e5f1fa", left: "#147eba", right: "#3d98cf", edge: "#147eba" };
-export const WALLS: Faces = { top: "#ffffff", left: "#d0d5dd", right: "#e4e7ec" };
-export const EC2_ROOF: Faces = { top: "#ed7100", left: "#a34e00", right: "#c75f00" };
-export const NAT_BOOTH: Faces = { top: "#fdba74", left: "#c2410c", right: "#ea580c" };
-export const TOWN_GATE: Faces = { top: "#c4b5fd", left: "#6d28d9", right: "#8b5cf6" };
-export const CLOSED_WALL: Faces = { top: "#cbd5e1", left: "#64748b", right: "#94a3b8" };
-// Neutral slate at rest, like the plain view's grey post; it turns red
-// (CSS, .fence.trip-stop) only when the picked trip stops at this NACL.
-export const GUARD_POST: Faces = { top: "#cbd5e1", left: "#64748b", right: "#94a3b8" };
-export const GUARD_CAP: Faces = { top: "#94a3b8", left: "#475569", right: "#64748b" };
-export const TRAIN: Faces = { top: "#93c5fd", left: "#1d4ed8", right: "#2563eb" };
+export const VPC_FLOOR: Faces = { top: "#151A33", left: "#0F1226", right: "#1B2142", edge: "#8B7BE0" };
+export const PUBLIC_TOP: Faces = { top: "#16240A", left: "#101B07", right: "#1D3010", edge: "#6E9F2A" };
+export const PRIVATE_TOP: Faces = { top: "#0A2433", left: "#081C28", right: "#0E2E42", edge: "#2D8FC0" };
+export const WALLS: Faces = { top: "#95A0B3", left: "#5A667A", right: "#7F8BA0" };
+export const EC2_ROOF: Faces = { top: "#D9651C", left: "#8F4513", right: "#B3561A" };
+export const NAT_BOOTH: Faces = { top: "#F2994A", left: "#9A4A12", right: "#C2601A" };
+export const TOWN_GATE: Faces = { top: "#A99CF0", left: "#5E4FB8", right: "#8B7BE0" };
+export const CLOSED_WALL: Faces = { top: "#8793A8", left: "#3E485A", right: "#566175" };
+// Slate at rest; it turns red (CSS, .fence.trip-stop) only when the picked trip
+// stops at this NACL. 3D: a light cap on darker sides. 2D (CSS): a dark fill with
+// a light outline. Either way it stands apart from the metal fence beside it.
+export const GUARD_POST: Faces = { top: "#B4BECE", left: "#3E485A", right: "#566175" };
+export const GUARD_CAP: Faces = { top: "#566175", left: "#2E3747", right: "#3E485A" };
+export const TRAIN: Faces = { top: "#7DB4F5", left: "#1E4FA8", right: "#2F6FD6" };
+// The server room's floor (servers sit in subnets, so the private blue) and walls.
+export const ROOM_FLOOR: Faces = { top: "#0D2B3D", left: "#0A2230", right: "#10364C" };
+export const ROOM_WALL = { in: "#2A3344", out: "#364156" };
 
-export const MAP_GROUND = "#f8fafc";
+export const MAP_GROUND = "#0C1220";
 // What labels and trails sit on.
 export const SURFACES: Record<string, string> = {
   ground: MAP_GROUND,
   vpc: VPC_FLOOR.top,
   public: PUBLIC_TOP.top,
   private: PRIVATE_TOP.top,
-  white: "#ffffff",
 };
 
-// "Arrived" green.
-export const ARRIVED = "#15803d";
+// "Arrived" green, the stop red, and the internet globe.
+export const ARRIVED = "#3FBF6E";
+export const STOPPED = "#E06A6A";
+export const GLOBE = "#1BB5CC";

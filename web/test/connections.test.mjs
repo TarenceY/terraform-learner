@@ -101,3 +101,9 @@ test("a filter shows its rows and a way back", () => {
 test("no leftover words in the table", () => {
   assert.doesNotMatch(draw().textContent, STALE_WORDS);
 });
+
+test("a row's swatch colour is --port, not the border role --line", () => {
+  const button = draw().querySelector("button[data-trip]");
+  assert.ok(button.style.getPropertyValue("--port"), "--port is set on the row button");
+  assert.equal(button.style.getPropertyValue("--line"), "");
+});

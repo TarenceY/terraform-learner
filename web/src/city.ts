@@ -256,7 +256,7 @@ const NAME_DY = -3; // the server's name, above the roof's middle
 const KIND_DY = 12; // "EC2 instance (building)", below it
 const KIND_WORDS = "EC2 instance (building)";
 const SIGN_DY = -TURNSTILE.halfH - SIGN_GAP; // the security-group sign's baseline
-const signWords = (b: Building) => b.gate.groups.map((grp) => grp.label).join(", ") || "no security group";
+const signWords = (b: Building) => b.gate.groups.map((grp) => grp.label).join(", ") || "No security group";
 
 export type ScreenBox = { what: string; x: number; y: number; w: number; h: number };
 
@@ -476,7 +476,7 @@ export function renderCity(svg: SVGSVGElement, scene: Scene, lay: Layout, opts: 
     // The subnet's name, kind and CIDR above its back corner.
     const corner = cityPoint({ x: rect.x, y: rect.y }, HEIGHT.platform + HEIGHT.fenceMetal);
     keep(text(L.labels, shift(corner, 4, -30), d.label, "district-label"));
-    awsThenAnalogy(L.labels, shift(corner, 4, -16), `${d.public ? "public" : "private"} subnet`, "neighbourhood", "district-kind");
+    awsThenAnalogy(L.labels, shift(corner, 4, -16), `${d.public ? "Public" : "Private"} subnet`, "neighbourhood", "district-kind");
     if (d.cidr) text(L.labels, shift(corner, 4, -2), d.cidr, "district-cidr");
   }
   for (const rect of lay.buildings) {
@@ -697,13 +697,13 @@ function drawGateway(L: Layers, lay: Layout, vpc: City, gate: Point): void {
     box(g, near, 0, arch.pillarH, TOWN_GATE).setAttribute("class", "gate-pillar");
     box(g, arch.lintel, arch.pillarH, arch.lintelH, TOWN_GATE).setAttribute("class", "gate-lintel");
     setCard(g, internetGatewayCard(vpc));
-    text(L.labels, at, "internet gateway", "gate-label", "end");
+    text(L.labels, at, "Internet gateway", "gate-label", "end");
     text(L.labels, shift(at, 0, 14), "(town gate)", "analogy-label", "end");
   } else {
     const g = el("g", { class: "city-wall" }, L.buildings);
     box(g, { x: gate.x - 3, y: gate.y - 12, w: 6, h: 24 }, 0, 20, CLOSED_WALL);
     setCard(g, internetGatewayCard(vpc));
-    text(L.labels, at, "no internet gateway", "gate-label", "end");
+    text(L.labels, at, "No internet gateway", "gate-label", "end");
     text(L.labels, shift(at, 0, 14), "(no town gate)", "analogy-label", "end");
   }
 }

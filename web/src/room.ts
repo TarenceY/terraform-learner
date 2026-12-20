@@ -85,7 +85,7 @@ function buildWall(building: Building, dir: "in" | "out", length: number, passin
     groups,
     plaques,
     slot: at(slot),
-    empty: bare || plaques.length > 0 ? null : dir === "in" ? "no inbound rules" : "no outbound rules",
+    empty: bare || plaques.length > 0 ? null : dir === "in" ? "No inbound rules" : "No outbound rules",
     door,
   };
 }
@@ -116,7 +116,7 @@ export function roomModel(scene: Scene, buildingId: string, car: Car | null): Ro
   const noGroup = groups.length === 0;
   const noGroupText = noGroup
     ? building.doors.length === 0
-      ? "no security group attached"
+      ? "No security group attached"
       : `${building.doors[0]} isn't in this plan`
     : null;
 
@@ -130,10 +130,10 @@ export function roomModel(scene: Scene, buildingId: string, car: Car | null): Ro
       outcome === "through"
         ? null
         : noGroup
-          ? "missing: a security group"
+          ? "Missing: a security group"
           : dir === "out"
-            ? `missing: ${car.protocol} ${car.port} → ${peer}`
-            : `missing: ${car.protocol} ${car.port} from ${peer}`;
+            ? `Missing: ${car.protocol} ${car.port} → ${peer}`
+            : `Missing: ${car.protocol} ${car.port} from ${peer}`;
 
     const server = { x: w / 2, y: d / 2 };
     const door = walls[dir].door;

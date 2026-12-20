@@ -172,21 +172,21 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.app (eu-west-2b)",
+     "detail": "Sits in aws_subnet.app (eu-west-2b)",
      "subject": "aws_instance.app",
      "rule": null
     },
     {
      "gate": "Destination subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.db (eu-west-2c)",
+     "detail": "Sits in aws_subnet.db (eu-west-2c)",
      "subject": "aws_instance.db",
      "rule": null
     },
     {
      "gate": "Same VPC",
      "passed": true,
-     "detail": "both subnets are in aws_vpc.main; the VPC's local route connects them",
+     "detail": "Both subnets are in aws_vpc.main, joined by the VPC's local route",
      "subject": "aws_subnet.db",
      "rule": null
     },
@@ -200,14 +200,14 @@
     {
      "gate": "NACL",
      "passed": true,
-     "detail": "aws_subnet.app uses the VPC default NACL, which allows all traffic",
+     "detail": "aws_subnet.app uses the VPC's default network ACL, which allows all traffic",
      "subject": null,
      "rule": null
     },
     {
      "gate": "NACL (destination)",
      "passed": true,
-     "detail": "aws_network_acl.db allows the request on port 5432 and the reply on 1024-65535",
+     "detail": "aws_network_acl.db allows the request on port 5432 and the reply on 1024\u201365535",
      "subject": "aws_network_acl.db",
      "rule": null
     },
@@ -232,14 +232,14 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.app (eu-west-2b)",
+     "detail": "Sits in aws_subnet.app (eu-west-2b)",
      "subject": "aws_instance.app",
      "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.app_nat",
+     "detail": "Governed by aws_route_table.app_nat",
      "subject": "aws_route_table.app_nat",
      "rule": null
     },
@@ -253,7 +253,7 @@
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_nat_gateway.nat -- NAT gateway (outbound only)",
+     "detail": "Routes to aws_nat_gateway.nat, a NAT gateway (outbound only)",
      "subject": "aws_route_table.app_nat",
      "rule": null
     },
@@ -267,7 +267,7 @@
     {
      "gate": "NAT subnet NACL",
      "passed": true,
-     "detail": "aws_subnet.public uses the VPC default NACL, which allows all traffic",
+     "detail": "aws_subnet.public uses the VPC's default network ACL, which allows all traffic",
      "subject": null,
      "rule": null
     },
@@ -281,7 +281,7 @@
     {
      "gate": "NACL",
      "passed": true,
-     "detail": "aws_subnet.app uses the VPC default NACL, which allows all traffic",
+     "detail": "aws_subnet.app uses the VPC's default network ACL, which allows all traffic",
      "subject": null,
      "rule": null
     }
@@ -299,14 +299,14 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.app (eu-west-2b)",
+     "detail": "Sits in aws_subnet.app (eu-west-2b)",
      "subject": "aws_instance.app",
      "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.app_nat",
+     "detail": "Governed by aws_route_table.app_nat",
      "subject": "aws_route_table.app_nat",
      "rule": null
     },
@@ -320,7 +320,7 @@
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_nat_gateway.nat -- NAT gateway (outbound only)",
+     "detail": "Routes to aws_nat_gateway.nat, a NAT gateway (outbound only)",
      "subject": "aws_route_table.app_nat",
      "rule": null
     },
@@ -334,7 +334,7 @@
     {
      "gate": "NAT subnet NACL",
      "passed": true,
-     "detail": "aws_subnet.public uses the VPC default NACL, which allows all traffic",
+     "detail": "aws_subnet.public uses the VPC's default network ACL, which allows all traffic",
      "subject": null,
      "rule": null
     },
@@ -348,7 +348,7 @@
     {
      "gate": "NACL",
      "passed": true,
-     "detail": "aws_subnet.app uses the VPC default NACL, which allows all traffic",
+     "detail": "aws_subnet.app uses the VPC's default network ACL, which allows all traffic",
      "subject": null,
      "rule": null
     }
@@ -366,14 +366,14 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.app (eu-west-2b)",
+     "detail": "Sits in aws_subnet.app (eu-west-2b)",
      "subject": "aws_instance.app",
      "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.app_nat",
+     "detail": "Governed by aws_route_table.app_nat",
      "subject": "aws_route_table.app_nat",
      "rule": null
     },
@@ -387,7 +387,7 @@
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_nat_gateway.nat -- NAT gateway (outbound only)",
+     "detail": "Routes to aws_nat_gateway.nat, a NAT gateway (outbound only)",
      "subject": "aws_route_table.app_nat",
      "rule": null
     },
@@ -401,7 +401,7 @@
     {
      "gate": "NAT subnet NACL",
      "passed": true,
-     "detail": "aws_subnet.public uses the VPC default NACL, which allows all traffic",
+     "detail": "aws_subnet.public uses the VPC's default network ACL, which allows all traffic",
      "subject": null,
      "rule": null
     },
@@ -415,7 +415,7 @@
     {
      "gate": "NACL",
      "passed": true,
-     "detail": "aws_subnet.app uses the VPC default NACL, which allows all traffic",
+     "detail": "aws_subnet.app uses the VPC's default network ACL, which allows all traffic",
      "subject": null,
      "rule": null
     }
@@ -433,28 +433,28 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.db (eu-west-2c)",
+     "detail": "Sits in aws_subnet.db (eu-west-2c)",
      "subject": "aws_instance.db",
      "rule": null
     },
     {
      "gate": "Destination subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.app (eu-west-2b)",
+     "detail": "Sits in aws_subnet.app (eu-west-2b)",
      "subject": "aws_instance.app",
      "rule": null
     },
     {
      "gate": "Same VPC",
      "passed": true,
-     "detail": "both subnets are in aws_vpc.main; the VPC's local route connects them",
+     "detail": "Both subnets are in aws_vpc.main, joined by the VPC's local route",
      "subject": "aws_subnet.app",
      "rule": null
     },
     {
      "gate": "Security group",
      "passed": false,
-     "detail": "no egress rule on aws_security_group.db_sg allows tcp port 8080 to aws_instance.app",
+     "detail": "No egress rule on aws_security_group.db_sg allows tcp port 8080 to aws_instance.app",
      "subject": "aws_security_group.db_sg",
      "rule": null
     }
@@ -464,7 +464,7 @@
     "subject": "aws_security_group.db_sg",
     "explanation": "The server's security group won't let this traffic out: no outbound rule allows this port to this destination. Security groups are stateful, so an allowed request's reply needs no rule of its own.",
     "analogy": "A security group is drawn as a turnstile because a turnstile remembers you: once it let you out, it lets you back in. Security groups are stateful the same way.",
-    "detail": "no egress rule on aws_security_group.db_sg allows tcp port 8080 to aws_instance.app",
+    "detail": "No egress rule on aws_security_group.db_sg allows tcp port 8080 to aws_instance.app",
     "fix": "Add an egress rule on aws_security_group.db_sg allowing tcp port 8080 to aws_instance.app's security group or its subnet CIDR 10.0.2.0/24.",
     "lines": [
      124,
@@ -483,21 +483,21 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.db (eu-west-2c)",
+     "detail": "Sits in aws_subnet.db (eu-west-2c)",
      "subject": "aws_instance.db",
      "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.private",
+     "detail": "Governed by aws_route_table.private",
      "subject": "aws_route_table.private",
      "rule": null
     },
     {
      "gate": "Default route",
      "passed": false,
-     "detail": "no 0.0.0.0/0 route",
+     "detail": "No 0.0.0.0/0 route",
      "subject": "aws_route_table.private",
      "rule": null
     }
@@ -507,7 +507,7 @@
     "subject": "aws_route_table.private",
     "explanation": "The subnet's route table has no 0.0.0.0/0 route, so traffic heading for the internet has no next hop.",
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
-    "detail": "no 0.0.0.0/0 route",
+    "detail": "No 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
     "lines": [
      68,
@@ -526,21 +526,21 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.db (eu-west-2c)",
+     "detail": "Sits in aws_subnet.db (eu-west-2c)",
      "subject": "aws_instance.db",
      "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.private",
+     "detail": "Governed by aws_route_table.private",
      "subject": "aws_route_table.private",
      "rule": null
     },
     {
      "gate": "Default route",
      "passed": false,
-     "detail": "no 0.0.0.0/0 route",
+     "detail": "No 0.0.0.0/0 route",
      "subject": "aws_route_table.private",
      "rule": null
     }
@@ -550,7 +550,7 @@
     "subject": "aws_route_table.private",
     "explanation": "The subnet's route table has no 0.0.0.0/0 route, so traffic heading for the internet has no next hop.",
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
-    "detail": "no 0.0.0.0/0 route",
+    "detail": "No 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
     "lines": [
      68,
@@ -569,21 +569,21 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.db (eu-west-2c)",
+     "detail": "Sits in aws_subnet.db (eu-west-2c)",
      "subject": "aws_instance.db",
      "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.private",
+     "detail": "Governed by aws_route_table.private",
      "subject": "aws_route_table.private",
      "rule": null
     },
     {
      "gate": "Default route",
      "passed": false,
-     "detail": "no 0.0.0.0/0 route",
+     "detail": "No 0.0.0.0/0 route",
      "subject": "aws_route_table.private",
      "rule": null
     }
@@ -593,7 +593,7 @@
     "subject": "aws_route_table.private",
     "explanation": "The subnet's route table has no 0.0.0.0/0 route, so traffic heading for the internet has no next hop.",
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
-    "detail": "no 0.0.0.0/0 route",
+    "detail": "No 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
     "lines": [
      68,
@@ -612,21 +612,21 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.public (eu-west-2a)",
+     "detail": "Sits in aws_subnet.public (eu-west-2a)",
      "subject": "aws_instance.web",
      "rule": null
     },
     {
      "gate": "Destination subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.app (eu-west-2b)",
+     "detail": "Sits in aws_subnet.app (eu-west-2b)",
      "subject": "aws_instance.app",
      "rule": null
     },
     {
      "gate": "Same VPC",
      "passed": true,
-     "detail": "both subnets are in aws_vpc.main; the VPC's local route connects them",
+     "detail": "Both subnets are in aws_vpc.main, joined by the VPC's local route",
      "subject": "aws_subnet.app",
      "rule": null
     },
@@ -640,14 +640,14 @@
     {
      "gate": "NACL",
      "passed": true,
-     "detail": "aws_subnet.public uses the VPC default NACL, which allows all traffic",
+     "detail": "aws_subnet.public uses the VPC's default network ACL, which allows all traffic",
      "subject": null,
      "rule": null
     },
     {
      "gate": "NACL (destination)",
      "passed": true,
-     "detail": "aws_subnet.app uses the VPC default NACL, which allows all traffic",
+     "detail": "aws_subnet.app uses the VPC's default network ACL, which allows all traffic",
      "subject": null,
      "rule": null
     },
@@ -672,21 +672,21 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.public (eu-west-2a)",
+     "detail": "Sits in aws_subnet.public (eu-west-2a)",
      "subject": "aws_instance.web",
      "rule": null
     },
     {
      "gate": "Destination subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.db (eu-west-2c)",
+     "detail": "Sits in aws_subnet.db (eu-west-2c)",
      "subject": "aws_instance.db",
      "rule": null
     },
     {
      "gate": "Same VPC",
      "passed": true,
-     "detail": "both subnets are in aws_vpc.main; the VPC's local route connects them",
+     "detail": "Both subnets are in aws_vpc.main, joined by the VPC's local route",
      "subject": "aws_subnet.db",
      "rule": null
     },
@@ -700,14 +700,14 @@
     {
      "gate": "NACL",
      "passed": true,
-     "detail": "aws_subnet.public uses the VPC default NACL, which allows all traffic",
+     "detail": "aws_subnet.public uses the VPC's default network ACL, which allows all traffic",
      "subject": null,
      "rule": null
     },
     {
      "gate": "NACL (destination)",
      "passed": false,
-     "detail": "request blocked: ingress rule 105 denies tcp port 5432 from 10.0.1.0/24",
+     "detail": "Request blocked: ingress rule 105 denies tcp port 5432 from 10.0.1.0/24",
      "subject": "aws_network_acl.db",
      "rule": null
     }
@@ -715,9 +715,9 @@
    "blocked": {
     "gate": "NACL (destination)",
     "subject": "aws_network_acl.db",
-    "explanation": "The destination subnet's network ACL stopped this traffic. A network ACL is stateless, so the reply needs its own rule, on the reply ports 1024-65535.",
+    "explanation": "The destination subnet's network ACL stopped this traffic. A network ACL is stateless, so the reply needs its own rule, on the reply ports 1024\u201365535.",
     "analogy": "A network ACL is drawn as a fence because a fence has no memory: it checks you on the way in and again on the way back out, so the reply needs its own rule. This is where the town picture bends: in real AWS the reply is a separate stream of packets, not the same traveller coming home.",
-    "detail": "request blocked: ingress rule 105 denies tcp port 5432 from 10.0.1.0/24",
+    "detail": "Request blocked: ingress rule 105 denies tcp port 5432 from 10.0.1.0/24",
     "fix": "Add an ingress rule to aws_network_acl.db allowing tcp port 5432 from 10.0.1.0/24, numbered below any deny that matches.",
     "lines": [
      168,
@@ -736,14 +736,14 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.public (eu-west-2a)",
+     "detail": "Sits in aws_subnet.public (eu-west-2a)",
      "subject": "aws_instance.web",
      "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public",
+     "detail": "Governed by aws_route_table.public",
      "subject": "aws_route_table.public",
      "rule": null
     },
@@ -757,7 +757,7 @@
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
      "rule": null
     },
@@ -771,7 +771,7 @@
     {
      "gate": "NACL",
      "passed": true,
-     "detail": "aws_subnet.public uses the VPC default NACL, which allows all traffic",
+     "detail": "aws_subnet.public uses the VPC's default network ACL, which allows all traffic",
      "subject": null,
      "rule": null
     }
@@ -789,14 +789,14 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.public (eu-west-2a)",
+     "detail": "Sits in aws_subnet.public (eu-west-2a)",
      "subject": "aws_instance.web",
      "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public",
+     "detail": "Governed by aws_route_table.public",
      "subject": "aws_route_table.public",
      "rule": null
     },
@@ -810,7 +810,7 @@
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
      "rule": null
     },
@@ -824,7 +824,7 @@
     {
      "gate": "NACL",
      "passed": true,
-     "detail": "aws_subnet.public uses the VPC default NACL, which allows all traffic",
+     "detail": "aws_subnet.public uses the VPC's default network ACL, which allows all traffic",
      "subject": null,
      "rule": null
     }
@@ -842,14 +842,14 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.public (eu-west-2a)",
+     "detail": "Sits in aws_subnet.public (eu-west-2a)",
      "subject": "aws_instance.web",
      "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public",
+     "detail": "Governed by aws_route_table.public",
      "subject": "aws_route_table.public",
      "rule": null
     },
@@ -863,7 +863,7 @@
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
      "rule": null
     },
@@ -877,7 +877,7 @@
     {
      "gate": "NACL",
      "passed": true,
-     "detail": "aws_subnet.public uses the VPC default NACL, which allows all traffic",
+     "detail": "aws_subnet.public uses the VPC's default network ACL, which allows all traffic",
      "subject": null,
      "rule": null
     }

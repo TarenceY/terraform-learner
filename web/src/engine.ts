@@ -27,16 +27,16 @@ interface PyodideLike {
 const WARM_UP = 'resource "aws_vpc" "warm" {\n  cidr_block = "10.0.0.0/16"\n}\n';
 
 export async function loadEngine(onStatus: (msg: string) => void): Promise<Engine> {
-  onStatus("Loading Python (Pyodide)...");
+  onStatus("Loading Python (Pyodide)…");
   const mod = await import(/* webpackIgnore: true */ PYODIDE_URL + "pyodide.mjs");
   const pyodide: PyodideLike = await mod.loadPyodide({ indexURL: PYODIDE_URL });
 
-  onStatus("Installing the Terraform parser...");
+  onStatus("Installing the Terraform parser…");
   await pyodide.loadPackage("micropip");
   const micropip = pyodide.pyimport("micropip");
   await micropip.install(PY_PACKAGES);
 
-  onStatus("Loading the reachability engine...");
+  onStatus("Loading the reachability engine…");
   const manifest: string[] = await (await fetch(versioned("py/manifest.json"))).json();
   for (const rel of manifest) {
     const source = await (await fetch(versioned("py/" + rel))).text();
@@ -47,7 +47,7 @@ export async function loadEngine(onStatus: (msg: string) => void): Promise<Engin
   pyodide.runPython('import sys\nsys.path.insert(0, "/app")\nimport tfsandbox.web');
   const pyRun = pyodide.pyimport("tfsandbox.web").run;
 
-  onStatus("Warming up the parser (first parse is slow)...");
+  onStatus("Warming up the parser (the first run is slow)…");
   pyRun(WARM_UP, "[]");
 
   onStatus("Ready");

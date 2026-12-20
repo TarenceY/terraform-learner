@@ -9,7 +9,7 @@ import { attachHoverCard } from "./card.js";
 import { createEditor } from "./editor.js";
 import { highlightFor } from "./highlight.js";
 import { BUTTON_STEP, attachCamera, refitAfterRedraw, type Box, type Camera } from "./camera.js";
-import { portColours } from "./colours.js";
+import { FIXED_COLOURS, portColours } from "./colours.js";
 import { loadEngine, type Engine } from "./engine.js";
 import { TRAIN_HALT as CITY_HALT, cityBuildingBox, cityPoint, cityTrain, renderCity } from "./city.js";
 import { layout, routeFor } from "./layout.js";
@@ -166,12 +166,12 @@ function setBanner(message: string | null): void {
 function errorMessage(error: EngineError): string {
   switch (error.kind) {
     case "parse": {
-      const tail = scene ? ", showing your last working map." : ".";
-      return error.line ? `Can't read line ${error.line} yet${tail}` : `Can't read this Terraform yet${tail}`;
+      const tail = scene ? " Showing your last working map." : "";
+      return error.line ? `Can't read line ${error.line} yet.${tail}` : `Can't read this Terraform yet.${tail}`;
     }
     case "unsupported":
-      // The engine's message already names the construct and says "not supported yet".
-      return `${error.message}${error.line ? ` (line ${error.line})` : ""}`;
+      // The engine's message already names the construct and says "isn't supported yet".
+      return `${error.line ? `Line ${error.line}: ` : ""}${error.message}`;
     case "empty":
       return error.message;
     default:
@@ -280,7 +280,7 @@ function drawMap(): void {
   const drawn = render(svg, current, lay, {
     build,
     highlight: view.filter?.kind === "building" ? view.filter.buildingId : null,
-    route: routeCar ? { carId: routeCar.id, colour: portColours(current)[routeCar.port] ?? "#2563eb" } : null,
+    route: routeCar ? { carId: routeCar.id, colour: portColours(current)[routeCar.port] ?? FIXED_COLOURS[443] } : null,
     onBuildingClick: (id) => {
       view = clickBuilding(view, id);
       draw();
@@ -559,7 +559,7 @@ function fillCustomForm(current: Scene): void {
   const options = (select: HTMLSelectElement, withInternet: boolean) => {
     select.replaceChildren();
     for (const b of current.buildings) select.add(new Option(`${b.label} (${b.id})`, b.id));
-    if (withInternet) select.add(new Option("the internet", "internet"));
+    if (withInternet) select.add(new Option("The internet", "internet"));
   };
   options(customSource, false);
   options(customDest, true);
@@ -574,7 +574,7 @@ function showNotes(current: Scene): void {
     lines.push(`Showing ${current.truncated.shown} of ${current.truncated.total} trips.`);
   }
   if (current.ignored.length) {
-    lines.push(`Not drawn (tfsandbox doesn't read these resource types): ${current.ignored.join(", ")}.`);
+    lines.push(`Not drawn (CloudVane doesn't read these resource types): ${current.ignored.join(", ")}.`);
   }
   notes.textContent = lines.join(" ");
   notes.hidden = lines.length === 0;

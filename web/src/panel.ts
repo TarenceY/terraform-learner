@@ -1,5 +1,5 @@
 // The right-hand panel: the selected connection, where it stopped and why,
-// the checks in the order the engine runs them, then the fix and the analogy.
+// the trip check by check with a card where it stopped, then the analogy.
 
 import { boardLanes, stationName } from "./board.js";
 import { LIGHT, fenceStyle } from "./look.js";
@@ -23,7 +23,7 @@ export function gateDetails(scene: Scene, target: Inspect): GateDetails | null {
     const b = scene.buildings.find((x) => x.id === target.buildingId);
     if (!b) return null;
     return {
-      title: `${b.label} · security groups`,
+      title: `Security groups · ${b.label}`,
       subtitle: `In: ${LIGHT[b.gate.inbound].words}. Out: ${LIGHT[b.gate.outbound].words}.`,
       sections: b.gate.groups.length
         ? b.gate.groups.map((g) => ({
@@ -31,7 +31,7 @@ export function gateDetails(scene: Scene, target: Inspect): GateDetails | null {
             lines: ["In:", ...orNothing(g.rules_in), "Out:", ...orNothing(g.rules_out)],
             codeLines: g.lines,
           }))
-        : [{ heading: "No security group", lines: ["nothing in or out"] }],
+        : [{ heading: "No security group", lines: ["Nothing gets in or out"] }],
       // One group: its lines. Several: each section carries its own, since the
       // span between them can hold groups that aren't on this server.
       codeLines: b.gate.groups.length === 1 ? b.gate.groups[0].lines : null,
@@ -41,9 +41,9 @@ export function gateDetails(scene: Scene, target: Inspect): GateDetails | null {
   if (!d) return null;
   const rules = d.guard ? scene.guard_rules.find((r) => r.id === d.guard) : undefined;
   const metal = fenceStyle(d, scene.guard_rules) === "metal";
-  const subtitle = `${d.label}: ${metal ? "a guard checks these rules." : "lets everything through both ways."}`;
+  const subtitle = `${d.label}: ${metal ? "a guard checks these rules." : "lets everything through, both ways."}`;
   if (!d.guard || !rules) {
-    return { title: "default network ACL", subtitle, sections: [{ heading: "Rules", lines: ["lets all traffic in and out"] }], codeLines: null };
+    return { title: "Default network ACL", subtitle, sections: [{ heading: "Rules", lines: ["Lets all traffic in and out"] }], codeLines: null };
   }
   return {
     title: d.guard,
@@ -150,21 +150,55 @@ function renderGate(el: HTMLElement, d: GateDetails, sourceText: string): void {
   }
 }
 
-const MARK = { passed: "✓ ", stopped: "✕ ", unreached: "not reached " } as const;
+const DOT = { passed: "✓", stopped: "✕", unreached: "" } as const;
 
-function checksList(scene: Scene, car: Car): HTMLOListElement {
+// The red card on the step where the trip stopped: where (check N of M),
+// why, how to fix it, and which Terraform lines to look at.
+// `at` is [n, m] when the stop is one of the steps shown; null when the
+// engine stopped at a check the panel has no step for.
+function stopCard(car: Car, name: string, detail: string | null, at: [number, number] | null): HTMLDivElement {
+  const b = car.blocked!;
+  const card = node("div", undefined, "stop-card");
+  card.append(node("p", at ? `Stopped here · check ${at[0]} of ${at[1]}` : "Stopped here", "stop-label"), node("p", name, "stop-name"), node("p", b.explanation, "stop-why"));
+  if (detail) card.append(node("small", detail, "stop-detail"));
+  if (b.fix) {
+    const fix = node("details", undefined, "stop-fix");
+    fix.open = true;
+    fix.append(node("summary", "How to fix it"), node("p", b.fix));
+    card.append(fix);
+  }
+  const pointer = codePointer(car);
+  if (pointer) card.append(node("p", pointer, "culprit"));
+  return card;
+}
+
+// The trip as a line of steps, in the order the engine checks them.
+function stepsList(scene: Scene, car: Car): HTMLOListElement {
   const lane = boardLanes(scene).find((l) => l.id === car.id);
-  const list = node("ol", undefined, "checks");
   // The two NAT-only gates show only for a trip that went through a NAT gateway.
   const viaNat = car.checks.some((c) => c.gate.startsWith("NAT subnet"));
-  for (const st of lane?.stations ?? []) {
-    if (st.state === "skipped") continue;
-    if (st.gate.startsWith("NAT subnet") && !viaNat) continue;
-    const item = node("li", undefined, st.state);
-    item.append(node("span", MARK[st.state], "mark"), document.createTextNode(stationName(st.gate, lane!.kind)));
-    if (st.detail) item.append(node("small", st.detail));
+  const shown = (lane?.stations ?? []).filter((st) => st.state !== "skipped" && (viaNat || !st.gate.startsWith("NAT subnet")));
+  const list = node("ol", undefined, "steps");
+  list.setAttribute("role", "list"); // list-style: none would drop it in Safari
+  shown.forEach((st, i) => {
+    const state = st.state as keyof typeof DOT;
+    const item = node("li", undefined, `step ${state}`);
+    const dot = node("span", DOT[state], "step-dot");
+    dot.setAttribute("aria-hidden", "true");
+    const name = stationName(st.gate, lane!.kind);
+    item.append(dot);
+    // The state in words, said once: "Passed" is hidden text; a stop says
+    // "Stopped here" on its card and an unreached step "Not reached" below it.
+    if (state === "passed") item.append(node("span", "Passed", "sr-only"));
+    if (state === "stopped" && car.blocked) {
+      item.append(stopCard(car, name, st.detail, [i + 1, shown.length]));
+    } else {
+      item.append(node("span", name, "step-name"));
+      const small = state === "unreached" ? "Not reached" : st.detail;
+      if (small) item.append(node("small", small));
+    }
     list.append(item);
-  }
+  });
   return list;
 }
 
@@ -179,26 +213,27 @@ export function renderPanel(el: HTMLElement, car: Car | null, scene: Scene | nul
     return;
   }
 
+  const b = car.blocked;
+  const verdict = node("p", undefined, b ? "verdict blocked" : "verdict ok");
+  const seen = node("span", b ? "✕ Blocked" : "✓ Arrives");
+  seen.setAttribute("aria-hidden", "true");
+  verdict.append(seen, node("span", verdictLine(car, scene), "sr-only"));
   el.append(
     node("p", "Selected connection", "eyebrow"),
-    node("h2", `${buildingLabel(scene, car.source)} → ${buildingLabel(scene, car.destination)} : ${car.port}`),
-    node("p", verdictLine(car, scene), car.blocked ? "verdict blocked" : "verdict ok"),
+    node("h2", `${buildingLabel(scene, car.source)} → ${buildingLabel(scene, car.destination)}:${car.port}`),
+    verdict,
+    node("h3", "The trip, check by check", "checks-heading"),
+    stepsList(scene, car),
   );
-  const b = car.blocked;
-  if (!b) {
-    el.append(node("p", "Every check on the way allows it.", "lead"));
-  } else {
-    el.append(node("p", b.explanation, "lead"));
-    const pointer = codePointer(car);
-    if (pointer) el.append(node("p", pointer, "culprit"));
+  // A stop at a check the panel has no step for still gets its card.
+  if (b && !el.querySelector(".stop-card")) {
+    const failed = car.checks.find((c) => !c.passed);
+    el.append(stopCard(car, failed?.gate ?? "A check", failed?.detail ?? null, null));
   }
-
-  el.append(node("h3", "The checks, in order", "checks-heading"), checksList(scene, car));
-
-  if (b?.fix) {
-    const fix = dropdown("How to fix it", true);
-    fix.append(node("p", b.fix));
-    el.append(fix);
+  if (!b) {
+    const mark = node("div", undefined, "arrived-mark");
+    mark.append(node("strong", "✓ Arrived"), node("p", "Every check on the way allows it."));
+    el.append(mark);
   }
   if (b?.analogy) {
     const think = dropdown("Think of it like…");

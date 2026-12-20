@@ -1,8 +1,8 @@
 // The Terraform editor: CodeMirror 6 with HCL colouring and a red band over the
 // lines of the block that stops a connection. Bundled by esbuild (see build.mjs).
-import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, StateField } from "@codemirror/state";
+import { Annotation, Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField } from "@codemirror/state";
 import type { Extension } from "@codemirror/state";
-import { Decoration, EditorView, keymap, lineNumbers } from "@codemirror/view";
+import { Decoration, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
 import type { DecorationSet } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { oneDark } from "@codemirror/theme-one-dark";
@@ -50,6 +50,16 @@ function access(readOnly: boolean): Extension {
   return [EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly), EditorView.contentAttributes.of(readOnly ? { tabindex: "0" } : {})];
 }
 
+// The editor's colours are the page's: --surface, --line, --raised. One Dark keeps its syntax colours.
+export const editorTheme: Extension = EditorView.theme({
+  "&": { backgroundColor: "#0F1522" },
+  ".cm-gutters": { backgroundColor: "#0F1522", borderRight: "1px solid #1C2433" },
+  ".cm-scroller": { fontFamily: '"JetBrains Mono", ui-monospace, monospace' },
+  ".cm-content": { fontFamily: '"JetBrains Mono", ui-monospace, monospace' },
+  ".cm-activeLine": { backgroundColor: "#131B2B" },
+  ".cm-activeLineGutter": { backgroundColor: "#131B2B" },
+}, { dark: true });
+
 export function createEditor(parent: HTMLElement, options: { label: string; onChange: (text: string) => void }): CodeEditor {
   const accessibility = new Compartment();
   const undoHistory = new Compartment(); // emptied by setText: undo never goes back past new text
@@ -59,10 +69,13 @@ export function createEditor(parent: HTMLElement, options: { label: string; onCh
       doc: "",
       extensions: [
         lineNumbers(),
+        highlightActiveLine(),
+        highlightActiveLineGutter(),
         undoHistory.of(history()),
         keymap.of([...defaultKeymap, ...historyKeymap]),
         hcl(),
         oneDark,
+        Prec.highest(editorTheme),
         EditorView.contentAttributes.of({ "aria-label": options.label }),
         accessibility.of(access(false)),
         blockedField,

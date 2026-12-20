@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { ratio } from "./css.mjs";
 import { PLAQUE_PITCH, roomModel } from "../dist/js/room.js";
 
 const scene = JSON.parse(readFileSync(new URL("./guarded-db.scene.json", import.meta.url)));
@@ -18,7 +19,7 @@ test("titles and empty texts are the spec's", () => {
   assert.equal(m.walls.out.title, "Security group (turnstile): Out");
   assert.equal(m.walls.in.dir, "in");
   assert.equal(m.walls.out.dir, "out");
-  assert.equal(m.walls.out.empty, "no outbound rules");
+  assert.equal(m.walls.out.empty, "No outbound rules");
   assert.equal(m.walls.in.empty, null);
 });
 
@@ -41,7 +42,7 @@ test("stopped trip: out door, missing slot, nothing lit", () => {
   const m = roomModel(scene, DB, stopped);
   assert.deepEqual(
     { ...m.story, path: undefined },
-    { door: "out", outcome: "stopped", missing: "missing: tcp 8080 → app", noGroup: false, path: undefined },
+    { door: "out", outcome: "stopped", missing: "Missing: tcp 8080 → app", noGroup: false, path: undefined },
   );
   for (const w of [m.walls.in, m.walls.out]) assert.ok(w.plaques.every((p) => !p.lit));
 });
@@ -93,17 +94,17 @@ test("no security group", () => {
   b.gate.groups = [];
   b.doors = [];
   const c = s.cars.find((x) => x.id === stopped.id);
-  c.checks.find((k) => k.gate === "Security group").detail = "no security group attached";
+  c.checks.find((k) => k.gate === "Security group").detail = "No security group attached";
   let m = roomModel(s, DB, c);
   assert.equal(m.story.noGroup, true);
-  assert.equal(m.story.missing, "missing: a security group");
-  assert.equal(m.noGroupText, "no security group attached");
+  assert.equal(m.story.missing, "Missing: a security group");
+  assert.equal(m.noGroupText, "No security group attached");
   assert.equal(m.walls.in.plaques.length, 0);
   assert.equal(m.walls.out.plaques.length, 0);
   b.doors = ["aws_security_group.gone"];
   m = roomModel(s, DB, c);
   assert.equal(m.noGroupText, "aws_security_group.gone isn't in this plan");
-  assert.equal(m.story.missing, "missing: a security group");
+  assert.equal(m.story.missing, "Missing: a security group");
 });
 
 test("every path segment is axis-aligned; a stopped path ends at the door", () => {
@@ -128,7 +129,7 @@ test("an inbound stop ends at the in door; an inbound pass ends at the server", 
   c.blocked = { gate: "Security group (destination)", subject: k.subject, explanation: "", detail: k.detail, fix: null, lines: null };
   const m = roomModel(s, DB, c);
   assert.equal(m.story.outcome, "stopped");
-  assert.equal(m.story.missing, "missing: tcp 5432 from app");
+  assert.equal(m.story.missing, "Missing: tcp 5432 from app");
   assert.deepEqual(m.story.path.at(-1), m.walls.in.door);
   const ok = roomModel(scene, DB, arrives);
   assert.deepEqual(ok.story.path.at(-1), { x: ok.size.w / 2, y: ok.size.d / 2 });
@@ -169,7 +170,7 @@ test("internet trip says the internet", () => {
   c.reachable = false;
   c.blocked = { gate: "Security group", subject: k.subject, explanation: "", detail: k.detail, fix: null, lines: null };
   const m = roomModel(s, APP, c);
-  assert.equal(m.story.missing, "missing: tcp 443 → the internet");
+  assert.equal(m.story.missing, "Missing: tcp 443 → the internet");
   assert.equal(roomModel(s, DB, c).story, null);
 });
 
@@ -198,7 +199,7 @@ import { plainBuildingBox } from "../dist/js/plain.js";
 import { layout } from "../dist/js/layout.js";
 import { ROOM, inkBox, renderRoom, roomBounds, roomParts, roomPoint, storyTrack } from "../dist/js/roomScene.js";
 import { LIGHT } from "../dist/js/look.js";
-import { SURFACES } from "../dist/js/palette.js";
+import { ROOM_FLOOR, ROOM_WALL, SURFACES } from "../dist/js/palette.js";
 import { useDom } from "./dom.mjs";
 
 const inside = (box, p, what) =>
@@ -317,18 +318,10 @@ test("the room's server reads AWS term first, analogy in brackets", () => {
 });
 
 // ---- door labels: dark text variants of the light colours ----
-function lum(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  return [16, 8, 0].map((sh) => ((n >> sh) & 255) / 255)
-    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-    .reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0);
-}
-const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-
 test("every light's text colour reads on every map surface", () => {
   for (const [name, light] of Object.entries(LIGHT)) {
     for (const [surface, bg] of Object.entries(SURFACES)) {
-      assert.ok(contrast(light.text, bg) >= 4.5, `${name} ${light.text} on ${surface}: ${contrast(light.text, bg).toFixed(2)}`);
+      assert.ok(ratio(light.text, bg) >= 4.5, `${name} ${light.text} on ${surface}: ${ratio(light.text, bg).toFixed(2)}`);
     }
   }
 });
@@ -347,4 +340,14 @@ test("a rendered door label is filled with the light's text colour, the lamp wit
     assert.ok(!lamps.includes(l.getAttribute("fill")));
   }
   assert.ok([...svg.querySelectorAll(".room-door .light")].every((c) => lamps.includes(c.getAttribute("fill"))));
+});
+
+test("the room's floor and walls are painted from the palette", () => {
+  useDom();
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  document.body.append(svg);
+  renderRoom(svg, roomModel(scene, DB, stopped), { reduced: true, onBack() {} });
+  assert.equal(svg.querySelector("polygon.room-floor").getAttribute("fill"), ROOM_FLOOR.top);
+  assert.equal(svg.querySelector(".room-wall.in").getAttribute("fill"), ROOM_WALL.in);
+  assert.equal(svg.querySelector(".room-wall.out").getAttribute("fill"), ROOM_WALL.out);
 });

@@ -19,7 +19,7 @@ test("the snapshot is the real 3D map", () => {
   assert.match(svg, /^<svg[^>]*class="iso home-map"/);
   assert.match(svg, /class="city-gate"/);
   assert.equal((svg.match(/class="building[ "]/g) ?? []).length, 3);
-  assert.ok(svg.includes("internet gateway"));
+  assert.ok(svg.includes("Internet gateway"));
   assert.ok(svg.includes("(town gate)"));
 });
 

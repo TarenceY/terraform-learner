@@ -4,50 +4,77 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CloudVane: see where your traffic stops</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css?v={{VERSION}}">
 </head>
 <body class="home-body">
   <header>
-    <h1>CloudVane</h1>
+    <h1><a href="index.html" class="brand"><img src="brand/cloudvane-logo.svg" alt="CloudVane" height="32"></a></h1>
     <nav aria-label="Sections">
       <a href="index.html" class="here">Home</a>
       <a href="explore.html">Explore</a>
     </nav>
+    <a class="button primary" href="explore.html">Open the explorer</a>
   </header>
 
   <main class="home">
-    <div class="home-intro">
-      <p class="home-eyebrow">For students learning Terraform on AWS</p>
-      <h2 class="home-title">See whether your AWS network lets traffic through, and why not.</h2>
-      <p class="home-lead">Paste your Terraform and CloudVane draws your VPC as a small town, checks every connection the way AWS does, and points to the line that stops a blocked one.</p>
-      <p class="home-actions">
-        <a class="button primary" href="explore.html">Open the explorer</a>
-        <a class="button" href="explore.html#example=three-tier">Try the three-tier example</a>
-      </p>
-      <p class="home-assure">No AWS account needed · nothing is deployed · runs in your browser</p>
-    </div>
+    <section class="home-hero">
+      <div class="home-intro">
+        <p class="home-eyebrow">Learn AWS networking with Terraform</p>
+        <h2 class="home-title">See where your AWS traffic stops, and why.</h2>
+        <p class="home-lead">Paste your Terraform. CloudVane draws your network as a small town, follows every connection the way AWS checks it, and points to the line that blocks one.</p>
+        <p class="home-actions">
+          <a class="button primary" href="explore.html">Open the explorer</a>
+          <a class="button" href="explore.html#example=three-tier">Try the three-tier example</a>
+        </p>
+        <p class="home-assure">No AWS account · nothing is deployed · runs in your browser</p>
+      </div>
 
-    <figure class="home-picture">
-      {{MAP}}
-      <figcaption>The three-tier example, drawn by CloudVane.</figcaption>
-    </figure>
+      <figure class="home-window">
+        <div class="window-bar">Explore · three-tier</div>
+        <div class="window-map">
+          {{MAP}}
+        </div>
+        <figcaption>The three-tier example, drawn by CloudVane.</figcaption>
+      </figure>
+    </section>
 
     <ol class="home-steps">
       <li>
+        <span class="step-num">01</span>
         <h3>Paste your Terraform</h3>
-        <p>Drop in a <code>main.tf</code> with your VPC, subnets, route tables, security groups and instances. Nothing leaves your browser.</p>
+        <p>Add your VPC, subnets, route tables, security groups and EC2 instances. Nothing leaves your browser.</p>
       </li>
       <li>
+        <span class="step-num">02</span>
         <h3>See every connection</h3>
-        <p>Each server-to-server and server-to-internet connection is checked, gate by gate, and marked as arriving or blocked.</p>
+        <p>Every connection, server to server and server to internet, is checked step by step and marked as arriving or blocked.</p>
       </li>
       <li>
+        <span class="step-num">03</span>
         <h3>Find the line</h3>
-        <p>Pick a blocked connection to see which check stopped it, why, and the block in your code that did it.</p>
+        <p>Pick a blocked connection to see which check stopped it, why, and the block of code responsible.</p>
       </li>
     </ol>
+
+    <section class="home-terms">
+      <h2>Every AWS term has a place in town.</h2>
+      <p class="sub">The AWS name always comes first; the town name helps it stick.</p>
+      {{GLOSSARY}}
+    </section>
+
+    <section class="home-band">
+      <p>Paste your Terraform and see where your traffic stops.</p>
+      <a class="button primary" href="explore.html">Open the explorer</a>
+    </section>
   </main>
 
-  <footer>Shows only what your Terraform can prove: whether traffic is allowed, and where it stops. It doesn't measure load, speed or cost.</footer>
+  <footer class="home-footer">
+    <img src="brand/cloudvane-symbol.svg" alt="" height="28">
+    <div>
+      <p>CloudVane shows only what your Terraform can prove: whether traffic is allowed, and where it stops. It doesn't measure load, speed or cost.</p>
+      <p><a href="https://github.com/TarenceY/terraform-learner">Source on GitHub</a></p>
+    </div>
+  </footer>
 </body>
 </html>

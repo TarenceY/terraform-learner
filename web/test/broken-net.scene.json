@@ -132,21 +132,21 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.private (eu-west-2b)",
+     "detail": "Sits in aws_subnet.private (eu-west-2b)",
      "subject": "aws_instance.app",
      "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.private",
+     "detail": "Governed by aws_route_table.private",
      "subject": "aws_route_table.private",
      "rule": null
     },
     {
      "gate": "Default route",
      "passed": false,
-     "detail": "no 0.0.0.0/0 route",
+     "detail": "No 0.0.0.0/0 route",
      "subject": "aws_route_table.private",
      "rule": null
     }
@@ -156,7 +156,7 @@
     "subject": "aws_route_table.private",
     "explanation": "The subnet's route table has no 0.0.0.0/0 route, so traffic heading for the internet has no next hop.",
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
-    "detail": "no 0.0.0.0/0 route",
+    "detail": "No 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
     "lines": [
      49,
@@ -175,21 +175,21 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.private (eu-west-2b)",
+     "detail": "Sits in aws_subnet.private (eu-west-2b)",
      "subject": "aws_instance.app",
      "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.private",
+     "detail": "Governed by aws_route_table.private",
      "subject": "aws_route_table.private",
      "rule": null
     },
     {
      "gate": "Default route",
      "passed": false,
-     "detail": "no 0.0.0.0/0 route",
+     "detail": "No 0.0.0.0/0 route",
      "subject": "aws_route_table.private",
      "rule": null
     }
@@ -199,7 +199,7 @@
     "subject": "aws_route_table.private",
     "explanation": "The subnet's route table has no 0.0.0.0/0 route, so traffic heading for the internet has no next hop.",
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
-    "detail": "no 0.0.0.0/0 route",
+    "detail": "No 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
     "lines": [
      49,
@@ -218,21 +218,21 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.private (eu-west-2b)",
+     "detail": "Sits in aws_subnet.private (eu-west-2b)",
      "subject": "aws_instance.app",
      "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.private",
+     "detail": "Governed by aws_route_table.private",
      "subject": "aws_route_table.private",
      "rule": null
     },
     {
      "gate": "Default route",
      "passed": false,
-     "detail": "no 0.0.0.0/0 route",
+     "detail": "No 0.0.0.0/0 route",
      "subject": "aws_route_table.private",
      "rule": null
     }
@@ -242,7 +242,7 @@
     "subject": "aws_route_table.private",
     "explanation": "The subnet's route table has no 0.0.0.0/0 route, so traffic heading for the internet has no next hop.",
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
-    "detail": "no 0.0.0.0/0 route",
+    "detail": "No 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
     "lines": [
      49,
@@ -261,14 +261,14 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.public (eu-west-2a)",
+     "detail": "Sits in aws_subnet.public (eu-west-2a)",
      "subject": "aws_instance.batch",
      "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public",
+     "detail": "Governed by aws_route_table.public",
      "subject": "aws_route_table.public",
      "rule": null
     },
@@ -282,14 +282,14 @@
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
      "rule": null
     },
     {
      "gate": "Security group",
      "passed": false,
-     "detail": "egress too narrow",
+     "detail": "No egress rule allows tcp port 443 to 0.0.0.0/0",
      "subject": "aws_security_group.locked_down",
      "rule": null
     }
@@ -299,7 +299,7 @@
     "subject": "aws_security_group.locked_down",
     "explanation": "The server's security group won't let this traffic out: no outbound rule allows this port to this destination. Security groups are stateful, so an allowed request's reply needs no rule of its own.",
     "analogy": "A security group is drawn as a turnstile because a turnstile remembers you: once it let you out, it lets you back in. Security groups are stateful the same way.",
-    "detail": "egress too narrow",
+    "detail": "No egress rule allows tcp port 443 to 0.0.0.0/0",
     "fix": "Add an egress rule on aws_security_group.locked_down allowing tcp port 443 to 0.0.0.0/0.",
     "lines": [
      69,
@@ -318,14 +318,14 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.public (eu-west-2a)",
+     "detail": "Sits in aws_subnet.public (eu-west-2a)",
      "subject": "aws_instance.batch",
      "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public",
+     "detail": "Governed by aws_route_table.public",
      "subject": "aws_route_table.public",
      "rule": null
     },
@@ -339,14 +339,14 @@
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
      "rule": null
     },
     {
      "gate": "Security group",
      "passed": false,
-     "detail": "egress too narrow",
+     "detail": "No egress rule allows tcp port 80 to 0.0.0.0/0",
      "subject": "aws_security_group.locked_down",
      "rule": null
     }
@@ -356,7 +356,7 @@
     "subject": "aws_security_group.locked_down",
     "explanation": "The server's security group won't let this traffic out: no outbound rule allows this port to this destination. Security groups are stateful, so an allowed request's reply needs no rule of its own.",
     "analogy": "A security group is drawn as a turnstile because a turnstile remembers you: once it let you out, it lets you back in. Security groups are stateful the same way.",
-    "detail": "egress too narrow",
+    "detail": "No egress rule allows tcp port 80 to 0.0.0.0/0",
     "fix": "Add an egress rule on aws_security_group.locked_down allowing tcp port 80 to 0.0.0.0/0.",
     "lines": [
      69,
@@ -375,14 +375,14 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.public (eu-west-2a)",
+     "detail": "Sits in aws_subnet.public (eu-west-2a)",
      "subject": "aws_instance.batch",
      "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public",
+     "detail": "Governed by aws_route_table.public",
      "subject": "aws_route_table.public",
      "rule": null
     },
@@ -396,14 +396,14 @@
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
      "rule": null
     },
     {
      "gate": "Security group",
      "passed": false,
-     "detail": "egress too narrow",
+     "detail": "No egress rule allows tcp port 22 to 0.0.0.0/0",
      "subject": "aws_security_group.locked_down",
      "rule": null
     }
@@ -413,7 +413,7 @@
     "subject": "aws_security_group.locked_down",
     "explanation": "The server's security group won't let this traffic out: no outbound rule allows this port to this destination. Security groups are stateful, so an allowed request's reply needs no rule of its own.",
     "analogy": "A security group is drawn as a turnstile because a turnstile remembers you: once it let you out, it lets you back in. Security groups are stateful the same way.",
-    "detail": "egress too narrow",
+    "detail": "No egress rule allows tcp port 22 to 0.0.0.0/0",
     "fix": "Add an egress rule on aws_security_group.locked_down allowing tcp port 22 to 0.0.0.0/0.",
     "lines": [
      69,
@@ -432,14 +432,14 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.public (eu-west-2a)",
+     "detail": "Sits in aws_subnet.public (eu-west-2a)",
      "subject": "aws_instance.web",
      "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public",
+     "detail": "Governed by aws_route_table.public",
      "subject": "aws_route_table.public",
      "rule": null
     },
@@ -453,7 +453,7 @@
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
      "rule": null
     },
@@ -467,7 +467,7 @@
     {
      "gate": "NACL",
      "passed": true,
-     "detail": "aws_subnet.public uses the VPC default NACL, which allows all traffic",
+     "detail": "aws_subnet.public uses the VPC's default network ACL, which allows all traffic",
      "subject": null,
      "rule": null
     }
@@ -485,14 +485,14 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.public (eu-west-2a)",
+     "detail": "Sits in aws_subnet.public (eu-west-2a)",
      "subject": "aws_instance.web",
      "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public",
+     "detail": "Governed by aws_route_table.public",
      "subject": "aws_route_table.public",
      "rule": null
     },
@@ -506,7 +506,7 @@
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
      "rule": null
     },
@@ -520,7 +520,7 @@
     {
      "gate": "NACL",
      "passed": true,
-     "detail": "aws_subnet.public uses the VPC default NACL, which allows all traffic",
+     "detail": "aws_subnet.public uses the VPC's default network ACL, which allows all traffic",
      "subject": null,
      "rule": null
     }
@@ -538,14 +538,14 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "sits in aws_subnet.public (eu-west-2a)",
+     "detail": "Sits in aws_subnet.public (eu-west-2a)",
      "subject": "aws_instance.web",
      "rule": null
     },
     {
      "gate": "Route table",
      "passed": true,
-     "detail": "governed by aws_route_table.public",
+     "detail": "Governed by aws_route_table.public",
      "subject": "aws_route_table.public",
      "rule": null
     },
@@ -559,7 +559,7 @@
     {
      "gate": "Gateway",
      "passed": true,
-     "detail": "aws_internet_gateway.igw -- internet gateway (two-way)",
+     "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
      "rule": null
     },
@@ -573,7 +573,7 @@
     {
      "gate": "NACL",
      "passed": true,
-     "detail": "aws_subnet.public uses the VPC default NACL, which allows all traffic",
+     "detail": "aws_subnet.public uses the VPC's default network ACL, which allows all traffic",
      "subject": null,
      "rule": null
     }

@@ -18,11 +18,11 @@ export function serverCard(scene: Scene, b: Building): CardContent {
   return {
     title: `${named("instance")} · ${b.label}`,
     rows: [
-      ["Subnet", d ? `${d.label}${d.cidr ? ` · ${d.cidr}` : ""}` : "none"],
-      ["Private IP", b.private_ip ?? "not set"],
-      ["Security groups (turnstile)", b.gate.groups.map((g) => g.label).join(", ") || "none"],
+      ["Subnet", d ? `${d.label}${d.cidr ? ` · ${d.cidr}` : ""}` : "None"],
+      ["Private IP", b.private_ip ?? "Not set"],
+      ["Security groups (turnstile)", b.gate.groups.map((g) => g.label).join(", ") || "None"],
       ["Reached by", aimed.length === 0
-        ? "no connections aimed at it"
+        ? "No connections aimed at it"
         : `${reached} of ${aimed.length} connection${aimed.length === 1 ? "" : "s"}`],
     ],
     hint: "Click its turnstile to look inside",
@@ -45,7 +45,7 @@ export function turnstileCard(b: Building): CardContent {
     rows: [
       ["In", `${inn.symbol} ${inn.words}`],
       ["Out", `${out.symbol} ${out.words}`],
-      ...(groups.length ? groups : [["Groups", "none: nothing in or out"] as [string, string]]),
+      ...(groups.length ? groups : [["Groups", "None, so nothing gets in or out"] as [string, string]]),
     ],
     hint: "Click to look inside",
   };
@@ -54,8 +54,8 @@ export function turnstileCard(b: Building): CardContent {
 export function fenceCard(d: District, guards: GuardRules[]): CardContent {
   if (d.guard === null) {
     return {
-      title: "Network ACL (low fence) · default",
-      rows: [["Subnet", d.label], ["Rules", "lets everything through both ways"]],
+      title: "Default network ACL (low fence)",
+      rows: [["Subnet", d.label], ["Rules", "Lets everything through, both ways"]],
       hint: "Click to see its rules",
     };
   }
@@ -65,25 +65,25 @@ export function fenceCard(d: District, guards: GuardRules[]): CardContent {
     title: `Network ACL (${analogy}) · ${d.guard}`,
     rows: [
       ["Subnet", d.label],
-      ["Rules", rules ? `${rules.rules_in.length} in, ${rules.rules_out.length} out` : "unknown"],
-      ...(rules?.allows_all ? [["Lets through", "everything, both ways"] as [string, string]] : []),
+      ["Rules", rules ? `${rules.rules_in.length} in, ${rules.rules_out.length} out` : "Unknown"],
+      ...(rules?.allows_all ? [["Lets through", "Everything, both ways"] as [string, string]] : []),
     ],
     hint: "Click to see its rules",
   };
 }
 
 const ROAD_OUT: Record<string, string> = {
-  "two-way": "two-way, through the internet gateway",
-  "outbound-only": "one-way, through a NAT gateway",
+  "two-way": "Two-way, through the internet gateway",
+  "outbound-only": "One-way, through a NAT gateway",
 };
 
 export function subnetCard(d: District): CardContent {
   return {
     title: `${named(d.public ? "publicSubnet" : "privateSubnet")} · ${d.label}`,
     rows: [
-      ["CIDR", d.cidr ?? "not set"],
-      [named("routeTable"), d.exit.route_table ?? "the VPC's main route table"],
-      ["Road out", (d.exit.kind && ROAD_OUT[d.exit.kind]) || "none"],
+      ["CIDR", d.cidr ?? "Not set"],
+      [named("routeTable"), d.exit.route_table ?? "The VPC's main route table"],
+      ["Road out", (d.exit.kind && ROAD_OUT[d.exit.kind]) || "None"],
     ],
     hint: null,
   };
@@ -93,8 +93,8 @@ export function vpcCard(c: City): CardContent {
   return {
     title: `${named("vpc")} · ${c.label}`,
     rows: [
-      ["CIDR", c.cidr ?? "not set"],
-      [named("internetGateway"), c.gate ?? "none"],
+      ["CIDR", c.cidr ?? "Not set"],
+      [named("internetGateway"), c.gate ?? "None"],
     ],
     hint: null,
   };
@@ -104,13 +104,13 @@ export function internetGatewayCard(c: City): CardContent {
   if (c.gate === null) {
     return {
       title: `No internet gateway (${TERMS.internetGateway.analogy})`,
-      rows: [["VPC", c.label], ["Means", "no road out of this VPC to the internet"]],
+      rows: [["VPC", c.label], ["Means", "No road out of this VPC to the internet"]],
       hint: null,
     };
   }
   return {
     title: `${named("internetGateway")} · ${c.gate}`,
-    rows: [["VPC", c.label], ["Lets through", "trips both ways, for subnets that route 0.0.0.0/0 here"]],
+    rows: [["VPC", c.label], ["Lets through", "Trips both ways, for subnets that route 0.0.0.0/0 here"]],
     hint: null,
   };
 }
@@ -119,8 +119,8 @@ export function natGatewayCard(g: Gateway): CardContent {
   return {
     title: `${named("natGateway")} · ${g.id}`,
     rows: [
-      ["Subnet", g.district ?? "none"],
-      ["Lets through", "one way: servers routed here can start trips out; nobody outside can start one in"],
+      ["Subnet", g.district ?? "None"],
+      ["Lets through", "One way only: servers routed here can start trips out, but nobody outside can start one in"],
     ],
     hint: null,
   };
@@ -129,7 +129,7 @@ export function natGatewayCard(g: Gateway): CardContent {
 export function internetCard(): CardContent {
   return {
     title: named("internet"),
-    rows: [["Reached through", "an internet gateway (town gate), or a NAT gateway (exit booth) for trips out only"]],
+    rows: [["Reached through", "An internet gateway (town gate), or a NAT gateway (exit booth) for trips out only"]],
     hint: null,
   };
 }
@@ -282,6 +282,11 @@ const CARDS = new WeakMap<Element, CardContent>();
 export function setCard(el: Element, content: CardContent): void {
   CARDS.set(el, content);
   el.setAttribute("data-card", "");
+}
+
+/** The card an element carries, if any (tests read it without a hover). */
+export function cardOf(el: Element): CardContent | undefined {
+  return CARDS.get(el);
 }
 
 function fill(card: HTMLElement, content: CardContent): void {

@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 import {
   LIGHT, MIN_FONT_PX, ROAD_LABEL, STOP_MARK_R, TURNSTILE, chevrons, fenceAria, fenceLabelLines, fenceStyle, fenceTitle, markAt, turnstileAria, turnstileTitle,
 } from "../dist/js/look.js";
+import { MAP_GROUND } from "../dist/js/palette.js";
+import { ratio } from "./css.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const load = (name) => JSON.parse(readFileSync(join(here, name), "utf8"));
@@ -82,6 +84,14 @@ test("lights carry a symbol as well as a colour", () => {
   assert.equal(LIGHT.some.colour, "#f59e0b");
 });
 
+test("each light's words read on the dark map", () => {
+  for (const [k, l] of Object.entries(LIGHT)) assert.ok(ratio(l.text, MAP_GROUND) >= 4.5, `${k} ${l.text} on ${MAP_GROUND}`);
+});
+
+test("each lamp's symbol reads on its lamp", () => {
+  for (const [k, l] of Object.entries(LIGHT)) assert.ok(ratio("#0A0E17", l.colour) >= 4.5, `${k} symbol on ${l.colour}`);
+});
+
 test("road labels and the font floor", () => {
   assert.equal(ROAD_LABEL.nat, "0.0.0.0/0 → NAT gateway · one-way out");
   assert.equal(MIN_FONT_PX, 11);
@@ -121,7 +131,7 @@ test("db's turnstile title lists db_sg and its rules", () => {
 
 test("a server with no security group gets the fallback", () => {
   const bare = { ...building(guarded, "aws_instance.db"), gate: { inbound: "nothing", outbound: "nothing", groups: [] } };
-  assert.equal(turnstileTitle(bare), "Security groups (turnstile) of db\nIn: ✕ nothing · Out: ✕ nothing\nNo security group: nothing in or out");
+  assert.equal(turnstileTitle(bare), "Security groups (turnstile) of db\nIn: ✕ nothing · Out: ✕ nothing\nNo security group, so nothing gets in or out");
 });
 
 test("db's fence title names its NACL and its rules", () => {
@@ -136,7 +146,7 @@ test("db's fence title names its NACL and its rules", () => {
 test("the default NACL's fence title says it lets everything through", () => {
   assert.equal(
     fenceTitle(district(guarded, "aws_subnet.app"), guarded.guard_rules),
-    "Default network ACL (low fence): lets everything through both ways",
+    "Default network ACL (low fence): lets everything through, both ways",
   );
 });
 
