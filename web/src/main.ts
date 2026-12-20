@@ -10,6 +10,7 @@ import { renderConnections } from "./connections.js";
 import { attachHoverCard } from "./card.js";
 import { createEditor } from "./editor.js";
 import { highlightFor, sameProject } from "./highlight.js";
+import { errorMessage } from "./errors.js";
 import { renderFileBar } from "./filebar.js";
 import { fromEntries, fromFileList, importPicked, type EntryLike, type Imported } from "./importer.js";
 import { addFile, deleteFile, filesIn, moduleDirs } from "./project.js";
@@ -186,29 +187,6 @@ function session(): Storage | null {
 function setBanner(message: string | null): void {
   banner.textContent = message ?? "";
   banner.hidden = message === null;
-}
-
-// "<file>, line <n>: " when the engine names a file, else "Line <n>: ", else nothing.
-function errorPlace(error: EngineError): string {
-  if (!error.line) return "";
-  return error.file ? `${error.file}, line ${error.line}: ` : `Line ${error.line}: `;
-}
-
-function errorMessage(error: EngineError): string {
-  switch (error.kind) {
-    case "parse": {
-      const tail = scene ? " Showing your last working map." : "";
-      const where = error.file ? `${error.file}, line ${error.line}` : `line ${error.line}`;
-      return error.line ? `Can't read ${where} yet.${tail}` : `Can't read this Terraform yet.${tail}`;
-    }
-    case "unsupported":
-      // The engine's message already names the construct and says "isn't supported yet".
-      return `${errorPlace(error)}${error.message}`;
-    case "empty":
-      return error.message;
-    default:
-      return `The engine hit a problem: ${error.message}`;
-  }
 }
 
 function selectedCar(): Car | null {
@@ -768,7 +746,7 @@ function runNow(): void {
     showNotes(scene);
     fillCustomForm(scene);
   } else {
-    setBanner(errorMessage(result.error));
+    setBanner(errorMessage(result.error, scene !== null));
     // An import's skipped count still belongs on screen when the folder has no servers yet.
     notes.textContent = importNote ?? "";
     notes.hidden = !importNote;

@@ -212,19 +212,29 @@ class _Instance:
             raise Unsupported(f"var.{name}, which isn't declared in {_display(self.dir)}")
         declared_type = decl.get("type")
         if self.caller is None:
-            if name in self.tfvars:
-                return _coerce(self.tfvars[name], declared_type)
             how = "terraform.tfvars"
+            if name in self.tfvars:
+                return self._not_null(name, _coerce(self.tfvars[name], declared_type), how)
         else:
-            if name in self.call_body and name not in _MODULE_ARGS_IGNORED:
-                return _coerce(evaluate(self.call_body[name], self.caller), declared_type)
             how = f"the module block in {self.call_file}"
+            if name in self.call_body and name not in _MODULE_ARGS_IGNORED:
+                value = _coerce(evaluate(self.call_body[name], self.caller), declared_type)
+                return self._not_null(name, value, how)
         if "default" in decl:
-            return _coerce(evaluate(decl["default"], self), declared_type)
-        raise MissingVar(
+            return self._not_null(name, _coerce(evaluate(decl["default"], self), declared_type), how)
+        raise self._missing(name, how)
+
+    def _missing(self, name: str, how: str) -> MissingVar:
+        return MissingVar(
             f"`var.{name}` in {_display(self.dir)} has no value. "
             f"Give it a default, or set it in {how}."
         )
+
+    def _not_null(self, name: str, value: Any, how: str) -> Any:
+        """A null is no value: cosmetic attributes drop it, others refuse."""
+        if value is None:
+            raise self._missing(name, how)
+        return value
 
 
 def _locate(e: HclError, where: Where) -> HclError:
@@ -336,6 +346,13 @@ def _build_children(inst: _Instance, project: Project, files: dict[str, str], st
                 raise unsupported(f"Modules call each other in a loop: {chain}.", where, address)
             child = _Instance(dir_, project, inst, name, body, file, {}, files)
             inst.children[name] = child
+            allowed = {"__is_block__", "count", "for_each", *_MODULE_ARGS_IGNORED, *child.variables}
+            for arg in body:
+                if arg not in allowed:
+                    raise unsupported(
+                        f"`{address}` sets `{arg}`, but {_display(dir_)} has no variable called `{arg}`.",
+                        where, address,
+                    )
             _build_children(child, project, files, stack + [dir_])
 
 

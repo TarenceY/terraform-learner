@@ -91,10 +91,11 @@ def test_traffic_var_without_value_refuses():
 
 
 def test_refusals_carry_file_line_module():
-    files = _with(**{"modules/web/main.tf": 'resource "aws_instance" "x" {\n  count = 2\n}\n'})
+    files = _with(**{"modules/web/main.tf": NET_AND_WEB["modules/web/main.tf"] + 'resource "aws_instance" "x" {\n  count = 2\n}\n'})
     with pytest.raises(HclError) as e:
         model_from_files(files)
-    assert (e.value.file, e.value.line, e.value.module) == ("modules/web/main.tf", 1, "modules/web")
+    line = NET_AND_WEB["modules/web/main.tf"].count("\n") + 1
+    assert (e.value.file, e.value.line, e.value.module) == ("modules/web/main.tf", line, "modules/web")
 
 
 MODULE_CASES = {
@@ -219,3 +220,42 @@ def test_scanner_skips_strings_comments_and_heredocs():
     text = 'locals {\n  a = "{"\n  # b = 1\n  c = <<EOT\n  d = 1\nEOT\n  e = 2\n}\n'
     assert [d for d in scan_declarations(text) if d[0] == "local"] == [
         ("local", ("a",), 2), ("local", ("c",), 4), ("local", ("e",), 7)]
+
+
+def test_unknown_module_argument_refuses():
+    files = {
+        "main.tf": 'module "m" {\n  source = "./modules/m"\n  cidrr = "10.9.0.0/16"\n}\n',
+        "modules/m/main.tf": 'variable "cidr" {\n  default = "10.0.0.0/16"\n}\n'
+                             'resource "aws_vpc" "v" {\n  cidr_block = var.cidr\n}\n',
+    }
+    with pytest.raises(HclError) as e:
+        model_from_files(files)
+    err = e.value
+    assert "`module.m` sets `cidrr`, but modules/m has no variable called `cidrr`." in str(err)
+    assert (err.file, err.line, err.module) == ("main.tf", 1, "")
+
+
+_NULL_SG = (
+    'variable "p" {\n  default = null\n}\n'
+    'resource "aws_security_group" "s" {\n  name = "s"\n'
+    '  ingress {\n    from_port = var.p\n    to_port = var.p\n    protocol = "tcp"\n'
+    '    cidr_blocks = ["0.0.0.0/0"]\n  }\n}\n'
+)
+
+
+def test_null_default_in_a_port_refuses_like_no_value():
+    with pytest.raises(HclError) as e:
+        model_from_files({"main.tf": _NULL_SG})
+    assert "`var.p` in the root module has no value. Give it a default, or set it in terraform.tfvars." in str(e.value)
+    with pytest.raises(HclError) as e2:
+        model_from_files({"main.tf": _NULL_SG.replace("default = null", "")})
+    assert str(e.value) == str(e2.value)
+
+
+def test_null_default_in_a_name_tag_is_dropped():
+    files = {
+        "main.tf": 'variable "n" {\n  default = null\n}\n'
+                   'resource "aws_vpc" "v" {\n  cidr_block = "10.0.0.0/16"\n  tags = { Name = var.n }\n}\n'
+    }
+    v = model_from_files(files).model.get("aws_vpc.v")
+    assert v.values.get("tags") is None
