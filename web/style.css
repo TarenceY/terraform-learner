@@ -415,7 +415,7 @@ svg.train-running .route .stop-mark { visibility: hidden; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; overflow: auto; min-height: 0; }
 .panel h2 { margin: 0 0 10px; font-size: 1.05rem; color: var(--text-strong); }
 .panel p { margin: 6px 0; line-height: 1.45; font-size: .9rem; }
-.verdict { font-size: 1.25rem !important; font-weight: 700; margin: 4px 0 !important; }
+.verdict { font-size: 1rem !important; font-weight: 700; margin: 4px 0 !important; }
 .verdict small { display: block; font-size: .8rem; font-weight: 400; color: var(--text-dim); }
 .panel .eyebrow { margin: 0 0 2px; font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); }
 .panel .checks-heading { margin: 14px 0 6px; font-size: .85rem; color: var(--text-strong); }
@@ -430,14 +430,34 @@ details.more summary { cursor: pointer; font-size: .85rem; font-weight: 600; col
 details.more[open] summary { margin-bottom: 4px; }
 .code { font-family: var(--mono); background: var(--bg); color: var(--text-strong); padding: 8px; border-radius: 8px; font-size: 11px; overflow: auto; }
 .code .line-no { color: var(--text-dim); }
-.checks { list-style: none; padding: 0; margin: 0; font-size: .8rem; }
-.checks li { margin: 4px 0; line-height: 1.35; }
-.checks .passed .mark, .checks .pass .mark { color: var(--arrived); }
-.checks .stopped, .checks .fail .mark { color: var(--stopped); }
-.checks .stopped .mark { font-weight: 700; }
-.checks .unreached { color: var(--text-dim); }
-ol.checks small { display: block; color: var(--text-dim); font-size: .75rem; }
-ol.checks .unreached small { color: var(--text-dim); }
+/* The trip, check by check: a line of dots down the left, solid green
+   between passed checks, dashed from the stop on; the stop is a red card. */
+.steps { list-style: none; padding: 0; margin: 0 0 6px; font-size: .85rem; }
+.steps li { position: relative; padding: 0 0 14px 32px; line-height: 1.35; }
+.steps li::before { content: ""; position: absolute; left: 10px; top: 22px; bottom: 0; }
+.steps li:last-child::before { display: none; }
+.steps .passed::before { background: var(--arrived); width: 2px; }
+.steps .stopped::before, .steps .unreached::before { border-left: 2px dashed; border-color: var(--text-dim); width: 0; }
+.step-dot { position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: var(--bg); }
+.steps .passed .step-dot { background: var(--arrived); }
+.steps .stopped .step-dot { background: var(--stopped); }
+.steps .unreached .step-dot { border: 2px solid; border-color: var(--text-dim); background: var(--surface); }
+.step-name { color: var(--text-strong); }
+.steps .unreached .step-name { color: var(--text-dim); }
+.steps small { display: block; margin-top: 1px; color: var(--text-dim); font-size: .75rem; }
+.stop-card { border: 1px solid var(--stopped); background: #2B1519; border-radius: 10px; padding: 10px 12px; overflow-wrap: anywhere; }
+.panel .stop-card p { margin: 0 0 6px; }
+.stop-label { color: var(--stopped); font-size: .68rem !important; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.stop-name { color: var(--text-strong); font-weight: 600; font-size: .95rem !important; }
+.stop-why { color: var(--text); font-size: .85rem !important; }
+.stop-card .stop-detail { margin: -2px 0 6px; }
+.stop-fix { margin: 4px 0 8px; }
+.stop-fix summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: .82rem; }
+.panel .stop-fix p { margin: 4px 0 0; font-size: .82rem; }
+.panel .stop-card .culprit { display: block; margin: 0; font-size: .72rem; overflow-wrap: anywhere; background: rgba(0, 0, 0, .25); }
+.arrived-mark { margin: 0 0 8px 32px; }
+.arrived-mark strong { color: var(--arrived); font-size: .9rem; }
+.panel .arrived-mark p { margin: 2px 0 0; color: var(--text); font-size: .85rem; }
 
 /* keyboard focus */
 .map-toolbar button:focus-visible,

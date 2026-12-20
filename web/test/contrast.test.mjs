@@ -7,10 +7,9 @@ import { css, ratio, vars, declared } from "./css.mjs";
 const TEXT = [
   [".connections-table tr.ok .conn-result", "color"],
   [".connections-table tr.blocked .conn-result", "color"],
-  [".checks .unreached", "color"],
-  ["ol.checks .unreached small", "color"],
-  [".checks .stopped", "color"],
-  [".checks .passed .mark", "color"],
+  [".step-name", "color"],
+  [".steps small", "color"],
+  [".steps .unreached .step-name", "color"],
 ];
 for (const [selector, prop] of TEXT) {
   test(`${selector} has 4.5:1 contrast`, () => {
@@ -21,6 +20,37 @@ for (const [selector, prop] of TEXT) {
     }
   });
 }
+
+const STOP_FILL = "#2B1519";
+for (const selector of [".stop-label", ".stop-name", ".stop-why"]) {
+  test(`${selector} reads on the stop card`, () => {
+    const colour = declared(selector, "color");
+    assert.ok(ratio(colour, STOP_FILL) >= 4.5, `${colour}: ${ratio(colour, STOP_FILL).toFixed(2)}`);
+  });
+}
+
+test("the stop card is the red tint with a red border", () => {
+  assert.equal(declared(".stop-card", "background"), STOP_FILL);
+  const card = css.match(/\.stop-card\s*\{([^}]*)\}/)[1];
+  assert.match(card, /border:[^;]*var\(--stopped\)/);
+  assert.match(card, /overflow-wrap:\s*anywhere/, "long resource names wrap inside the card");
+});
+
+test("the code pointer stays inside the stop card, at small type", () => {
+  const rule = css.match(/\.panel \.stop-card \.culprit\s*\{([^}]*)\}/);
+  assert.ok(rule, "a .panel .stop-card .culprit rule");
+  assert.match(rule[1], /display:\s*block/);
+  assert.match(rule[1], /overflow-wrap:\s*anywhere/);
+  assert.match(rule[1], /font-size:\s*\.7\drem/);
+});
+
+test("the step dots and the line show 3:1 on the panel", () => {
+  const surface = vars()["--surface"];
+  for (const [sel, prop] of [[".steps .passed .step-dot", "background"], [".steps .stopped .step-dot", "background"], [".steps .unreached .step-dot", "border-color"], [".steps .passed::before", "background"], [".steps .stopped::before", "border-color"]]) {
+    const colour = declared(sel, prop);
+    assert.ok(ratio(colour, surface) >= 3, `${sel} ${prop} ${colour}: ${ratio(colour, surface).toFixed(2)}`);
+  }
+});
 
 test("the table's focus ring is the focus colour, 3:1 on the surface", () => {
   const rule = css.match(/([^{}]*\.connections-table button:focus-visible[^{}]*)\{([^}]*)\}/);

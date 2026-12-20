@@ -123,48 +123,101 @@ function panelFor(scene, id) {
   return el;
 }
 
-test("a blocked connection's panel reads top to bottom", () => {
+const steps = (el) => [...el.querySelectorAll("ol.steps li.step")];
+const stepName = (li) => li.querySelector(".step-name, .stop-name").textContent;
+const blockedPanel = () => {
   const n = scenes["nacl-trap"];
   const c = car(n, "aws_instance.trapped>internet:443");
-  const el = panelFor(n, c.id);
+  return { n, c, el: panelFor(n, c.id) };
+};
+
+test("a blocked trip reads: short verdict, heading, then the line", () => {
+  const { el } = blockedPanel();
   const text = el.textContent;
-  const order = ["Selected connection", verdictLine(c, n), c.blocked.explanation, "Highlighted in the editor", "The checks, in order", "How to fix it", "Think of it like…"];
+  const items = steps(el);
+  const order = ["Selected connection", "✕ Blocked", "The trip, check by check", items[0].querySelector(".step-name").textContent, "Stopped here", "Think of it like…"];
   let at = -1;
   for (const part of order) {
     const i = text.indexOf(part, at + 1);
     assert.ok(i > at, `${part} comes after the one before`);
     at = i;
   }
-  const dets = [...el.querySelectorAll("details")];
-  assert.equal(dets.find((d) => d.textContent.startsWith("How to fix it")).open, true);
-  assert.equal(dets.find((d) => d.textContent.startsWith("Think of it like")).open, false);
-  const items = [...el.querySelectorAll("ol.checks li")];
   const stopped = items.findIndex((li) => li.classList.contains("stopped"));
-  assert.ok(stopped >= 0);
   assert.equal(items.filter((li) => li.classList.contains("stopped")).length, 1);
-  assert.ok(items.slice(stopped + 1).every((li) => li.classList.contains("unreached")));
-  assert.ok(items.every((li) => !/NAT/.test(li.textContent)));
-  assert.match(items[stopped].textContent, /^✕ Network ACL \(fence\)/);
+  assert.ok(items.slice(0, stopped).every((li) => li.classList.contains("passed")));
+  assert.ok(items.slice(stopped + 1).every((li) => li.classList.contains("unreached") && li.querySelector("small").textContent === "Not reached"));
+  assert.equal([...el.querySelectorAll("details")].find((d) => d.textContent.startsWith("Think of it like")).open, false);
 });
 
-test("an arriving connection lists every check passed", () => {
+test("the stop card holds the count, the name, the reason, the fix and the pointer", () => {
+  const { c, el } = blockedPanel();
+  const items = steps(el);
+  const stopped = items.findIndex((li) => li.classList.contains("stopped"));
+  const card = items[stopped].querySelector(".stop-card");
+  assert.ok(card);
+  assert.equal(card.querySelector(".stop-label").textContent, `Stopped here · check ${stopped + 1} of ${items.length}`);
+  assert.match(card.querySelector(".stop-name").textContent, /^Network ACL \(fence\)/);
+  assert.equal(card.querySelector(".stop-why").textContent, c.blocked.explanation);
+  const fix = card.querySelector("details.stop-fix");
+  assert.equal(fix.open, true);
+  assert.equal(fix.querySelector("summary").textContent, "How to fix it");
+  assert.ok(fix.textContent.includes(c.blocked.fix));
+  assert.match(card.querySelector(".culprit").textContent, /^Highlighted in the editor/);
+});
+
+test("the short verdict keeps the full sentence for screen readers", () => {
+  const { n, c, el } = blockedPanel();
+  const v = el.querySelector(".verdict");
+  assert.equal(v.querySelector(".sr-only").textContent, verdictLine(c, n));
+  assert.equal(v.querySelector('[aria-hidden="true"]').textContent, "✕ Blocked");
+});
+
+test("an arriving trip: every step passed and an Arrived mark", () => {
   const n = scenes["nacl-trap"];
   const el = panelFor(n, "aws_instance.correct>internet:443");
-  assert.match(el.textContent, /✓ Arrives/);
-  assert.match(el.textContent, /Every check on the way allows it\./);
-  const items = [...el.querySelectorAll("ol.checks li")];
+  assert.equal(el.querySelector(".verdict [aria-hidden=\"true\"]").textContent, "✓ Arrives");
+  assert.equal(el.querySelector(".stop-card"), null);
+  const items = steps(el);
   assert.ok(items.length > 0);
   assert.ok(items.every((li) => li.classList.contains("passed")));
+  const mark = el.querySelector(".arrived-mark").textContent;
+  assert.ok(mark.includes("Arrived") && mark.includes("Every check on the way allows it."));
   assert.equal(el.querySelectorAll("details").length, 0);
 });
 
-test("a blocked connection with no block to show says what is missing", () => {
+test("the stop card counts only the steps it shows", () => {
+  for (const [name, id, nat] of [["guarded-db", "aws_instance.db>internet:443", false], ["natpriv", "aws_instance.app>internet:443", true]]) {
+    const el = panelFor(scenes[name], id);
+    const items = steps(el);
+    const label = el.querySelector(".stop-label").textContent;
+    assert.match(label, new RegExp(` of ${items.length}$`), `${name}: ${label}`);
+    assert.equal(items.some((li) => /NAT/.test(stepName(li))), nat, name);
+  }
+});
+
+test("the stop card says what is missing when there is no block to highlight", () => {
   const t = structuredClone(scenes["twovpc"]);
   const c = car(t, "aws_instance.edge>aws_instance.app:8080");
   c.blocked.lines = null;
   const el = document.createElement("div");
   renderPanel(el, c, t, "");
-  assert.match(el.querySelector(".culprit").textContent, /aren't linked anywhere/);
+  assert.match(el.querySelector(".stop-card .culprit").textContent, /aren't linked anywhere/);
+});
+
+test("no fix, no empty fix section", () => {
+  const n = structuredClone(scenes["nacl-trap"]);
+  const c = car(n, "aws_instance.trapped>internet:443");
+  delete c.blocked.fix;
+  const el = document.createElement("div");
+  renderPanel(el, c, n, "");
+  assert.ok(el.querySelector(".stop-card"));
+  assert.equal(el.querySelector(".stop-card details"), null);
+});
+
+test("every step says its state in words", () => {
+  const { el } = blockedPanel();
+  assert.ok(steps(el).length > 0);
+  for (const li of steps(el)) assert.ok(["Passed", "Stopped here", "Not reached"].includes(li.querySelector(".sr-only")?.textContent), li.textContent);
 });
 
 test("nothing selected: a prompt", () => {
@@ -174,27 +227,26 @@ test("nothing selected: a prompt", () => {
   assert.match(el.textContent, /Click a row in the table, or a red ✕ on the map\./);
 });
 
-test("checks after the stop are greyed 'not reached'; no pair-only stations on an internet trip", () => {
+test("checks after the stop are 'not reached'; no pair-only stations on an internet trip", () => {
   const g = scenes["guarded-db"];
-  const el = panelFor(g, "aws_instance.db>internet:443");
-  const items = [...el.querySelectorAll("ol.checks li")];
+  const items = steps(panelFor(g, "aws_instance.db>internet:443"));
   const stopped = items.findIndex((li) => li.classList.contains("stopped"));
   assert.ok(items.slice(stopped + 1).length > 0);
-  assert.ok(items.slice(stopped + 1).every((li) => li.classList.contains("unreached") && li.textContent.startsWith("Not reached: ")));
-  assert.ok(items.every((li) => !/destination/i.test(li.textContent)));
-  assert.ok(items.some((li) => li.textContent === "Not reached: internet gateway (town gate)"), items.map((li) => li.textContent).join(" | "));
+  assert.ok(items.slice(stopped + 1).every((li) => li.classList.contains("unreached")));
+  assert.ok(items.every((li) => !/destination/i.test(stepName(li))));
+  assert.ok(items.some((li) => stepName(li) === "Internet gateway (town gate)"), items.map(stepName).join(" | "));
 });
 
 test("NAT checks list only for trips that went through a NAT gateway", () => {
   const g = scenes["guarded-db"];
-  const early = [...panelFor(g, "aws_instance.db>internet:443").querySelectorAll("ol.checks li")];
-  assert.ok(early.every((li) => !/NAT/.test(li.textContent)));
+  const early = steps(panelFor(g, "aws_instance.db>internet:443"));
+  assert.ok(early.every((li) => !/NAT/.test(stepName(li))));
   const stopped = early.findIndex((li) => li.classList.contains("stopped"));
   const after = early.slice(stopped + 1);
   assert.ok(after.length > 0);
   assert.ok(after.every((li) => li.classList.contains("unreached")));
   const p = scenes["natpriv"];
-  const nat = [...panelFor(p, "aws_instance.app>internet:443").querySelectorAll("ol.checks li")].map((li) => li.textContent);
+  const nat = steps(panelFor(p, "aws_instance.app>internet:443")).map(stepName);
   assert.ok(nat.some((t) => /NAT subnet route/i.test(t)));
   assert.ok(nat.some((t) => /NAT subnet network ACL/i.test(t)));
 });
