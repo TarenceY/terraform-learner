@@ -15,7 +15,15 @@ import { TRAIN_HALT as CITY_HALT, cityBuildingBox, cityPoint, cityTrain, renderC
 import { layout, routeFor } from "./layout.js";
 import { TRAIN_HALT as PLAIN_HALT, plainBuildingBox, plainTrain, renderPlain } from "./plain.js";
 import { roomModel } from "./room.js";
-import { STARTER, copyNeedsConfirm, exampleFromHash, hashFor, loadDraft, saveDraft, type Choice } from "./sources.js";
+import { DEFAULT_EXAMPLE, EXAMPLES, copyNeedsConfirm, loadDraft, saveDraft, type Example } from "./sources.js";
+
+// Task 3 splits this page in two; until then one page still picks either.
+type Choice = "yours" | Example;
+const STARTER = DEFAULT_EXAMPLE;
+function choiceFromHash(hash: string): Choice | null {
+  const name = /^#example=([a-z0-9-]+)$/.exec(hash)?.[1];
+  return (EXAMPLES as readonly string[]).includes(name ?? "") ? (name as Example) : null;
+}
 import { clearRoom, renderRoom, zoomInto } from "./roomScene.js";
 import { gateDetails, renderPanel } from "./panel.js";
 import { tripEnd, type TripEnd } from "./look.js";
@@ -620,7 +628,7 @@ function exampleText(name: string): Promise<string> {
 
 // The address says what's shown: #example=<name>, or nothing for your Terraform.
 function showHash(next: Choice): void {
-  history.replaceState(history.state, "", hashFor(next) || location.pathname + location.search);
+  history.replaceState(history.state, "", next === "yours" ? location.pathname + location.search : `#example=${next}`);
 }
 
 // Shows your Terraform (the draft, or the starter example when there is
@@ -672,7 +680,7 @@ async function copyExampleToEdit(): Promise<void> {
   const storage = session();
   const starter = await exampleText(STARTER);
   if (token !== openToken) return; // another pick (or copy) came first
-  if (copyNeedsConfirm(loadDraft(storage), starter, example) && !window.confirm("Replace your Terraform with this example?")) return;
+  if (copyNeedsConfirm(loadDraft(storage), example) && loadDraft(storage) !== starter && !window.confirm("Replace your Terraform with this example?")) return;
   saveDraft(storage, example);
   openToken++;
   choice = "yours";
@@ -753,7 +761,7 @@ function init(): void {
   });
   draw();
   // The text shows (and can be read, or typed) while the engine loads.
-  openChoiceOrSay(exampleFromHash(location.hash) ?? "yours");
+  openChoiceOrSay(choiceFromHash(location.hash) ?? "yours");
 
   loadEngine((msg) => {
     status.textContent = msg;

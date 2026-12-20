@@ -2,25 +2,26 @@
 // examples, picked from the header or by the address's #example=<name>.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DRAFT_KEY, EXAMPLES, STARTER, copyNeedsConfirm, exampleFromHash, hashFor, loadDraft, saveDraft } from "../dist/js/sources.js";
+import { DEFAULT_EXAMPLE, DRAFT_KEY, EXAMPLES, copyNeedsConfirm, exampleFromHash, hashFor, legacyExampleRedirect, loadDraft, saveDraft, showStartCard } from "../dist/js/sources.js";
 
-test("the four examples, three-tier first as the starter, and today's draft key", () => {
+test("constants: the examples, three-tier by default, today's draft key", () => {
   assert.deepEqual([...EXAMPLES], ["three-tier", "guarded-db", "nacl-trap", "broken-net"]);
-  assert.equal(STARTER, "three-tier");
+  assert.equal(DEFAULT_EXAMPLE, "three-tier");
   assert.equal(DRAFT_KEY, "tfsandbox-draft");
 });
-
-test("exampleFromHash reads #example=<name> for a known example only", () => {
-  assert.equal(exampleFromHash("#example=nacl-trap"), "nacl-trap");
-  for (const hash of ["#example=nope", "#example=", "", "#foo", "#example=three-tier&x=1"]) {
-    assert.equal(exampleFromHash(hash), null, JSON.stringify(hash));
-  }
+test("exampleFromHash reads #<name>; unknown, empty or extra text opens three-tier", () => {
+  assert.equal(exampleFromHash("#nacl-trap"), "nacl-trap");
+  for (const h of ["", "#", "#nope", "#nacl-trap?x", "#example=nacl-trap"]) assert.equal(exampleFromHash(h), "three-tier");
 });
-
-test("hashFor gives no hash for your Terraform and #example=<name> for an example", () => {
-  assert.equal(hashFor("yours"), "");
-  assert.equal(hashFor("guarded-db"), "#example=guarded-db");
-  for (const name of EXAMPLES) assert.equal(exampleFromHash(hashFor(name)), name);
+test("hashFor gives #<name>", () => assert.equal(hashFor("broken-net"), "#broken-net"));
+test("legacyExampleRedirect sends old #example=<name> links to the examples page", () => {
+  assert.equal(legacyExampleRedirect("#example=guarded-db"), "examples.html#guarded-db");
+  for (const h of ["", "#example=nope", "#guarded-db"]) assert.equal(legacyExampleRedirect(h), null);
+});
+test("showStartCard is true only for empty or blank text", () => {
+  assert.equal(showStartCard(""), true);
+  assert.equal(showStartCard("  \n\t"), true);
+  assert.equal(showStartCard("# a comment"), false);
 });
 
 test("drafts: no storage or a throwing one keeps nothing, and never throws", () => {
@@ -47,9 +48,9 @@ test("drafts round trip through storage under the draft key", () => {
   assert.equal(loadDraft(storage), "resource {}");
 });
 
-test("Copy to edit asks only before replacing a draft the person wrote", () => {
-  const S = "starter text";
-  const E = "example text";
-  for (const draft of [null, "", "  \n", S, E]) assert.equal(copyNeedsConfirm(draft, S, E), false, JSON.stringify(draft));
-  assert.equal(copyNeedsConfirm("my own", S, E), true);
+test("Copy to edit asks only before replacing a different draft", () => {
+  assert.equal(copyNeedsConfirm(null, "x"), false);
+  assert.equal(copyNeedsConfirm("  ", "x"), false);
+  assert.equal(copyNeedsConfirm("x", "x"), false);
+  assert.equal(copyNeedsConfirm("mine", "x"), true);
 });
