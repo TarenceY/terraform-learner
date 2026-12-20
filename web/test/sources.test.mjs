@@ -1,5 +1,5 @@
-// What the Explore page shows: "Your Terraform" (the draft) or one of the
-// examples, picked from the header or by the address's #example=<name>.
+// What the two explorer pages show: Your Terraform (the draft) and Examples
+// (one of the built-in examples, picked by the address's #<name>).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_EXAMPLE, DRAFT_KEY, EXAMPLES, copyNeedsConfirm, exampleFromHash, hashFor, legacyExampleRedirect, loadDraft, saveDraft, showStartCard } from "../dist/js/sources.js";

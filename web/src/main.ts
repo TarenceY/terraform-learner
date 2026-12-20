@@ -1,8 +1,10 @@
-// Page wiring for the Explore page. The header's picker shows "Your
-// Terraform" (live: the engine re-runs 300 ms after the last keystroke, and
-// the text is kept as a draft in this tab) or a built-in example, read-only
-// until "Copy to edit" makes it the draft. On an error the last good map
-// stays on screen with a banner saying what's wrong.
+// Page wiring for both explorer pages, told apart by <body data-page>.
+// "yours" (Your Terraform): an editable editor holding a draft kept in this
+// tab; the engine re-runs 300 ms after the last keystroke, and while the
+// text is blank a starting card shows instead of a map. "examples": one of
+// the built-in examples, read-only, picked from the header or the address's
+// #<name>, with "Copy to edit" making it the draft on Your Terraform. On an
+// error the last good map stays on screen with a banner saying what's wrong.
 
 import { renderConnections } from "./connections.js";
 import { attachHoverCard } from "./card.js";
@@ -15,15 +17,7 @@ import { TRAIN_HALT as CITY_HALT, cityBuildingBox, cityPoint, cityTrain, renderC
 import { layout, routeFor } from "./layout.js";
 import { TRAIN_HALT as PLAIN_HALT, plainBuildingBox, plainTrain, renderPlain } from "./plain.js";
 import { roomModel } from "./room.js";
-import { DEFAULT_EXAMPLE, EXAMPLES, copyNeedsConfirm, loadDraft, saveDraft, type Example } from "./sources.js";
-
-// Task 3 splits this page in two; until then one page still picks either.
-type Choice = "yours" | Example;
-const STARTER = DEFAULT_EXAMPLE;
-function choiceFromHash(hash: string): Choice | null {
-  const name = /^#example=([a-z0-9-]+)$/.exec(hash)?.[1];
-  return (EXAMPLES as readonly string[]).includes(name ?? "") ? (name as Example) : null;
-}
+import { copyNeedsConfirm, exampleFromHash, hashFor, legacyExampleRedirect, loadDraft, saveDraft, showStartCard, type Example, type Page } from "./sources.js";
 import { clearRoom, renderRoom, zoomInto } from "./roomScene.js";
 import { gateDetails, renderPanel } from "./panel.js";
 import { tripEnd, type TripEnd } from "./look.js";
@@ -58,7 +52,10 @@ function $<T extends HTMLElement>(id: string): T {
   return found as T;
 }
 
-const pick = $<HTMLSelectElement>("source-pick");
+const page = document.body.dataset.page as Page;
+// Only Examples has the picker; only Your Terraform has the starting card.
+const pick = document.getElementById("source-pick") as HTMLSelectElement | null;
+const startCard = document.getElementById("start-card");
 const copyToEdit = $<HTMLButtonElement>("copy-to-edit");
 const readOnlyNote = $<HTMLElement>("read-only-note");
 const svg = document.getElementById("map") as unknown as SVGSVGElement;
@@ -95,12 +92,10 @@ let view: View = { selected: null, filter: null, inspect: null, room: null, left
 let hovered: string | null = null; // lane under the mouse or focus, previewed on the map
 let extraProbes: Probe[] = [];
 let timer: number | undefined;
-let exampleName: string | null = null; // the example the map was built from (null for a draft of your own)
-// What the editor shows: your Terraform or an example. A pick waits for its
-// text to arrive; a later pick (or Copy to edit) wins over an earlier one.
-let choice: Choice = "yours";
+let exampleName: Example | null = null; // the example shown (null on Your Terraform)
+// A pick waits for its text to arrive; a later pick wins over an earlier one.
 let openToken = 0;
-let textReady = false; // the editor holds the picked text, so the engine can run it
+let textReady = false; // the editor holds the text to show, so the engine can run it
 let drawnKey: string | null = null; // networkKey of the last drawn map
 let buildTimer: number | undefined;
 let mapMode: MapMode = "city";
@@ -135,13 +130,16 @@ const ZOOM_MS = 600;
 const BUILD_MS = 1600; // the city's build-up (style.css) plus a margin
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-// The Terraform editor (editor.ts). Typing keeps the draft (your Terraform
-// only; an example is read-only) and re-runs the engine after a pause.
+// The Terraform editor (editor.ts). On Your Terraform, typing keeps the draft
+// and re-runs the engine after a pause. Examples are read-only.
 const editor = createEditor($("editor"), {
   label: "Terraform",
   onChange: (text) => {
     editor.highlight(null); // the engine's lines belong to the old text
-    if (choice === "yours") saveDraft(session(), text);
+    if (page === "yours") {
+      saveDraft(session(), text);
+      if (startCard) startCard.hidden = !showStartCard(text);
+    }
     schedule();
   },
 });
@@ -589,8 +587,22 @@ function showNotes(current: Scene): void {
 }
 
 function runNow(): void {
-  if (!engine) return;
   const text = editor.getText();
+  if (startCard) {
+    startCard.hidden = !showStartCard(text);
+    if (!startCard.hidden) {
+      // Blank text: the card stands in for the map. No engine run, no banner, no notes.
+      scene = null;
+      sceneText = "";
+      view = { selected: null, filter: null, inspect: null, room: null, leftRoomFor: null };
+      hovered = null;
+      setBanner(null);
+      notes.hidden = true;
+      draw();
+      return;
+    }
+  }
+  if (!engine) return;
   const result = engine.run(text, extraProbes);
   if (result.ok) {
     scene = result.scene;
@@ -626,37 +638,18 @@ function exampleText(name: string): Promise<string> {
   return text;
 }
 
-// The address says what's shown: #example=<name>, or nothing for your Terraform.
-function showHash(next: Choice): void {
-  history.replaceState(history.state, "", next === "yours" ? location.pathname + location.search : `#example=${next}`);
-}
-
-// Shows your Terraform (the draft, or the starter example when there is
-// none), editable, or an example, read-only with Copy to edit. Like a new
-// network: the selection and added connections reset and the map fits.
-async function openChoice(next: Choice): Promise<void> {
+// Shows an example, read-only with Copy to edit. Like a new network: the
+// selection and added connections reset and the map fits.
+async function openExample(name: Example): Promise<void> {
   const token = ++openToken;
-  pick.value = next;
-  showHash(next);
-  let text: string;
-  let built: string | null;
-  if (next === "yours") {
-    const draft = loadDraft(session());
-    text = draft ?? (await exampleText(STARTER));
-    built = draft === null ? STARTER : null;
-  } else {
-    text = await exampleText(next);
-    built = next;
-  }
-  if (token !== openToken) return;
+  if (pick) pick.value = name;
+  const text = await exampleText(name);
+  if (token !== openToken) return; // another pick came first
   window.clearTimeout(timer); // a run typing scheduled is for the old text
-  choice = next;
-  exampleName = built;
+  exampleName = name;
   editor.setText(text);
-  editor.setReadOnly(next !== "yours");
-  copyToEdit.hidden = readOnlyNote.hidden = next === "yours";
   extraProbes = [];
-  scene = null; // the map belongs to this choice: a draft that builds none shows the empty state
+  scene = null;
   sceneText = "";
   view = { selected: null, filter: null, inspect: null, room: null, leftRoomFor: null };
   hovered = null;
@@ -665,33 +658,39 @@ async function openChoice(next: Choice): Promise<void> {
   runNow();
 }
 
-function openChoiceOrSay(next: Choice): void {
-  openChoice(next).catch((err: unknown) => {
+function openExampleOrSay(name: Example): void {
+  openExample(name).catch((err: unknown) => {
     setBanner(`Couldn't load the example: ${err instanceof Error ? err.message : String(err)}`);
   });
 }
 
-// The shown example becomes your Terraform, editable. It asks first before
-// replacing a draft of your own. The map stays as it is: same text.
+// Opens Your Terraform with the draft (nothing, if there is none), editable.
+function openYours(): void {
+  editor.setText(loadDraft(session()) ?? "");
+  textReady = true;
+  runNow();
+}
+
+// The shown example becomes your Terraform. It asks first before replacing
+// a draft of your own, then Your Terraform opens with it.
 async function copyExampleToEdit(): Promise<void> {
-  if (choice === "yours") return;
-  const token = openToken;
-  const example = editor.getText();
+  if (!exampleName) return;
+  const example = await exampleText(exampleName);
   const storage = session();
-  const starter = await exampleText(STARTER);
-  if (token !== openToken) return; // another pick (or copy) came first
-  if (copyNeedsConfirm(loadDraft(storage), example) && loadDraft(storage) !== starter && !window.confirm("Replace your Terraform with this example?")) return;
+  if (copyNeedsConfirm(loadDraft(storage), example) && !window.confirm("Replace your Terraform with this example?")) return;
   saveDraft(storage, example);
-  openToken++;
-  choice = "yours";
-  pick.value = "yours";
-  showHash("yours");
-  editor.setReadOnly(false);
-  copyToEdit.hidden = readOnlyNote.hidden = true;
-  editor.view.focus();
+  location.assign("explore.html");
 }
 
 function init(): void {
+  if (page === "yours") {
+    // An old explore.html#example=<name> link belongs on Examples.
+    const moved = legacyExampleRedirect(location.hash);
+    if (moved) {
+      location.replace(moved);
+      return;
+    }
+  }
   const storage = local();
   setMapMode(storage ? loadMapMode(storage) : "city");
   for (const [m, button] of Object.entries(modeButtons) as [MapMode, HTMLButtonElement][]) {
@@ -722,12 +721,18 @@ function init(): void {
     }
     drawMap();
   });
-  pick.addEventListener("change", () => openChoiceOrSay(pick.value as Choice));
-  copyToEdit.addEventListener("click", () => {
-    copyExampleToEdit().catch((err: unknown) => {
-      setBanner(`Couldn't load the starter example: ${err instanceof Error ? err.message : String(err)}`);
+  if (page === "examples") {
+    // The address says what's shown; the picker only changes the address.
+    pick?.addEventListener("change", () => {
+      location.hash = hashFor(pick.value as Example);
     });
-  });
+    window.addEventListener("hashchange", () => openExampleOrSay(exampleFromHash(location.hash)));
+    copyToEdit.addEventListener("click", () => {
+      copyExampleToEdit().catch((err: unknown) => {
+        setBanner(`Couldn't copy the example: ${err instanceof Error ? err.message : String(err)}`);
+      });
+    });
+  }
   // Escape steps out one level: out of the room first, then it lets go of
   // the selected trip, so the map shows every stop again.
   document.addEventListener("keydown", (event) => {
@@ -761,7 +766,13 @@ function init(): void {
   });
   draw();
   // The text shows (and can be read, or typed) while the engine loads.
-  openChoiceOrSay(choiceFromHash(location.hash) ?? "yours");
+  if (page === "examples") {
+    editor.setReadOnly(true);
+    copyToEdit.hidden = readOnlyNote.hidden = false;
+    openExampleOrSay(exampleFromHash(location.hash));
+  } else {
+    openYours();
+  }
 
   loadEngine((msg) => {
     status.textContent = msg;
