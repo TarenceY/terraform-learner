@@ -1,1 +1,3 @@
 learn-terraform-resources
+provider-aws-eip
+provider-aws-elb

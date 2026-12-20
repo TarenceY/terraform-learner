@@ -1,12 +1,12 @@
 # Corpus score
 
-**1 / 17 go through**
+**3 / 17 go through**
 
 | Blocker | Snippets |
 |---|---|
 | data | 8 |
 | remote module | 5 |
-| other | 3 |
+| aws_route | 1 |
 
 | Snippet | Result |
 |---|---|
@@ -24,6 +24,6 @@
 | learn-terraform-modules-use | refused (main.tf line 14): `module.vpc` comes from the Terraform Registry, which CloudVane can't download. Copy the module's folder into your project and point `source` at it. |
 | learn-terraform-resources | goes through |
 | learn-terraform-variables | refused (main.tf line 12): `module.vpc` comes from the Terraform Registry, which CloudVane can't download. Copy the module's folder into your project and point `source` at it. |
-| terraform-aws-ec2-complete | refused (main.tf line 30): `module.ec2_complete` has source "../../", a folder outside the project. Copy the module's folder into your project and point `source` at it. |
-| terraform-aws-sg-complete | refused (main.tf line 29): `module.security_group` has source "../../", a folder outside the project. Copy the module's folder into your project and point `source` at it. |
-| terraform-aws-vpc-simple | refused (main.tf line 25): `module.vpc` has source "../../", a folder outside the project. Copy the module's folder into your project and point `source` at it. |
+| provider-aws-eip | goes through |
+| provider-aws-elb | goes through |
+| provider-aws-two-tier | refused (main.tf line 20): aws_route (aws_route.internet_access) changes how traffic flows, but it isn't supported yet. |
