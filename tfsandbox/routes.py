@@ -17,7 +17,6 @@ class RouteError(ValueError):
 
     def __init__(self, message: str, address: str) -> None:
         super().__init__(message)
-        super().__init__(message)
         self.message = message
         self.address = address
 

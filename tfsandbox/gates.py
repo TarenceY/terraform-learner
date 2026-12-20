@@ -179,7 +179,7 @@ def gate_default_route(model: Model, route_table: Resource) -> tuple[Gate, dict[
                 False,
                 "No 0.0.0.0/0 route",
                 fix=(
-                    f'Add a route in {route_table.address} with cidr_block = "0.0.0.0/0" '
+                    f'Add a 0.0.0.0/0 route to {route_table.address} (a route {{}} block or an aws_route) '
                     f"pointing at an internet gateway or NAT gateway."
                 ),
                 subject=route_table.address,
@@ -201,8 +201,12 @@ def gate_default_route(model: Model, route_table: Resource) -> tuple[Gate, dict[
 # ---------------------------------------------------------------------------
 def default_route_target(model: Model, route_table: Resource) -> str | None:
     """Where the 0.0.0.0/0 route itself points. The route's own gateway_id /
-    nat_gateway_id is read when it names a gateway (the HCL path); otherwise
-    (the plan path leaves it blank) the table's first reference is used."""
+    nat_gateway_id is read when it names a gateway. A target that is a literal
+    id (not a modelled gateway) means no usable gateway: None, never another
+    route's gateway. Only when the route carries no target value at all (a
+    plan leaves unknowns out), or the table is a plan-path inline table whose
+    values are real ids read back from state, is the table's first reference
+    used."""
     routes = route_table.values.get("route") or []
     default = next((r for r in routes if isinstance(r, dict) and r.get("cidr_block") == INTERNET), None)
     if default is not None:
@@ -210,6 +214,11 @@ def default_route_target(model: Model, route_table: Resource) -> str | None:
             value = default.get(attr)
             if isinstance(value, str) and is_type(value, type_):
                 return value
+        from_state = route_table.address in getattr(model, "plan_inline_tables", ())
+        if not from_state and any(
+            k.endswith("_id") and isinstance(v, str) and v for k, v in default.items()
+        ):
+            return None
     return model.ref(route_table.address, "route")
 
 

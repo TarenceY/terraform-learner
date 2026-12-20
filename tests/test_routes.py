@@ -277,3 +277,135 @@ def test_plan_path_inline_route_expression_plus_aws_route_is_mixing():
                  table_exprs={"route": [{"cidr_block": {"constant_value": "10.1.0.0/16"}}]})
     with pytest.raises(RouteError):
         from_plan_dict(plan)
+
+
+# --- final review fixes -----------------------------------------------------
+
+NAT_BASE = BASE + '''
+resource "aws_eip" "e" {}
+resource "aws_internet_gateway" "igw2" { vpc_id = aws_vpc.main.id }
+resource "aws_subnet" "good_sn" {
+  vpc_id     = aws_vpc.main.id
+  cidr_block = "10.0.2.0/24"
+}
+resource "aws_subnet" "bad_sn" {
+  vpc_id     = aws_vpc.main.id
+  cidr_block = "10.0.3.0/24"
+}
+resource "aws_route_table" "pubrt" { vpc_id = aws_vpc.main.id }
+resource "aws_route" "pub" {
+  route_table_id         = aws_route_table.pubrt.id
+  destination_cidr_block = "0.0.0.0/0"
+  gateway_id             = aws_internet_gateway.igw.id
+}
+resource "aws_route_table_association" "good" {
+  subnet_id      = aws_subnet.good_sn.id
+  route_table_id = aws_route_table.pubrt.id
+}
+resource "aws_nat_gateway" "good" {
+  allocation_id = aws_eip.e.id
+  subnet_id     = aws_subnet.good_sn.id
+}
+resource "aws_nat_gateway" "bad" {
+  allocation_id = aws_eip.e.id
+  subnet_id     = aws_subnet.bad_sn.id
+}
+'''
+
+NAT_INLINE = NAT_BASE + '''
+resource "aws_route_table" "rt" {
+  vpc_id = aws_vpc.main.id
+  route {
+    cidr_block     = "10.9.0.0/16"
+    nat_gateway_id = aws_nat_gateway.good.id
+  }
+  route {
+    cidr_block     = "0.0.0.0/0"
+    nat_gateway_id = aws_nat_gateway.bad.id
+  }
+}
+'''
+
+NAT_SEPARATE = NAT_BASE + '''
+resource "aws_route_table" "rt" { vpc_id = aws_vpc.main.id }
+resource "aws_route" "a_side" {
+  route_table_id         = aws_route_table.rt.id
+  destination_cidr_block = "10.9.0.0/16"
+  nat_gateway_id         = aws_nat_gateway.good.id
+}
+resource "aws_route" "b_default" {
+  route_table_id         = aws_route_table.rt.id
+  destination_cidr_block = "0.0.0.0/0"
+  nat_gateway_id         = aws_nat_gateway.bad.id
+}
+'''
+
+
+@pytest.mark.parametrize("text", [NAT_INLINE, NAT_SEPARATE], ids=["inline", "aws_route"])
+def test_nat_checks_use_the_default_routes_own_nat(text):
+    model = model_from_hcl(text).model
+    v = to_internet(model, model.get("aws_instance.web"), 443)
+    assert not v.reachable
+    assert v.blocked_at.name == "NAT subnet route"
+    assert "aws_nat_gateway.bad" in v.blocked_at.detail + (v.blocked_at.fix or "") + (v.blocked_at.subject or "")
+
+
+LITERAL_AWS_ROUTE = BASE + '''
+resource "aws_route_table" "rt" { vpc_id = aws_vpc.main.id }
+resource "aws_route" "r1" {
+  route_table_id         = aws_route_table.rt.id
+  destination_cidr_block = "0.0.0.0/0"
+  gateway_id             = "igw-123"
+}
+resource "aws_route" "r2" {
+  route_table_id         = aws_route_table.rt.id
+  destination_cidr_block = "10.1.0.0/16"
+  gateway_id             = aws_internet_gateway.igw.id
+}
+'''
+
+LITERAL_INLINE = BASE + '''
+resource "aws_route_table" "rt" {
+  vpc_id = aws_vpc.main.id
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = "igw-123"
+  }
+  route {
+    cidr_block = "10.1.0.0/16"
+    gateway_id = aws_internet_gateway.igw.id
+  }
+}
+'''
+
+
+@pytest.mark.parametrize("text", [LITERAL_AWS_ROUTE, LITERAL_INLINE], ids=["aws_route", "inline"])
+def test_literal_default_target_does_not_borrow_another_routes_gateway(text):
+    model = model_from_hcl(text).model
+    gate, kind = gates.gate_gateway(model, model.get("aws_route_table.rt"))
+    assert not gate.passed and kind is None
+    assert "doesn't point at a usable gateway" in gate.detail
+
+
+def test_plan_path_literal_aws_route_target_fails_gateway_gate():
+    plan = _plan(None, {"b": ("10.1.0.0/16", "gateway_id", "aws_internet_gateway.igw")})
+    plan["planned_values"]["root_module"]["resources"].append(
+        {"address": "aws_route.lit", "type": "aws_route", "name": "lit",
+         "values": {"destination_cidr_block": "0.0.0.0/0", "gateway_id": "igw-123"}})
+    plan["configuration"]["root_module"]["resources"].append(
+        {"address": "aws_route.lit", "type": "aws_route", "name": "lit", "expressions": {
+            "route_table_id": {"references": ["aws_route_table.rt.id", "aws_route_table.rt"]},
+            "gateway_id": {"constant_value": "igw-123"}}})
+    model = from_plan_dict(plan)
+    gate, kind = gates.gate_gateway(model, model.get("aws_route_table.rt"))
+    assert not gate.passed and kind is None
+
+
+def test_plan_path_inline_replan_with_state_ids_still_passes():
+    plan = _plan(None, {}, table_values={"route": [{"cidr_block": "0.0.0.0/0", "gateway_id": "igw-0abc"}]},
+                 table_exprs={"route": [{"cidr_block": {"constant_value": "0.0.0.0/0"},
+                                          "gateway_id": {"references": ["aws_internet_gateway.igw.id",
+                                                                        "aws_internet_gateway.igw"]}}]})
+    model = from_plan_dict(plan)
+    gate, kind = gates.gate_gateway(model, model.get("aws_route_table.rt"))
+    assert gate.passed and kind == "two-way"
