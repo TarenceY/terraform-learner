@@ -105,8 +105,10 @@ committed copy is stale, so it always matches the code.
     pointing at it — naming the table and the `aws_route` (Terraform's own
     rule: the two styles conflict);
   - an `aws_route` whose `route_table_id` isn't a route table in the project;
-  - `aws_route` targets the engine doesn't model (peering, transit gateway,
-    network interface, VPC endpoint…), as inline routes are today.
+  - targets the engine doesn't model behave exactly as they do in an inline
+    route today: a literal id (`pcx-…`) fails the gateway gate ("doesn't
+    point at a usable gateway"), and a reference to a refused type
+    (`aws_vpc_peering_connection`, …) is refused where that type is declared.
 - **Gate fix that comes with it:** the gateway gate (gate 4 in gates.py) and
   the scene's exit (`_exit` in scene.py) read the target of the
   0.0.0.0/0 route itself, not the first thing any of the table's routes
