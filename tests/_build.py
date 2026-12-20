@@ -10,13 +10,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from tfsandbox.model import Model, Resource
+from tfsandbox.model import Model, Resource, split_address
 
 
 def model_of(spec: dict[str, tuple[dict[str, Any], dict[str, list[str]]]]) -> Model:
     resources = {}
     for address, (values, refs) in spec.items():
-        type_, name = address.split(".", 1)
+        _, type_, name = split_address(address)
         resources[address] = Resource(address=address, type=type_, name=name, values=values, refs=refs)
     return Model(resources)
 

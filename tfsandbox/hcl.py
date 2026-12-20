@@ -30,7 +30,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from .model import _NON_RESOURCE_PREFIXES, Model, Resource
+from .model import _NON_RESOURCE_PREFIXES, Model, Resource, is_type
 
 SUPPORTED_TYPES = frozenset({
     "aws_vpc",
@@ -286,7 +286,7 @@ def _fill_defaults(address: str, values: dict[str, Any]) -> None:
     else (the VPC's main route table, default NACL) is handled by the gates
     themselves when the association is absent.
     """
-    if address.startswith("aws_security_group."):
+    if is_type(address, "aws_security_group"):
         for direction in ("ingress", "egress"):
             for rule in values.get(direction) or []:
                 if isinstance(rule, dict):

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from .model import Model, Resource
+from .model import Model, Resource, split_address
 from .rules import Direction, nacl_rules, sg_rules
 
 Light = Literal["anything", "some", "nothing"]
@@ -65,7 +65,7 @@ def sg_rule_line(model: Model, rule: dict[str, Any], direction: Direction, peer:
 
 def _name(model: Model, address: str) -> str:
     resource = model.get(address)
-    return resource.name if resource is not None else address.split(".", 1)[-1]
+    return resource.name if resource is not None else split_address(address)[2]
 
 
 def nacl_allows_all(model: Model, nacl: Resource) -> bool:

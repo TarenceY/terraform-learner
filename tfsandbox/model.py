@@ -20,6 +20,28 @@ from typing import Any
 _NON_RESOURCE_PREFIXES = ("var.", "count.", "local.", "each.", "data.", "module.")
 
 
+def split_address(address: str) -> tuple[str, str, str]:
+    """Split a full address into (module_path, type, name).
+
+    "aws_vpc.v" -> ("", "aws_vpc", "v");
+    "module.a.module.b.aws_vpc.v" -> ("module.a.module.b", "aws_vpc", "v").
+    """
+    parts = address.split(".")
+    i = 0
+    while i + 1 < len(parts) and parts[i] == "module":
+        i += 2
+    module_path = ".".join(parts[:i])
+    rest = parts[i:]
+    type_ = rest[0] if rest else ""
+    name = ".".join(rest[1:])
+    return module_path, type_, name
+
+
+def is_type(address: str, type_: str) -> bool:
+    """True when the address names a resource of `type_`, in any module."""
+    return split_address(address)[1] == type_
+
+
 @dataclass(frozen=True)
 class Resource:
     address: str  # "aws_subnet.private"

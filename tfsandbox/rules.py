@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from .model import Model, Resource
+from .model import Model, Resource, is_type
 
 Direction = Literal["ingress", "egress"]
 
@@ -62,7 +62,7 @@ def sg_rules(model: Model, sg: Resource, direction: Direction) -> list[dict]:
         if rule.get("security_groups") is None:
             # plan JSON leaves `security_groups` out when it's unknown
             # pre-apply (it holds ids); fall back to the attribute's refs.
-            groups = [a for a in sg.refs.get(direction, []) if a.startswith("aws_security_group.")]
+            groups = [a for a in sg.refs.get(direction, []) if is_type(a, "aws_security_group")]
         else:
             groups = list(rule["security_groups"])
         rules.append(
