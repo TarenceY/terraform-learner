@@ -75,7 +75,9 @@ def test_ref_where_a_literal_is_needed_refuses():
 
 
 @pytest.mark.parametrize("expr,what", [
-    ("${var.a ? 1 : 2}", "a conditional (? :)"), ("${upper(var.env)}", "the function upper()"),
+    ("${var.a ? 1 : 2}", "a conditional (? :)"),
+    ('${var.env == "prod" ? 1 : 0}', "a conditional (? :)"),
+    ("${(var.a ? 1 : 2)}", "a conditional (? :)"), ("${upper(var.env)}", "the function upper()"),
     ("${[for x in var.l : x]}", "a for expression"), ("${var.nov}", "a variable (nov) with no value"),
     ("${data.aws_ami.x.id}", "a data source (data.aws_ami.x)"),
     ("${var.l[*].id}", "a splat expression ([*])"), ("${var.port + 1}", "an operator (+)"),

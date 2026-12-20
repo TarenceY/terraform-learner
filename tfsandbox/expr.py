@@ -145,10 +145,18 @@ class _Parser:
         self.i += 1
 
     def parse(self):
-        node = self.expr()
-        kind, value = self.peek()
-        if kind is not None:
-            self.refuse_after(value)
+        try:
+            node = self.expr()
+            kind, value = self.peek()
+            if kind is not None:
+                self.refuse_after(value)
+        except Unsupported as e:
+            # A conditional is often met first as an operator (`==`) or a
+            # parenthesis; name it for what it is.
+            if (e.what.startswith(("an operator", "a parenthesised"))
+                    and ("op", "?") in self.toks):
+                raise Unsupported("a conditional (? :)") from None
+            raise
         return node
 
     def refuse_after(self, value: str):
