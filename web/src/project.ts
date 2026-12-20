@@ -53,23 +53,34 @@ export function isKept(path: string): boolean {
   return segments.length === 1 && (name === "terraform.tfvars" || name.endsWith(".auto.tfvars"));
 }
 
+function stripTop(paths: string[]): string[] {
+  const first = paths.length > 0 ? paths[0].split("/")[0] : "";
+  const shared = paths.length > 0 && paths.every((p) => p.includes("/") && p.split("/")[0] === first);
+  return shared ? paths.map((p) => p.slice(first.length + 1)) : paths;
+}
+
+/** From a picker's raw paths alone: which to read (from) and where they land (to), and how many are skipped. */
+export function keptPaths(paths: string[]): { kept: { from: string; to: string }[]; skipped: number } {
+  const stripped = stripTop(paths);
+  const kept: { from: string; to: string }[] = [];
+  paths.forEach((from, i) => {
+    if (isKept(stripped[i])) kept.push({ from, to: stripped[i] });
+  });
+  return { kept, skipped: paths.length - kept.length };
+}
+
 /** A picked folder's files as a project. A shared top folder is stripped; skipped counts files not kept. */
 export function importFiles(files: { path: string; text: string }[]): { project: Project; skipped: number } | { tooBig: string } {
-  const first = files.length > 0 ? files[0].path.split("/")[0] : "";
-  const shared = files.length > 0 && files.every((f) => f.path.includes("/") && f.path.split("/")[0] === first);
+  const { kept, skipped } = keptPaths(files.map((f) => f.path));
+  const text = new Map(files.map((f) => [f.path, f.text]));
   const project: Project = {};
-  let skipped = 0;
   let bytes = 0;
-  for (const f of files) {
-    const path = shared ? f.path.slice(first.length + 1) : f.path;
-    if (!isKept(path)) {
-      skipped++;
-      continue;
-    }
-    project[path] = f.text;
-    bytes += f.text.length;
+  for (const { from, to } of kept) {
+    const t = text.get(from) ?? "";
+    project[to] = t;
+    bytes += t.length;
   }
-  if (Object.keys(project).length > MAX_FILES || bytes > MAX_BYTES) return { tooBig: TOO_BIG };
+  if (kept.length > MAX_FILES || bytes > MAX_BYTES) return { tooBig: TOO_BIG };
   return { project, skipped };
 }
 
@@ -80,6 +91,7 @@ export function addFile(p: Project, dir: string, name: string): Project | { erro
   if (!name.endsWith(".tf") && !tfvars) return { error: "File names end in .tf." };
   if (tfvars && dir !== "") return { error: "Only the root folder can hold .tfvars files." };
   const path = dir === "" ? name : `${dir}/${name}`;
+  if (tfvars && !isKept(path)) return { error: "Variable files are called terraform.tfvars or end in .auto.tfvars." };
   if (path in p) return { error: `There's already a file called ${name}.` };
   return { ...p, [path]: "" };
 }

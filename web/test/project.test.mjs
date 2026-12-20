@@ -1,7 +1,7 @@
 // The project helpers: modules as folders, file order, import filtering, add and delete.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_BYTES, MAX_FILES, addFile, chipLabel, deleteFile, filesIn, importFiles, isKept, moduleDirs } from "../dist/js/project.js";
+import { MAX_BYTES, MAX_FILES, addFile, chipLabel, deleteFile, filesIn, importFiles, isKept, keptPaths, moduleDirs } from "../dist/js/project.js";
 
 test("moduleDirs: root first, then folders sorted", () => {
   assert.deepEqual(moduleDirs({ "modules/web/main.tf": "", "main.tf": "", "infra/net/a.tf": "", "modules/web/x.tf": "", "docs/readme.md": "" }), ["", "infra/net", "modules/web"]);
@@ -59,4 +59,21 @@ test("addFile and deleteFile", () => {
   assert.deepEqual(addFile(p, "", "main.tf"), { error: "There's already a file called main.tf." });
   assert.deepEqual(addFile(p, "", "a/b.tf"), { error: "A file name can't contain /." });
   assert.deepEqual(deleteFile({ "main.tf": "a", "b.tf": "" }, "b.tf"), { "main.tf": "a" });
+});
+
+test("addFile in root only takes terraform.tfvars or *.auto.tfvars", () => {
+  const msg = { error: "Variable files are called terraform.tfvars or end in .auto.tfvars." };
+  assert.deepEqual(addFile({}, "", "prod.tfvars"), msg);
+  assert.deepEqual(addFile({}, "", "prod.auto.tfvars"), { "prod.auto.tfvars": "" });
+});
+
+test("keptPaths decides from names alone: net/terraform.tfvars kept as terraform.tfvars; net/terraform.tfstate, net/.terraform/x/main.tf, net/.git/config skipped", () => {
+  const r = keptPaths(["net/main.tf", "net/terraform.tfvars", "net/terraform.tfstate", "net/.terraform/x/main.tf", "net/.git/config"]);
+  assert.deepEqual(r.kept, [{ from: "net/main.tf", to: "main.tf" }, { from: "net/terraform.tfvars", to: "terraform.tfvars" }]);
+  assert.equal(r.skipped, 3);
+});
+
+test("importFiles lands a root terraform.tfvars under a shared top folder as terraform.tfvars", () => {
+  const r = importFiles([{ path: "net/main.tf", text: "a" }, { path: "net/terraform.tfvars", text: "v" }]);
+  assert.deepEqual(r.project, { "main.tf": "a", "terraform.tfvars": "v" });
 });
