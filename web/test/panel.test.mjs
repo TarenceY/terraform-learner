@@ -214,10 +214,48 @@ test("no fix, no empty fix section", () => {
   assert.equal(el.querySelector(".stop-card details"), null);
 });
 
-test("every step says its state in words", () => {
+test("every step says its state in words, once", () => {
   const { el } = blockedPanel();
   assert.ok(steps(el).length > 0);
-  for (const li of steps(el)) assert.ok(["Passed", "Stopped here", "Not reached"].includes(li.querySelector(".sr-only")?.textContent), li.textContent);
+  for (const li of steps(el)) {
+    const hidden = [...li.querySelectorAll(".sr-only")].map((x) => x.textContent);
+    if (li.classList.contains("passed")) assert.deepEqual(hidden, ["Passed"]);
+    if (li.classList.contains("stopped")) {
+      assert.deepEqual(hidden, []);
+      assert.match(li.querySelector(".stop-label").textContent, /^Stopped here/);
+    }
+    if (li.classList.contains("unreached")) {
+      assert.deepEqual(hidden, []);
+      assert.equal(li.querySelector("small").textContent, "Not reached");
+    }
+  }
+});
+
+test("every blocked car in every fixture gets exactly one stop card; arriving cars none", () => {
+  for (const [name, scene] of Object.entries(scenes)) {
+    for (const c of scene.cars) {
+      const cards = panelFor(scene, c.id).querySelectorAll(".stop-card").length;
+      assert.equal(cards, c.blocked ? 1 : 0, `${name} ${c.id}`);
+    }
+  }
+});
+
+test("a stop at a check the panel doesn't know still shows the reason and the fix", () => {
+  const n = structuredClone(scenes["nacl-trap"]);
+  const c = car(n, "aws_instance.trapped>internet:443");
+  for (const check of c.checks) if (!check.passed) check.gate = "Some new check";
+  const el = document.createElement("div");
+  renderPanel(el, c, n, "");
+  const card = el.querySelector(".stop-card");
+  assert.ok(card, "a stop card");
+  assert.equal(card.querySelector(".stop-label").textContent, "Stopped here");
+  assert.equal(card.querySelector(".stop-name").textContent, "Some new check");
+  assert.equal(card.querySelector(".stop-why").textContent, c.blocked.explanation);
+  assert.ok(card.querySelector("details.stop-fix"));
+});
+
+test("the steps list keeps its list role for screen readers", () => {
+  assert.equal(blockedPanel().el.querySelector("ol.steps").getAttribute("role"), "list");
 });
 
 test("nothing selected: a prompt", () => {

@@ -131,7 +131,7 @@
 - Produces: `.home-steps` at ≥ 960px lays out N items in one row, using `grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr)` in place of `repeat(3, …)`.
 
 - [ ] **Step 1: Write the failing tests** in `web/test/pages.test.mjs`.
-  - Change the expected step 01 text to exactly: `Paste your Terraform: your VPC, subnets, route tables, security groups and EC2 instances. Nothing leaves your browser.`
+  - Change the expected step 01 text to exactly: `Add your VPC, subnets, route tables, security groups and EC2 instances. Nothing leaves your browser.`
   - Add `"Home no longer names a single main.tf"`: the rendered Home text does not contain "main.tf".
   - Add `"the steps strip lays out any number of steps in one row from 960px"`: inside the `@media (min-width: 960px)` block, `.home-steps` declares `grid-auto-flow: column` and `grid-auto-columns: minmax(0, 1fr)`, and no `grid-template-columns: repeat(3`.
 - [ ] **Step 2: Run** `cd web && npm test`. Expected: those tests FAIL.

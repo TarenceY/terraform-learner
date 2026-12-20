@@ -150,15 +150,16 @@ function renderGate(el: HTMLElement, d: GateDetails, sourceText: string): void {
   }
 }
 
-const STATE_WORDS = { passed: "Passed", stopped: "Stopped here", unreached: "Not reached" } as const;
 const DOT = { passed: "✓", stopped: "✕", unreached: "" } as const;
 
 // The red card on the step where the trip stopped: where (check N of M),
 // why, how to fix it, and which Terraform lines to look at.
-function stopCard(car: Car, name: string, detail: string | null, n: number, m: number): HTMLDivElement {
+// `at` is [n, m] when the stop is one of the steps shown; null when the
+// engine stopped at a check the panel has no step for.
+function stopCard(car: Car, name: string, detail: string | null, at: [number, number] | null): HTMLDivElement {
   const b = car.blocked!;
   const card = node("div", undefined, "stop-card");
-  card.append(node("p", `Stopped here · check ${n} of ${m}`, "stop-label"), node("p", name, "stop-name"), node("p", b.explanation, "stop-why"));
+  card.append(node("p", at ? `Stopped here · check ${at[0]} of ${at[1]}` : "Stopped here", "stop-label"), node("p", name, "stop-name"), node("p", b.explanation, "stop-why"));
   if (detail) card.append(node("small", detail, "stop-detail"));
   if (b.fix) {
     const fix = node("details", undefined, "stop-fix");
@@ -178,15 +179,19 @@ function stepsList(scene: Scene, car: Car): HTMLOListElement {
   const viaNat = car.checks.some((c) => c.gate.startsWith("NAT subnet"));
   const shown = (lane?.stations ?? []).filter((st) => st.state !== "skipped" && (viaNat || !st.gate.startsWith("NAT subnet")));
   const list = node("ol", undefined, "steps");
+  list.setAttribute("role", "list"); // list-style: none would drop it in Safari
   shown.forEach((st, i) => {
-    const state = st.state as keyof typeof STATE_WORDS;
+    const state = st.state as keyof typeof DOT;
     const item = node("li", undefined, `step ${state}`);
     const dot = node("span", DOT[state], "step-dot");
     dot.setAttribute("aria-hidden", "true");
     const name = stationName(st.gate, lane!.kind);
-    item.append(dot, node("span", STATE_WORDS[state], "sr-only"));
-    if (state === "stopped") {
-      item.append(stopCard(car, name, st.detail, i + 1, shown.length));
+    item.append(dot);
+    // The state in words, said once: "Passed" is hidden text; a stop says
+    // "Stopped here" on its card and an unreached step "Not reached" below it.
+    if (state === "passed") item.append(node("span", "Passed", "sr-only"));
+    if (state === "stopped" && car.blocked) {
+      item.append(stopCard(car, name, st.detail, [i + 1, shown.length]));
     } else {
       item.append(node("span", name, "step-name"));
       const small = state === "unreached" ? "Not reached" : st.detail;
@@ -220,6 +225,11 @@ export function renderPanel(el: HTMLElement, car: Car | null, scene: Scene | nul
     node("h3", "The trip, check by check", "checks-heading"),
     stepsList(scene, car),
   );
+  // A stop at a check the panel has no step for still gets its card.
+  if (b && !el.querySelector(".stop-card")) {
+    const failed = car.checks.find((c) => !c.passed);
+    el.append(stopCard(car, failed?.gate ?? "A check", failed?.detail ?? null, null));
+  }
   if (!b) {
     const mark = node("div", undefined, "arrived-mark");
     mark.append(node("strong", "✓ Arrived"), node("p", "Every check on the way allows it."));
