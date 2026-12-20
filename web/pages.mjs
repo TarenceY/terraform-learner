@@ -36,18 +36,23 @@ const START_CARD = `<div id="start-card" class="start-card" hidden>
         <p>New here? See how CloudVane reads a network in the examples.</p>
         <p><a class="button" href="examples.html">Open examples →</a></p>
         <p>Then try your own: paste or type your Terraform into the editor on the left.</p>
+        <p>Or bring a whole project: <button type="button" id="import-folder" class="button">Import folder</button></p>
       </div>`;
+
+// Your Terraform's file bar also has Import folder, and both buttons share the hidden folder picker.
+const IMPORT_BAR = `<button type="button" id="import-folder-bar" class="import-folder">Import folder</button>
+        <input type="file" id="import-input" webkitdirectory multiple hidden>`;
 
 // Both explorer pages from page.html: Your Terraform (explore.html) and Examples.
 export function explorerPages(template, version, examples) {
   return {
     "explore.html": renderPage(template, version, {
       PAGE: "yours", TITLE: "Your Terraform · CloudVane: see where your traffic stops",
-      NAV: navHtml("yours"), PICKER: "", START_CARD,
+      NAV: navHtml("yours"), PICKER: "", START_CARD, IMPORT: IMPORT_BAR,
     }),
     "examples.html": renderPage(template, version, {
       PAGE: "examples", TITLE: "Examples · CloudVane: see where your traffic stops",
-      NAV: navHtml("examples"), PICKER: pickerHtml(examples), START_CARD: "",
+      NAV: navHtml("examples"), PICKER: pickerHtml(examples), START_CARD: "", IMPORT: "",
     }),
   };
 }

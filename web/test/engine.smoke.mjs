@@ -12,8 +12,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "..", "dist");
 const PY_PACKAGES = ["python-hcl2==8.2.0", "lark==1.3.1"];
 
-const threeTier = readFileSync(join(dist, "examples", "three-tier.tf"), "utf8");
-const nacl = readFileSync(join(dist, "examples", "nacl-trap.tf"), "utf8");
+const threeTier = readFileSync(join(dist, "examples", "three-tier", "main.tf"), "utf8");
+const nacl = readFileSync(join(dist, "examples", "nacl-trap", "main.tf"), "utf8");
 
 let pyRun;
 

@@ -104,7 +104,7 @@ test("every verdict leads with the AWS term and brackets the analogy", () => {
 
 test("codePointer names the highlighted block, or what is missing", () => {
   const n = scenes["nacl-trap"], t = scenes["twovpc"];
-  assert.equal(codePointer(car(n, "aws_instance.trapped>internet:443")), "Highlighted in the editor: aws_network_acl.trapped, lines 66–88.");
+  assert.equal(codePointer(car(n, "aws_instance.trapped>internet:443")), "Highlighted in the editor (main.tf): aws_network_acl.trapped, lines 66–88.");
   assert.equal(codePointer(car(n, "aws_instance.correct>internet:443")), null);
   const same = structuredClone(car(t, "aws_instance.edge>aws_instance.app:8080"));
   same.blocked.lines = null;

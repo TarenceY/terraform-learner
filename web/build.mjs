@@ -8,6 +8,7 @@ import { build } from "esbuild";
 import { explorerPages, navHtml, renderPage } from "./pages.mjs";
 import { glossaryHtml } from "./glossary.mjs";
 import { EXAMPLES } from "./dist/js/sources.js";
+import { isKept } from "./dist/js/project.js";
 import { cityMapSvg } from "./snapshot.mjs";
 import { buildVersion, stampImports } from "./stamp.mjs";
 
@@ -26,7 +27,19 @@ const manifest = PY_MODULES.map((m) => `tfsandbox/${m}.py`);
 for (const rel of manifest) copy(join(repo, rel), join(dist, "py", rel));
 writeFileSync(join(dist, "py", "manifest.json"), JSON.stringify(manifest, null, 1) + "\n");
 
-for (const ex of EXAMPLES) copy(join(repo, "examples", ex, "main.tf"), join(dist, "examples", `${ex}.tf`));
+// Each example is a folder: every kept file goes to dist/examples/<name>/<path>, with files.json listing them.
+function relativeFiles(dir, prefix = "") {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory() ? relativeFiles(path, `${prefix}${name}/`) : [`${prefix}${name}`];
+  });
+}
+for (const ex of EXAMPLES) {
+  const from = join(repo, "examples", ex);
+  const files = relativeFiles(from).filter(isKept).sort();
+  for (const file of files) copy(join(from, file), join(dist, "examples", ex, file));
+  writeFileSync(join(dist, "examples", ex, "files.json"), JSON.stringify(files) + "\n");
+}
 
 copy(join(web, "style.css"), join(dist, "style.css"));
 

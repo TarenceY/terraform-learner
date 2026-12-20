@@ -9,7 +9,10 @@
 import { renderConnections } from "./connections.js";
 import { attachHoverCard } from "./card.js";
 import { createEditor } from "./editor.js";
-import { highlightFor } from "./highlight.js";
+import { highlightFor, sameProject } from "./highlight.js";
+import { renderFileBar } from "./filebar.js";
+import { fromEntries, fromFileList, importPicked, type EntryLike, type Imported } from "./importer.js";
+import { addFile, deleteFile, filesIn, moduleDirs } from "./project.js";
 import { BUTTON_STEP, attachCamera, refitAfterRedraw, type Box, type Camera } from "./camera.js";
 import { FIXED_COLOURS, portColours } from "./colours.js";
 import { loadEngine, type Engine } from "./engine.js";
@@ -61,6 +64,8 @@ if (legacyTarget) location.replace(legacyTarget);
 // Only Examples has the picker; only Your Terraform has the starting card.
 const pick = document.getElementById("source-pick") as HTMLSelectElement | null;
 const startCard = document.getElementById("start-card");
+const filebar = $<HTMLElement>("filebar");
+const importInput = document.getElementById("import-input") as HTMLInputElement | null;
 const copyToEdit = $<HTMLButtonElement>("copy-to-edit");
 const readOnlyNote = $<HTMLElement>("read-only-note");
 const svg = document.getElementById("map") as unknown as SVGSVGElement;
@@ -98,6 +103,14 @@ let hovered: string | null = null; // lane under the mouse or focus, previewed o
 let extraProbes: Probe[] = [];
 let timer: number | undefined;
 let exampleName: Example | null = null; // the example shown (null on Your Terraform)
+// The project on show: the draft (Your Terraform) or the example, with the module
+// folder and file the editor has open. A new object on every edit, so a scene's
+// project can be compared with it (sameProject).
+let project: Project = { "main.tf": "" };
+let dir = "";
+let openPath = "main.tf";
+let revealedFor: string | null = null; // the selected trip whose stopping file was last opened
+let importNote: string | null = null; // "Skipped N files..." after an import
 // A pick waits for its text to arrive; a later pick wins over an earlier one.
 let openToken = 0;
 let textReady = false; // the editor holds the text to show, so the engine can run it
@@ -139,11 +152,12 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 // and re-runs the engine after a pause. Examples are read-only.
 const editor = createEditor($("editor"), {
   label: "Terraform",
-  onChange: (_path, text) => {
+  onChange: (path, text) => {
     editor.highlight(null); // the engine's lines belong to the old text
+    project = { ...project, [path]: text };
     if (page === "yours") {
-      saveProject(session(), { "main.tf": text });
-      if (startCard) startCard.hidden = !showStartCard({ "main.tf": text });
+      saveProject(session(), project);
+      if (startCard) startCard.hidden = !showStartCard(project);
     }
     schedule();
   },
@@ -203,7 +217,126 @@ function selectedCar(): Car | null {
 
 function draw(): void {
   drawAll();
-  editor.highlight(highlightFor(selectedCar(), sceneProject, { "main.tf": editor.getText() }, "main.tf"));
+  revealStop();
+  renderBar();
+  highlightNow();
+}
+
+function highlightNow(): void {
+  editor.highlight(highlightFor(selectedCar(), sceneProject, project, openPath));
+}
+
+function dirOf(path: string): string {
+  const i = path.lastIndexOf("/");
+  return i < 0 ? "" : path.slice(0, i);
+}
+
+// The file to open first: the root's main.tf, else the first file of the first folder that has any.
+function firstPath(p: Project): string {
+  for (const d of moduleDirs(p)) {
+    const name = filesIn(p, d)[0];
+    if (name !== undefined) return d === "" ? name : `${d}/${name}`;
+  }
+  return Object.keys(p).sort()[0] ?? "main.tf";
+}
+
+// Opens a file in the editor (and its module's chip), or the first file if there is no such one.
+function openFile(path: string): void {
+  openPath = path in project ? path : firstPath(project);
+  dir = dirOf(openPath);
+  editor.showFile(openPath, project[openPath] ?? "");
+}
+
+// A newly selected stopped connection opens the file holding its rule, in that file's module.
+function revealStop(): void {
+  if (view.selected === revealedFor) return;
+  revealedFor = view.selected;
+  const file = selectedCar()?.blocked?.lines?.file;
+  if (file && file in project && file !== openPath && sameProject(sceneProject, project)) openFile(file);
+}
+
+function renderBar(): void {
+  const marked = selectedCar()?.blocked?.lines?.file ?? null;
+  renderFileBar(
+    filebar,
+    { project, dir, file: openPath, marked, readOnly: page === "examples" },
+    {
+      pickDir(d) {
+        const name = filesIn(project, d)[0];
+        if (name !== undefined) openFile(d === "" ? name : `${d}/${name}`);
+        renderBar();
+        highlightNow();
+      },
+      pickFile(path) {
+        openFile(path);
+        renderBar();
+        highlightNow();
+      },
+      addFile: () => showAddFile(true),
+      deleteFile: removeFile,
+    },
+  );
+}
+
+// The inline "+ File" name input (built once, under the file bar).
+const addRow = document.createElement("form");
+addRow.className = "add-file-row";
+addRow.hidden = true;
+addRow.innerHTML = '<label>New file name <input type="text" class="add-file-name" size="22" spellcheck="false" autocomplete="off"></label> <button type="submit">Add</button> <button type="button" class="add-file-cancel">Cancel</button> <span class="add-file-error" role="alert"></span>';
+const addName = addRow.querySelector<HTMLInputElement>(".add-file-name") as HTMLInputElement;
+const addError = addRow.querySelector<HTMLElement>(".add-file-error") as HTMLElement;
+if (page === "yours") filebar.closest(".editor-head")?.insertAdjacentElement("afterend", addRow);
+
+function showAddFile(show: boolean): void {
+  addRow.hidden = !show;
+  addError.textContent = "";
+  addName.value = "";
+  if (show) addName.focus();
+}
+
+addRow.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const name = addName.value.trim();
+  const next = addFile(project, dir, name);
+  if ("error" in next) {
+    addError.textContent = next.error;
+    return;
+  }
+  project = next;
+  showAddFile(false);
+  openFile(dir === "" ? name : `${dir}/${name}`);
+  projectEdited();
+});
+addRow.querySelector(".add-file-cancel")?.addEventListener("click", () => showAddFile(false));
+addName.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  event.stopPropagation();
+  showAddFile(false);
+});
+
+function removeFile(path: string): void {
+  if (!window.confirm(`Delete ${path}?`)) return;
+  const wasOpen = path === openPath;
+  project = deleteFile(project, path);
+  editor.forget(path);
+  if (Object.keys(project).length === 0) project = { "main.tf": "" };
+  // The open file is gone: show another at once, or typing would go nowhere.
+  if (wasOpen || !(openPath in project)) {
+    const next = filesIn(project, dirOf(path))[0];
+    openFile(next !== undefined && dirOf(path) !== "" ? `${dirOf(path)}/${next}` : firstPath(project));
+  } else {
+    openFile(openPath);
+  }
+  projectEdited();
+}
+
+// The project changed by a file added or deleted (not typed): keep it, redraw the bar, run again.
+function projectEdited(): void {
+  editor.highlight(null);
+  saveProject(session(), project);
+  if (startCard) startCard.hidden = !showStartCard(project);
+  renderBar();
+  schedule();
 }
 
 function drawAll(): void {
@@ -591,6 +724,7 @@ function showNotes(current: Scene): void {
   if (current.truncated) {
     lines.push(`Showing ${current.truncated.shown} of ${current.truncated.total} trips.`);
   }
+  if (importNote) lines.push(importNote);
   if (current.ignored.length) {
     lines.push(`Not drawn (CloudVane doesn't read these resource types): ${current.ignored.join(", ")}.`);
   }
@@ -599,9 +733,8 @@ function showNotes(current: Scene): void {
 }
 
 function runNow(): void {
-  const text = editor.getText();
   if (startCard) {
-    startCard.hidden = !showStartCard({ "main.tf": text });
+    startCard.hidden = !showStartCard(project);
     if (!startCard.hidden) {
       // Blank text: the card stands in for the map. No engine run, no banner, no notes.
       scene = null;
@@ -615,10 +748,10 @@ function runNow(): void {
     }
   }
   if (!engine) return;
-  const result = engine.run({ "main.tf": text }, extraProbes);
+  const result = engine.run(project, extraProbes);
   if (result.ok) {
     scene = result.scene;
-    sceneProject = { "main.tf": text };
+    sceneProject = project;
     view = reconcile(view, scene);
     if (hovered && !scene.cars.some((c) => c.id === hovered)) hovered = null;
     setBanner(null);
@@ -635,19 +768,23 @@ function schedule(): void {
   timer = window.setTimeout(runNow, DEBOUNCE_MS);
 }
 
-// Each example's text, fetched once.
-const exampleTexts = new Map<string, Promise<string>>();
-function exampleText(name: string): Promise<string> {
-  let text = exampleTexts.get(name);
-  if (!text) {
-    text = fetch(versioned(`examples/${name}.tf`)).then((response) => {
-      if (!response.ok) throw new Error(`examples/${name}.tf: ${response.status}`);
-      return response.text();
-    });
-    exampleTexts.set(name, text);
-    text.catch(() => exampleTexts.delete(name));
+// Each example's files, fetched once: examples/<name>/files.json lists them.
+const exampleProjects = new Map<string, Promise<Project>>();
+function exampleProject(name: string): Promise<Project> {
+  let loaded = exampleProjects.get(name);
+  if (!loaded) {
+    const get = (path: string): Promise<Response> =>
+      fetch(versioned(`examples/${name}/${path}`)).then((response) => {
+        if (!response.ok) throw new Error(`examples/${name}/${path}: ${response.status}`);
+        return response;
+      });
+    loaded = get("files.json")
+      .then((response) => response.json() as Promise<string[]>)
+      .then((paths) => Promise.all(paths.map((path) => get(path).then((r) => r.text()))).then((texts) => Object.fromEntries(paths.map((path, i) => [path, texts[i]])) as Project));
+    exampleProjects.set(name, loaded);
+    loaded.catch(() => exampleProjects.delete(name));
   }
-  return text;
+  return loaded;
 }
 
 // Shows an example, read-only with Copy to edit. Like a new network: the
@@ -655,11 +792,13 @@ function exampleText(name: string): Promise<string> {
 async function openExample(name: Example): Promise<void> {
   const token = ++openToken;
   if (pick) pick.value = name;
-  const text = await exampleText(name);
+  const files = await exampleProject(name);
   if (token !== openToken) return; // another pick came first
   window.clearTimeout(timer); // a run typing scheduled is for the old text
   exampleName = name;
-  editor.showFile("main.tf", text);
+  project = files;
+  openFile(firstPath(project));
+  revealedFor = null;
   extraProbes = [];
   scene = null;
   sceneProject = {};
@@ -678,7 +817,9 @@ function openExampleOrSay(name: Example): void {
 
 // Opens Your Terraform with the draft (nothing, if there is none), editable.
 function openYours(): void {
-  editor.showFile("main.tf", loadProject(session())?.["main.tf"] ?? "");
+  const draft = loadProject(session());
+  project = draft && Object.keys(draft).length > 0 ? draft : { "main.tf": "" };
+  openFile(firstPath(project));
   textReady = true;
   runNow();
 }
@@ -687,11 +828,72 @@ function openYours(): void {
 // a draft of your own, then Your Terraform opens with it.
 async function copyExampleToEdit(): Promise<void> {
   // The address names the example; exampleName lags it while a fetch is out.
-  const example = await exampleText(exampleFromHash(location.hash));
+  const example = await exampleProject(exampleFromHash(location.hash));
   const storage = session();
-  if (copyNeedsConfirm(loadProject(storage), { "main.tf": example }) && !window.confirm("Replace your Terraform with this example?")) return;
-  saveProject(storage, { "main.tf": example });
+  const draft = loadProject(storage);
+  const count = draft ? Object.keys(draft).length : 0;
+  if (copyNeedsConfirm(draft, example) && !window.confirm(`Replace your Terraform (${count} file${count === 1 ? "" : "s"}) with this example?`)) return;
+  saveProject(storage, example);
   location.assign("explore.html");
+}
+
+// A new folder replaces the draft (after asking, if the draft is the person's own work).
+async function importFrom(read: () => Promise<Imported>): Promise<void> {
+  const result = await read();
+  if ("tooBig" in result) {
+    setBanner(result.tooBig);
+    return;
+  }
+  if (Object.keys(result.project).length === 0) {
+    setBanner("No Terraform files found in that folder.");
+    return;
+  }
+  const count = Object.keys(project).length;
+  if (!showStartCard(project) && !window.confirm(`Replace your Terraform (${count} file${count === 1 ? "" : "s"}) with this folder?`)) return;
+  for (const path of Object.keys(project)) editor.forget(path);
+  window.clearTimeout(timer);
+  project = result.project;
+  importNote = result.skipped > 0 ? `Skipped ${result.skipped} file${result.skipped === 1 ? "" : "s"} that aren't Terraform.` : null;
+  saveProject(session(), project);
+  openFile(firstPath(project));
+  showAddFile(false);
+  revealedFor = null;
+  extraProbes = [];
+  scene = null;
+  sceneProject = {};
+  view = { selected: null, filter: null, inspect: null, room: null, leftRoomFor: null };
+  hovered = null;
+  fitNext = true;
+  setBanner(null);
+  runNow();
+}
+
+function importSafely(read: () => Promise<Imported>): void {
+  importFrom(read).catch((err: unknown) => {
+    setBanner(`Couldn't read that folder: ${err instanceof Error ? err.message : String(err)}`);
+  });
+}
+
+// Wires Import folder (the starting card's and the file bar's) and dropping a folder on the editor.
+function initImport(): void {
+  if (!importInput) return;
+  const open = () => importInput.click();
+  document.getElementById("import-folder")?.addEventListener("click", open);
+  document.getElementById("import-folder-bar")?.addEventListener("click", open);
+  importInput.addEventListener("change", () => {
+    const files = Array.from(importInput.files ?? []);
+    importInput.value = "";
+    if (files.length > 0) importSafely(() => importPicked(fromFileList(files)));
+  });
+  const target = $("editor");
+  target.addEventListener("dragover", (event) => event.preventDefault());
+  target.addEventListener("drop", (event) => {
+    event.preventDefault();
+    // The entries must be taken now: the browser empties the drop once this handler returns.
+    const items = Array.from(event.dataTransfer?.items ?? []);
+    const entries = items.map((i) => i.webkitGetAsEntry?.() as EntryLike | null | undefined).filter((e): e is EntryLike => !!e);
+    if (entries.length > 0) importSafely(async () => importPicked(await fromEntries(entries)));
+  });
 }
 
 function init(): void {
@@ -779,6 +981,7 @@ function init(): void {
     if (location.hash !== hashFor(shown)) history.replaceState(null, "", hashFor(shown));
     openExampleOrSay(shown);
   } else {
+    initImport();
     openYours();
   }
 

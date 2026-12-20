@@ -1,7 +1,7 @@
 // Two pages, Examples and Your Terraform, filled in from page.html; Home from home.html.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -73,9 +73,24 @@ test("Your Terraform has the starting card, hidden, linking to examples.html", (
   assert.ok(!examplesPage.includes('id="start-card"'));
 });
 
-test("the starting card offers no Import folder yet", () => {
-  const card = page.match(/<div id="start-card"[\s\S]*?<\/div>/)[0].replace(/<[^>]+>/g, " ");
-  assert.doesNotMatch(card, /Import/);
+test("Your Terraform's starting card offers Import folder", () => {
+  const card = page.match(/<div id="start-card"[\s\S]*?<\/div>/)[0];
+  assert.match(card, /<button type="button" id="import-folder"[^>]*>Import folder<\/button>/);
+  assert.match(page, /<button type="button" id="import-folder-bar"[^>]*>Import folder<\/button>/);
+  assert.match(page, /<input type="file" id="import-input" webkitdirectory multiple hidden>/);
+});
+
+test("Examples has no Import folder", () => {
+  assert.doesNotMatch(examplesPage, /Import folder|import-input/);
+});
+
+test("the build copies each example as a folder with files.json", () => {
+  const dir = join(dist, "examples", "three-tier");
+  assert.ok(existsSync(join(dir, "main.tf")));
+  assert.ok(!existsSync(join(dist, "examples", "three-tier.tf")), "no flat copy");
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, "files.json"), "utf8")), ["main.tf"]); // the lock file is not kept
+  assert.ok(!existsSync(join(dir, ".terraform.lock.hcl")));
+  for (const name of ["guarded-db", "nacl-trap", "broken-net"]) assert.ok(existsSync(join(dist, "examples", name, "files.json")));
 });
 
 test("each page sets its body's data-page", () => {

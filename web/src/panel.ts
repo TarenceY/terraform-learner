@@ -93,7 +93,7 @@ export function verdictLine(car: Car, scene: Scene): string {
 export function codePointer(car: Car): string | null {
   const b = car.blocked;
   if (!b) return null;
-  if (b.lines) return `Highlighted in the editor: ${b.subject}, lines ${b.lines.first}–${b.lines.last}.`;
+  if (b.lines) return `Highlighted in the editor (${b.lines.file}): ${b.subject}, lines ${b.lines.first}–${b.lines.last}.`;
   switch (b.gate) {
     case "Route table":
       return "This subnet has no route table association, so there's no block to highlight: it uses the VPC's main route table.";
