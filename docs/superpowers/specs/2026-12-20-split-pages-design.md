@@ -1,6 +1,6 @@
 # Examples and Your Terraform as two pages: design
 
-Date: 2026-12-20. Owner: TarenceY. Status: draft for approval. Comes before modules (`2026-12-20-modules-design.md`, to follow), on branch `claude/modules`.
+Date: 2026-12-20. Owner: TarenceY. Status: approved in conversation. Comes before modules (`2026-12-20-modules-design.md`, to follow), on branch `claude/modules`.
 
 ## Intent and the why
 
