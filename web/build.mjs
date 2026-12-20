@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { explorerPages, navHtml, renderPage } from "./pages.mjs";
 import { glossaryHtml } from "./glossary.mjs";
+import { EXAMPLES } from "./dist/js/sources.js";
 import { cityMapSvg } from "./snapshot.mjs";
 import { buildVersion, stampImports } from "./stamp.mjs";
 
@@ -15,7 +16,6 @@ const repo = join(web, "..");
 const dist = join(web, "dist");
 
 const PY_MODULES = ["__init__", "model", "gates", "rules", "reach", "hcl", "scene", "describe", "web"];
-const EXAMPLES = ["broken-net", "guarded-db", "nacl-trap", "three-tier"];
 
 function copy(from, to) {
   mkdirSync(dirname(to), { recursive: true });

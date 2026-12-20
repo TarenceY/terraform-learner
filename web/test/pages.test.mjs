@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { explorerPages, renderPage } from "../pages.mjs";
+import { EXAMPLES } from "../dist/js/sources.js";
 import { STALE_WORDS } from "../dist/js/words.js";
 import { TOWN_GATE } from "../dist/js/palette.js";
 import { LIGHT } from "../dist/js/look.js";
@@ -14,7 +15,6 @@ import { declared } from "./css.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "..", "dist");
 const template = readFileSync(join(here, "..", "page.html"), "utf8");
-const EXAMPLES = ["broken-net", "guarded-db", "nacl-trap", "three-tier"];
 const pages = explorerPages(template, "abc1234567", EXAMPLES);
 const page = pages["explore.html"];
 const examplesPage = pages["examples.html"];
@@ -49,7 +49,7 @@ test("only Examples has the picker, listing the four examples", () => {
   const select = header[1].match(/<select id="source-pick"[^>]*aria-label="Example to show"[^>]*>([\s\S]*?)<\/select>/);
   assert.ok(select, "#source-pick in the header");
   const options = [...select[1].matchAll(/<option value="([^"]+)">([^<]+)<\/option>/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(options, EXAMPLES.map((n) => [n, n]));
+  assert.deepEqual(options, ["three-tier", "guarded-db", "nacl-trap", "broken-net"].map((n) => [n, n]));
 });
 
 test("the editor has a main.tf tab, Copy to edit (hidden) and Hide", () => {
