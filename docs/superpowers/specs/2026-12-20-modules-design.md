@@ -78,7 +78,7 @@ The owner picked 1, together with a short list of functions (below).
 - **Values:** lists, maps, numbers and booleans.
 - **Functions:** `cidrsubnet`, `concat`, `lookup`, `merge` and `tostring`.
 
-Anything else is refused by name, as today. That covers other functions, conditionals (`a ? b : c`), `for` expressions, splats, `count`, `for_each`, `dynamic` and `data`. The refusal names the file, line and module.
+Anything else is refused by name, as today. That covers other functions, conditionals (`a ? b : c`, refused by the owner's decision, to add when learners need them), `for` expressions, splats, `count`, `for_each`, `dynamic` and `data`. The refusal names the file, line and module.
 
 **Refusals specific to modules, each with its own plain message:**
 - **A non-local `source`:** "`module.vpc` comes from the Terraform Registry, which CloudVane can't download. Copy the module's folder into your project and point `source` at it."
