@@ -114,8 +114,9 @@ MODULE_CASES = {
                     "refers back to itself", "main.tf", 2),
     "conditional": ({"main.tf": 'variable "x" {\n  default = true\n}\nresource "aws_vpc" "v" {\n  cidr_block = var.x ? "10.0.0.0/16" : "10.1.0.0/16"\n}\n'},
                     "conditional", "main.tf", 4),
-    "data_in_module": ({"main.tf": 'module "a" {\n  source = "./a"\n}\n', "a/main.tf": '\ndata "aws_ami" "x" {\n}\n'},
-                       "data", "a/main.tf", 2),
+    "data_in_module": ({"main.tf": 'module "a" {\n  source = "./a"\n}\n',
+                        "a/main.tf": 'data "aws_vpc" "x" {\n}\nresource "aws_subnet" "s" {\n  vpc_id = data.aws_vpc.x.id\n}\n'},
+                       "data.aws_vpc.x", "a/main.tf", 3),
 }
 
 
@@ -259,3 +260,71 @@ def test_null_default_in_a_name_tag_is_dropped():
     }
     v = model_from_files(files).model.get("aws_vpc.v")
     assert v.values.get("tags") is None
+
+
+# ---- data blocks ----
+_DATA = ('data "aws_ami" "u" {\n  most_recent = true\n}\n'
+         'data "aws_vpc" "default" {\n  default = true\n}\n'
+         'data "aws_subnets" "x" {\n}\n'
+         'data "aws_availability_zones" "az" {\n}\n'
+         'data "aws_subnet" "s" {\n}\n')
+
+
+def _refusal(files):
+    with pytest.raises(HclError) as e:
+        model_from_files(files)
+    assert e.value.kind == "unsupported"
+    return e.value
+
+
+def test_data_in_cosmetic_attr_is_dropped():
+    tf = _DATA + ('resource "aws_instance" "w" {\n  ami = data.aws_ami.u.id\n  instance_type = "t3.micro"\n'
+                  '  availability_zone = data.aws_availability_zones.az.names[0]\n}\n')
+    v = model_from_files({"main.tf": tf}).model.get("aws_instance.w").values
+    assert v["ami"] is None and v["availability_zone"] is None
+
+
+def test_data_in_traffic_attr_is_refused_by_name():
+    tf = _DATA + ('resource "aws_subnet" "a" {\n  vpc_id = data.aws_vpc.default.id\n'
+                  '  cidr_block = "10.0.1.0/24"\n}\n')
+    e = _refusal({"main.tf": tf})
+    assert e.message == ('"vpc_id" on aws_subnet.a uses a data source (data.aws_vpc.default), '
+                         "which CloudVane can't look up. Write the value out, or create the resource yourself.")
+    assert e.file == "main.tf" and e.line == tf.splitlines().index('resource "aws_subnet" "a" {') + 1
+
+
+def test_data_index_in_traffic_attr_names_data_source():
+    tf = _DATA + ('resource "aws_instance" "w" {\n  subnet_id = data.aws_subnets.x.ids[0]\n'
+                  '  instance_type = "t3.micro"\n}\n')
+    assert "data source (data.aws_subnets.x)" in _refusal({"main.tf": tf}).message
+
+
+def test_undeclared_data_is_refused_even_in_cosmetic():
+    tf = 'resource "aws_instance" "w" {\n  ami = data.aws_ami.nope.id\n  instance_type = "t3.micro"\n}\n'
+    m = _refusal({"main.tf": tf}).message
+    assert "data.aws_ami.nope" in m and "isn't declared" in m and "the root module" in m
+
+
+def test_data_through_module_arg():
+    root = _DATA + ('module "web" {\n  source = "./web"\n  ami = data.aws_ami.u.id\n'
+                    '  subnet_id = data.aws_subnet.s.id\n}\n')
+    child_ok = ('variable "ami" {}\nvariable "subnet_id" {}\n'
+                'resource "aws_instance" "w" {\n  ami = var.ami\n  instance_type = "t3.micro"\n}\n')
+    assert model_from_files({"main.tf": root, "web/main.tf": child_ok}).model.get(
+        "module.web.aws_instance.w").values["ami"] is None
+    child_bad = child_ok.replace("  instance_type", "  subnet_id = var.subnet_id\n  instance_type")
+    e = _refusal({"main.tf": root, "web/main.tf": child_bad})
+    assert e.file == "web/main.tf" and e.line == child_bad.splitlines().index('resource "aws_instance" "w" {') + 1
+    assert "data.aws_subnet.s" in e.message
+
+
+def test_data_through_local():
+    tf = _DATA + ('locals {\n  ami = data.aws_ami.u.id\n}\n'
+                  'resource "aws_instance" "w" {\n  ami = local.ami\n  instance_type = "t3.micro"\n}\n')
+    assert model_from_files({"main.tf": tf}).model.get("aws_instance.w").values["ami"] is None
+
+
+def test_duplicate_data_block_is_refused():
+    tf = 'data "aws_ami" "u" {\n}\ndata "aws_ami" "u" {\n}\n'
+    e = _refusal({"main.tf": tf})
+    assert "declared twice" in e.message and e.line == 3

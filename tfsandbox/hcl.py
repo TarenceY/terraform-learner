@@ -30,7 +30,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Literal
 
-from .expr import Ref, Unsupported
+from .expr import DataSource, Ref, Undeclared, Unsupported
 from .model import Model, is_type
 
 SUPPORTED_TYPES = frozenset({
@@ -227,9 +227,19 @@ def _convert_resource(
         try:
             values[attr] = _identities(evaluate_value(raw), found)
         except Unsupported as e:
+            if isinstance(e, Undeclared):
+                raise unsupported(
+                    f'"{attr}" on {address} uses {e.what}.', where, address
+                ) from None
             if attr in COSMETIC_ATTRS:
                 values[attr] = None
                 continue
+            if isinstance(e, DataSource):
+                raise unsupported(
+                    f'"{attr}" on {address} uses {e.what}, which CloudVane can\'t look up. '
+                    "Write the value out, or create the resource yourself.",
+                    where, address,
+                ) from None
             if isinstance(e, MissingVar):
                 raise unsupported(e.what, where, address) from None
             raise refused_value(attr, address, e.what, where) from None

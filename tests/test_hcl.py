@@ -126,14 +126,10 @@ def test_unsupported_is_named(snippet, construct, address):
     assert isinstance(e.value.line, int)
 
 
-def test_module_and_data_unsupported():
-    for snippet, word in [
-        ('module "net" {\n  source = "./net"\n}\n', "module"),
-        ('data "aws_ami" "ubuntu" {\n  most_recent = true\n}\n', "data"),
-    ]:
-        with pytest.raises(HclError) as e:
-            model_from_hcl(snippet)
-        assert e.value.kind == "unsupported" and word in e.value.message
+def test_module_unsupported():
+    with pytest.raises(HclError) as e:
+        model_from_hcl('module "net" {\n  source = "./net"\n}\n')
+    assert e.value.kind == "unsupported" and "module" in e.value.message
 
 
 def test_cosmetic_expression_tolerated():

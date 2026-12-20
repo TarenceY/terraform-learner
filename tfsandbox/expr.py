@@ -27,6 +27,21 @@ class Unsupported(Exception):
         self.what = what
 
 
+class DataSource(Unsupported):
+    """A reference to a declared `data` block. CloudVane never looks data up,
+    so the value is unknown; cosmetic attributes drop it, others refuse."""
+
+    def __init__(self, address: str):
+        super().__init__(f"a data source ({address})")
+        self.address = address
+
+
+class Undeclared(Unsupported):
+    """A reference to something that isn't declared. `.what` is the rest of
+    the sentence ("data.x.y, which isn't declared in ..."). Cosmetic
+    attributes must not swallow it."""
+
+
 @dataclass(frozen=True)
 class Ref:
     """A reference to a resource. `attr` is "" for identity (id, arn)."""
@@ -48,6 +63,7 @@ class Scope(Protocol):
     def local(self, name: str) -> Any: ...
     def module_output(self, module: str, name: str) -> Any: ...
     def resource(self, type_: str, name: str) -> str | None: ...
+    def data(self, type_: str, name: str) -> None: ...
 
 
 _TOKEN = re.compile(r"""
@@ -245,19 +261,40 @@ class _Parser:
         if name in ("true", "false", "null"):
             return ("lit", {"true": True, "false": False, "null": None}[name])
         parts = [name]
-        while self.is_op("."):
-            kind, value = self.peek(1)
-            if kind == "op" and value == "*":
-                raise Unsupported("a splat expression (.*)")
-            if kind not in ("ident", "num"):
-                raise Unsupported(f"the expression {self.text}")
-            parts.append(value)
-            self.i += 2
-        if self.is_op("["):
-            if self.is_op("*", 1):
-                raise Unsupported("a splat expression ([*])")
-            raise Unsupported("an index expression ([ ])")
+        is_data = name == "data"
+        while True:
+            if self.is_op("."):
+                kind, value = self.peek(1)
+                if kind == "op" and value == "*":
+                    raise Unsupported("a splat expression (.*)")
+                if kind not in ("ident", "num"):
+                    raise Unsupported(f"the expression {self.text}")
+                parts.append(value)
+                self.i += 2
+            elif self.is_op("["):
+                if self.is_op("*", 1):
+                    raise Unsupported("a splat expression ([*])")
+                if not (is_data and len(parts) >= 3):
+                    raise Unsupported("an index expression ([ ])")
+                self.skip_index()
+            else:
+                break
         return self.traversal(parts)
+
+    def skip_index(self) -> None:
+        """Step over `[ ... ]` without evaluating it (an index on a data
+        reference; the whole value is unknown either way)."""
+        depth = 0
+        while True:
+            kind, value = self.take()
+            if kind is None:
+                raise Unsupported(f"the expression {self.text}")
+            if kind == "op" and value == "[":
+                depth += 1
+            elif kind == "op" and value == "]":
+                depth -= 1
+                if depth == 0:
+                    return
 
     def traversal(self, parts: list[str]):
         head = parts[0]
@@ -269,7 +306,7 @@ class _Parser:
             return ("module", parts[1], parts[2], parts[3:])
         if head == "data":
             if len(parts) >= 3:
-                raise Unsupported(f"a data source (data.{parts[1]}.{parts[2]})")
+                return ("data", parts[1], parts[2])
             raise Unsupported("a data source")
         if "_" in head and len(parts) in (2, 3):
             return ("res", head, parts[1], parts[2] if len(parts) == 3 else "")
@@ -365,6 +402,9 @@ def _eval(node, scope: Scope):
         if address is None:
             raise Unsupported(f"a reference to {node[1]}.{node[2]}, which is not in this module")
         return Ref(address, "" if node[3] in _IDENTITY_ATTRS else node[3])
+    if kind == "data":
+        scope.data(node[1], node[2])
+        raise Unsupported("a data source")  # a scope's data() always raises
     if kind == "call":
         return _call(node[1], [_eval(a, scope) for a in node[2]])
     raise Unsupported("an expression")
