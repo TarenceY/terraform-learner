@@ -3,14 +3,14 @@
 
 import { boardLanes, stationName } from "./board.js";
 import { LIGHT, fenceStyle } from "./look.js";
-import type { Car, Scene } from "./types.js";
+import type { Car, CodeSpan, Project, Scene } from "./types.js";
 import type { Inspect } from "./view.js";
 
 export type GateDetails = {
   title: string;
   subtitle: string;
-  sections: { heading: string; lines: string[]; codeLines?: [number, number] | null }[];
-  codeLines: [number, number] | null;
+  sections: { heading: string; lines: string[]; codeLines?: CodeSpan | null }[];
+  codeLines: CodeSpan | null;
 };
 
 const orNothing = (rules: string[]): string[] => (rules.length ? rules : ["nothing"]);
@@ -93,7 +93,7 @@ export function verdictLine(car: Car, scene: Scene): string {
 export function codePointer(car: Car): string | null {
   const b = car.blocked;
   if (!b) return null;
-  if (b.lines) return `Highlighted in the editor: ${b.subject}, lines ${b.lines[0]}–${b.lines[1]}.`;
+  if (b.lines) return `Highlighted in the editor: ${b.subject}, lines ${b.lines.first}–${b.lines.last}.`;
   switch (b.gate) {
     case "Route table":
       return "This subnet has no route table association, so there's no block to highlight: it uses the VPC's main route table.";
@@ -120,9 +120,11 @@ function dropdown(title: string, open = false): HTMLDetailsElement {
   return d;
 }
 
-function codeBlock(sourceText: string, [first, last]: [number, number]): HTMLPreElement {
+function codeBlock(sources: Project, span: CodeSpan): HTMLPreElement {
+  const { file, first, last } = span;
   const pre = node("pre", undefined, "code");
-  sourceText.split("\n").slice(first - 1, last).forEach((line, i) => {
+  pre.append(node("div", `${file}, lines ${first}–${last}`, "code-heading"));
+  (sources[file] ?? "").split("\n").slice(first - 1, last).forEach((line, i) => {
     const row = node("div");
     row.append(node("span", String(first + i).padStart(4, " ") + "  ", "line-no"), document.createTextNode(line));
     pre.appendChild(row);
@@ -130,7 +132,7 @@ function codeBlock(sourceText: string, [first, last]: [number, number]): HTMLPre
   return pre;
 }
 
-function renderGate(el: HTMLElement, d: GateDetails, sourceText: string): void {
+function renderGate(el: HTMLElement, d: GateDetails, sources: Project): void {
   el.append(node("h2", d.title), node("p", d.subtitle, "lead"));
   for (const section of d.sections) {
     el.append(node("h3", section.heading, "gate-heading"));
@@ -139,13 +141,13 @@ function renderGate(el: HTMLElement, d: GateDetails, sourceText: string): void {
     el.append(list);
     if (section.codeLines) {
       const code = dropdown("Show the Terraform");
-      code.append(codeBlock(sourceText, section.codeLines));
+      code.append(codeBlock(sources, section.codeLines));
       el.append(code);
     }
   }
   if (d.codeLines && !d.sections.some((s) => s.codeLines)) {
     const code = dropdown("Show the Terraform");
-    code.append(codeBlock(sourceText, d.codeLines));
+    code.append(codeBlock(sources, d.codeLines));
     el.append(code);
   }
 }
@@ -202,10 +204,10 @@ function stepsList(scene: Scene, car: Car): HTMLOListElement {
   return list;
 }
 
-export function renderPanel(el: HTMLElement, car: Car | null, scene: Scene | null, sourceText: string, gate: GateDetails | null = null): void {
+export function renderPanel(el: HTMLElement, car: Car | null, scene: Scene | null, sources: Project, gate: GateDetails | null = null): void {
   el.replaceChildren();
   if (gate && !car) {
-    renderGate(el, gate, sourceText);
+    renderGate(el, gate, sources);
     return;
   }
   if (!car || !scene) {

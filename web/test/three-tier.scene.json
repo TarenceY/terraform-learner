@@ -68,10 +68,11 @@
       "rules_out": [
        "all traffic to 0.0.0.0/0"
       ],
-      "lines": [
-       85,
-       94
-      ]
+      "lines": {
+       "file": "main.tf",
+       "first": 85,
+       "last": 94
+      }
      }
     ]
    }
@@ -97,10 +98,11 @@
       "rules_out": [
        "all traffic to 0.0.0.0/0"
       ],
-      "lines": [
-       99,
-       114
-      ]
+      "lines": {
+       "file": "main.tf",
+       "first": 99,
+       "last": 114
+      }
      }
     ]
    }
@@ -124,10 +126,11 @@
        "tcp 5432 from app_sg"
       ],
       "rules_out": [],
-      "lines": [
-       118,
-       127
-      ]
+      "lines": {
+       "file": "main.tf",
+       "first": 118,
+       "last": 127
+      }
      }
     ]
    }
@@ -233,10 +236,11 @@
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
     "detail": "No 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
-    "lines": [
-     69,
-     72
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 69,
+     "last": 72
+    }
    }
   },
   {
@@ -276,10 +280,11 @@
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
     "detail": "No 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
-    "lines": [
-     69,
-     72
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 69,
+     "last": 72
+    }
    }
   },
   {
@@ -319,10 +324,11 @@
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
     "detail": "No 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
-    "lines": [
-     69,
-     72
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 69,
+     "last": 72
+    }
    }
   },
   {
@@ -369,10 +375,11 @@
     "analogy": "A security group is drawn as a turnstile because a turnstile remembers you: once it let you out, it lets you back in. Security groups are stateful the same way.",
     "detail": "No egress rule on aws_security_group.db_sg allows tcp port 8080 to aws_instance.app",
     "fix": "Add an egress rule on aws_security_group.db_sg allowing tcp port 8080 to aws_instance.app's security group or its subnet CIDR 10.0.2.0/24.",
-    "lines": [
-     118,
-     127
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 118,
+     "last": 127
+    }
    }
   },
   {
@@ -412,10 +419,11 @@
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
     "detail": "No 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
-    "lines": [
-     69,
-     72
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 69,
+     "last": 72
+    }
    }
   },
   {
@@ -455,10 +463,11 @@
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
     "detail": "No 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
-    "lines": [
-     69,
-     72
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 69,
+     "last": 72
+    }
    }
   },
   {
@@ -498,10 +507,11 @@
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
     "detail": "No 0.0.0.0/0 route",
     "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
-    "lines": [
-     69,
-     72
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 69,
+     "last": 72
+    }
    }
   },
   {
@@ -629,10 +639,11 @@
     "analogy": "A security group is drawn as a turnstile because a turnstile remembers you: once it let you in, it lets you back out. Security groups are stateful the same way.",
     "detail": "No ingress rule on aws_security_group.db_sg allows tcp port 5432 from aws_instance.web",
     "fix": "Add an ingress rule on aws_security_group.db_sg allowing tcp port 5432 from aws_instance.web's security group or its subnet CIDR 10.0.1.0/24.",
-    "lines": [
-     118,
-     127
-    ]
+    "lines": {
+     "file": "main.tf",
+     "first": 118,
+     "last": 127
+    }
    }
   },
   {

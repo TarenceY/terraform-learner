@@ -1,10 +1,17 @@
 // Which lines of the editor to highlight for the selected connection.
 import type { Span } from "./editor.js";
-import type { Car } from "./types.js";
+import type { Car, Project } from "./types.js";
 
-// The engine's line span belongs to the text it last read (sceneText). While the
-// editor holds anything else (mid-edit), no lines are highlighted.
-export function highlightFor(car: Car | null, sceneText: string, editorText: string): Span | null {
-  if (!car || !car.blocked || !car.blocked.lines) return null;
-  return editorText === sceneText ? car.blocked.lines : null;
+export function sameProject(a: Project, b: Project): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && a[k] === b[k]);
+}
+
+// The engine's line span belongs to the project it last read (sceneProject) and
+// names one file of it. While the editor holds anything else (mid-edit, or a
+// renamed or deleted file), or shows another file, no lines are highlighted.
+export function highlightFor(car: Car | null, sceneProject: Project, editorProject: Project, openFile: string): Span | null {
+  const lines = car?.blocked?.lines;
+  if (!lines || lines.file !== openFile || !sameProject(sceneProject, editorProject)) return null;
+  return [lines.first, lines.last];
 }

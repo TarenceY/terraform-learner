@@ -438,7 +438,8 @@ details.more:first-of-type { margin-top: 12px; }
 details.more summary { cursor: pointer; font-size: .85rem; font-weight: 600; color: var(--text-strong); }
 details.more[open] summary { margin-bottom: 4px; }
 .code { font-family: var(--mono); background: var(--bg); color: var(--text-strong); padding: 8px; border-radius: 8px; font-size: 11px; overflow: auto; }
-.code .line-no { color: var(--text-dim); }
+.code .line-no, .code .code-heading { color: var(--text-dim); }
+.code .code-heading { padding-bottom: 4px; }
 /* The trip, check by check: a line of dots down the left, solid green
    between passed checks, dashed from the stop on; the stop is a red card. */
 .steps { list-style: none; padding: 0; margin: 0 0 6px; font-size: .85rem; }

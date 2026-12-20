@@ -31,6 +31,18 @@ def example_tf(name: str) -> str:
     return (ROOT / "examples" / name / "main.tf").read_text(encoding="utf-8")
 
 
+def example_files(name: str) -> dict[str, str]:
+    """Every .tf, terraform.tfvars and *.auto.tfvars under examples/<name>,
+    keyed by path relative to that folder."""
+    base = ROOT / "examples" / name
+    return {
+        path.relative_to(base).as_posix(): path.read_text(encoding="utf-8")
+        for path in sorted(base.rglob("*"))
+        if path.is_file()
+        and (path.suffix == ".tf" or path.name == "terraform.tfvars" or path.name.endswith(".auto.tfvars"))
+    }
+
+
 def public_net_tf(sg_body: str = "", extra: str = "") -> str:
     """A VPC with one public subnet (route to an IGW), security group
     `aws_security_group.g` with body `sg_body`, and instance

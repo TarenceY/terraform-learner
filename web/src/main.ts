@@ -21,7 +21,7 @@ import { copyNeedsConfirm, exampleFromHash, hashFor, legacyExampleRedirect, load
 import { clearRoom, renderRoom, zoomInto } from "./roomScene.js";
 import { gateDetails, renderPanel } from "./panel.js";
 import { tripEnd, type TripEnd } from "./look.js";
-import type { Car, EngineError, Probe, Scene } from "./types.js";
+import type { Car, EngineError, Probe, Project, Scene } from "./types.js";
 import { gateMoments, runTrain, shouldAnimate, trainDuration } from "./train.js";
 import { versioned } from "./version.js";
 import {
@@ -92,7 +92,7 @@ const zoomFit = $<HTMLButtonElement>("zoom-fit");
 
 let engine: Engine | null = null;
 let scene: Scene | null = null; // the last good scene
-let sceneText = ""; // the text that scene was built from (for code lines)
+let sceneProject: Project = {}; // the files that scene was built from (for code lines)
 let view: View = { selected: null, filter: null, inspect: null, room: null, leftRoomFor: null };
 let hovered: string | null = null; // lane under the mouse or focus, previewed on the map
 let extraProbes: Probe[] = [];
@@ -174,15 +174,22 @@ function setBanner(message: string | null): void {
   banner.hidden = message === null;
 }
 
+// "<file>, line <n>: " when the engine names a file, else "Line <n>: ", else nothing.
+function errorPlace(error: EngineError): string {
+  if (!error.line) return "";
+  return error.file ? `${error.file}, line ${error.line}: ` : `Line ${error.line}: `;
+}
+
 function errorMessage(error: EngineError): string {
   switch (error.kind) {
     case "parse": {
       const tail = scene ? " Showing your last working map." : "";
-      return error.line ? `Can't read line ${error.line} yet.${tail}` : `Can't read this Terraform yet.${tail}`;
+      const where = error.file ? `${error.file}, line ${error.line}` : `line ${error.line}`;
+      return error.line ? `Can't read ${where} yet.${tail}` : `Can't read this Terraform yet.${tail}`;
     }
     case "unsupported":
       // The engine's message already names the construct and says "isn't supported yet".
-      return `${error.line ? `Line ${error.line}: ` : ""}${error.message}`;
+      return `${errorPlace(error)}${error.message}`;
     case "empty":
       return error.message;
     default:
@@ -196,7 +203,7 @@ function selectedCar(): Car | null {
 
 function draw(): void {
   drawAll();
-  editor.highlight(highlightFor(selectedCar(), sceneText, editor.getText()));
+  editor.highlight(highlightFor(selectedCar(), sceneProject, { "main.tf": editor.getText() }, "main.tf"));
 }
 
 function drawAll(): void {
@@ -206,7 +213,7 @@ function drawAll(): void {
     roomShown = null;
     svg.replaceChildren();
     connectionsBody.replaceChildren();
-    renderPanel(panel, null, null, sceneText);
+    renderPanel(panel, null, null, sceneProject);
     return;
   }
   const current = scene;
@@ -237,7 +244,7 @@ function drawAll(): void {
       if ((hovered ?? view.selected) !== drawnRoute) drawMap();
     },
   );
-  renderPanel(panel, selectedCar(), current, sceneText, view.inspect ? gateDetails(current, view.inspect) : null);
+  renderPanel(panel, selectedCar(), current, sceneProject, view.inspect ? gateDetails(current, view.inspect) : null);
 }
 
 // Whether this draw builds the city: only when the network is new, in City,
@@ -598,7 +605,7 @@ function runNow(): void {
     if (!startCard.hidden) {
       // Blank text: the card stands in for the map. No engine run, no banner, no notes.
       scene = null;
-      sceneText = "";
+      sceneProject = {};
       view = { selected: null, filter: null, inspect: null, room: null, leftRoomFor: null };
       hovered = null;
       setBanner(null);
@@ -608,10 +615,10 @@ function runNow(): void {
     }
   }
   if (!engine) return;
-  const result = engine.run(text, extraProbes);
+  const result = engine.run({ "main.tf": text }, extraProbes);
   if (result.ok) {
     scene = result.scene;
-    sceneText = text;
+    sceneProject = { "main.tf": text };
     view = reconcile(view, scene);
     if (hovered && !scene.cars.some((c) => c.id === hovered)) hovered = null;
     setBanner(null);
@@ -655,7 +662,7 @@ async function openExample(name: Example): Promise<void> {
   editor.setText(text);
   extraProbes = [];
   scene = null;
-  sceneText = "";
+  sceneProject = {};
   view = { selected: null, filter: null, inspect: null, room: null, leftRoomFor: null };
   hovered = null;
   fitNext = true;

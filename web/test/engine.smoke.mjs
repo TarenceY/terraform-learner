@@ -18,7 +18,7 @@ const nacl = readFileSync(join(dist, "examples", "nacl-trap.tf"), "utf8");
 let pyRun;
 
 function run(text, probes = "[]") {
-  return pyRun(text, probes);
+  return pyRun(JSON.stringify({ "main.tf": text }), probes);
 }
 
 function cars(text) {
