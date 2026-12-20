@@ -1,0 +1,76 @@
+"""Read a whole Terraform project: a `{path: text}` dict of several files in
+module folders. Parses each `.tf` file (and root `.tfvars` files) and groups
+them by folder; unfolding the modules is a later step built on `Project`.
+"""
+
+from __future__ import annotations
+
+import posixpath
+from dataclasses import dataclass, field
+
+from .hcl import HclError, parse_hcl, resource_spans
+
+_SKIPPED_DIRS = (".terraform", ".git")
+
+
+@dataclass
+class ModuleSource:
+    dir: str
+    docs: list[tuple[str, dict]] = field(default_factory=list)
+
+
+@dataclass
+class Project:
+    modules: dict[str, ModuleSource]
+    tfvars: list[tuple[str, dict]]
+    spans: dict[str, dict[str, tuple[int, int]]]
+
+
+def _skipped(path: str) -> bool:
+    return any(part in _SKIPPED_DIRS for part in path.split("/"))
+
+
+def read_project(files: dict[str, str]) -> Project:
+    modules: dict[str, ModuleSource] = {}
+    spans: dict[str, dict[str, tuple[int, int]]] = {}
+    tfvars_root: list[tuple[str, dict]] = []
+    tfvars_auto: list[tuple[str, dict]] = []
+
+    for path in sorted(files):
+        if _skipped(path):
+            continue
+        text = files[path]
+        if path.endswith(".tf"):
+            doc = parse_hcl(text, file=path)
+            dir_ = posixpath.dirname(path)
+            modules.setdefault(dir_, ModuleSource(dir_)).docs.append((path, doc))
+            spans[path] = resource_spans(text)
+        elif path == "terraform.tfvars":
+            tfvars_root.append((path, parse_hcl(text, file=path)))
+        elif "/" not in path and path.endswith(".auto.tfvars"):
+            tfvars_auto.append((path, parse_hcl(text, file=path)))
+
+    return Project(modules=modules, tfvars=tfvars_root + tfvars_auto, spans=spans)
+
+
+def resolve_source(caller_dir: str, source: str, address: str = "this module") -> str:
+    """The project folder a local `source` points at, relative to the
+    calling module's folder."""
+    if not source.startswith(("./", "../")):
+        raise HclError(
+            "unsupported",
+            f"`{address}` comes from the Terraform Registry, which CloudVane can't download. "
+            "Copy the module's folder into your project and point `source` at it.",
+            address=address,
+        )
+    resolved = posixpath.normpath(posixpath.join(caller_dir, source))
+    if resolved == "..":
+        resolved = "../"
+    if resolved.startswith("../"):
+        raise HclError(
+            "unsupported",
+            f"`{address}` has source \"{source}\", a folder outside the project. "
+            "Copy the module's folder into your project and point `source` at it.",
+            address=address,
+        )
+    return "" if resolved == "." else resolved

@@ -112,12 +112,16 @@ class HclError(ValueError):
         message: str,
         line: int | None = None,
         address: str | None = None,
+        file: str | None = None,
+        module: str | None = None,
     ) -> None:
         super().__init__(message)
         self.kind = kind
         self.message = message
         self.line = line
         self.address = address
+        self.file = file
+        self.module = module
 
 
 @dataclass(frozen=True)
@@ -144,14 +148,7 @@ class _AttrRef:
 # public entry point
 # ---------------------------------------------------------------------------
 def model_from_hcl(text: str) -> HclResult:
-    import hcl2  # imported here so the rest of the engine runs without it
-
-    try:
-        doc = hcl2.load(io.StringIO(text))
-    except Exception as e:  # lark raises several exception types
-        first = (str(e).strip().splitlines() or ["could not parse this Terraform"])[0]
-        line = getattr(e, "line", None)
-        raise HclError("parse", first, line=line if isinstance(line, int) and line > 0 else None) from None
+    doc = parse_hcl(text)
 
     spans = resource_spans(text)
 
@@ -232,6 +229,21 @@ def model_from_hcl(text: str) -> HclResult:
         resources[address] = Resource(address=address, type=type_, name=name, values=resolved, refs=refs)
 
     return HclResult(model=Model(resources), ignored=sorted(ignored), spans=spans)
+
+
+def parse_hcl(text: str, file: str | None = None) -> dict[str, Any]:
+    """Parse one file's text with python-hcl2; a failure becomes
+    HclError("parse", ..., line=..., file=file)."""
+    import hcl2  # imported here so the rest of the engine runs without it
+
+    try:
+        return hcl2.load(io.StringIO(text))
+    except Exception as e:  # lark raises several exception types
+        first = (str(e).strip().splitlines() or ["could not parse this Terraform"])[0]
+        line = getattr(e, "line", None)
+        raise HclError(
+            "parse", first, line=line if isinstance(line, int) and line > 0 else None, file=file
+        ) from None
 
 
 # ---------------------------------------------------------------------------
