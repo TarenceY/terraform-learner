@@ -45,8 +45,8 @@ Plain references are the gap.
 
 ## Changes
 - `tfsandbox/expr.py` `_resource`: check that the resource is declared for every
-  reference. The for_each refusal inside `_must_be_declared` then also applies to
-  plain references. That's right: a for_each resource can't be read without a key.
+  reference. (A `for_each` resource is already refused at its own block, so the
+  for_each check inside `_must_be_declared` changes nothing there.)
 - `tfsandbox/unfold.py`: the comment on `resource()` ("the gates stop on it") is
   out of date. Update it.
 - Tests (`tests/test_unfold.py` or a new `tests/test_undeclared.py`), one each:

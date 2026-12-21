@@ -38,9 +38,9 @@ kind, so the web panel doesn't change.
 3. **A root resource referenced from inside a child module** (Terraform has no
    cross-module references): must refuse and name the child module. Pinned by
    `test_root_resource_used_in_child_module_is_refused` (Task 1).
-4. **A plain reference to a `for_each` resource**: now refused with the existing
-   `for_each on <type>.<name>` message, because `_must_be_declared` carries that check.
-   Pinned by `test_plain_reference_to_for_each_resource_is_refused` (Task 1).
+4. **A typo inside a nested block** (`route { nat_gateway_id = aws_nat_gateway.natt.id }`):
+   must refuse and name the outer attribute (`"route"`). Pinned by
+   `test_typo_in_nat_reference_is_refused` (Task 1, Step 5).
 5. **A plan-JSON model with a dangling NAT reference**: the "isn't in this plan" gate
    must keep working on that path. Pinned by the rewritten NAT test (Task 1).
 
@@ -104,11 +104,6 @@ asserts `kind == "unsupported"`). Tests and their assertions:
   `{"main.tf": BASE + 'module "web" {\n  source = "./web"\n}\n', "web/main.tf": 'resource "aws_instance" "app" {\n  ami = "a"\n  instance_type = "t3.micro"\n  subnet_id = aws_subnet.a.id\n}\n'}`
   → `e.message == '"subnet_id" on module.web.aws_instance.app uses aws_subnet.a, which isn\'t declared in web.'`,
   `e.file == "web/main.tf"`.
-- `test_plain_reference_to_for_each_resource_is_refused`: add
-  `resource "aws_subnet" "many" {\n  for_each = toset(["x"])\n  vpc_id = aws_vpc.v.id\n  cidr_block = "10.0.2.0/24"\n}\n`
-  and `subnet_id = aws_subnet.many.id` → `"for_each on aws_subnet.many" in e.message`.
-  (If `for_each` on the subnet is refused first for its own reasons, assert on whichever
-  refusal comes and keep the test: what matters is that no map is drawn.)
 - `test_declared_but_undrawn_resource_goes_through`: `subnet_id = aws_subnet.a.id` plus
   `tags = { B = aws_s3_bucket.logs.id }` → `model_from_files` returns, and
   `result.model.get("aws_instance.app")` is not None.
@@ -144,7 +139,7 @@ That's the shape a plan can produce. Keep the existing assertions
 `blocked_at.subject == "aws_route_table.app_nat"`), changing only the expected NAT
 address in `detail` to the removed one. Add
 `test_typo_in_nat_reference_is_refused`: `model_from_hcl` on the same `natt` swap raises
-`HclError` with `"aws_nat_gateway.natt, which isn't declared in the root module" in message`.
+`HclError` whose message equals `'"route" on aws_route_table.app_nat uses aws_nat_gateway.natt, which isn\'t declared in the root module.'`.
 
 - [ ] **Step 6: Run the full Python suite**
 
