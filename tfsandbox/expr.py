@@ -7,13 +7,15 @@ value points at another resource.
 
 It understands a deliberate subset: literals, strings with templates, lists
 and objects, traversals (``var.x``, ``local.x``, ``module.m.o`` and
-``<type>.<name>[.<attr>]``) and five functions. Everything else raises
+``<type>.<name>[.<attr>]``, with `[index]` on values), number arithmetic and
+seven functions. Everything else raises
 `Unsupported` naming the construct, rather than guessing.
 """
 
 from __future__ import annotations
 
 import ipaddress
+import math
 import re
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -42,12 +44,38 @@ class Undeclared(Unsupported):
     attributes must not swallow it."""
 
 
+class Mistake(Unsupported):
+    """Something Terraform itself would reject (an index out of range, a
+    missing key, a division by zero, a bad count). `.what` is a whole clause;
+    the message reads `"<attr>" on <address>: <what>.` Cosmetic attributes
+    must not swallow it."""
+
+
 @dataclass(frozen=True)
 class Ref:
     """A reference to a resource. `attr` is "" for identity (id, arn)."""
 
     address: str
     attr: str
+
+
+def show(value: Any) -> str:
+    """`value` as HCL would write it, for messages."""
+    if isinstance(value, Ref):
+        return "a resource reference"
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    if isinstance(value, (int, float)):
+        return str(value)
+    if isinstance(value, list):
+        return "a list"
+    return "an object"
 
 
 class _Missing:
@@ -64,6 +92,10 @@ class Scope(Protocol):
     def module_output(self, module: str, name: str) -> Any: ...
     def resource(self, type_: str, name: str) -> str | None: ...
     def data(self, type_: str, name: str) -> None: ...
+    def count_of(self, type_: str, name: str) -> int | None: ...
+    # Optional: `declared(type_, name)` and `module_display()`, used to tell a
+    # resource that isn't declared from one that has no count.
+    def count_index(self) -> int: ...
 
 
 _TOKEN = re.compile(r"""
@@ -73,9 +105,11 @@ _TOKEN = re.compile(r"""
   | (?P<op>\.\.\.|==|!=|<=|>=|&&|\|\||=>|[-+*/%<>!?:.,=()\[\]{}])
 """, re.X)
 
+_MAX_DEPTH = 64
+
 _OPERATORS = {"+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=", "&&", "||", "!"}
 _IDENTITY_ATTRS = frozenset({"id", "arn"})
-_FUNCTIONS = {"cidrsubnet", "concat", "lookup", "merge", "tostring"}
+_FUNCTIONS = {"cidrsubnet", "concat", "length", "lookup", "merge", "slice", "tostring"}
 
 
 def _tokenize(text: str) -> list[tuple[str, Any]]:
@@ -142,6 +176,7 @@ class _Parser:
         self.text = text
         self.toks = _tokenize(text)
         self.i = 0
+        self.depth = 0
 
     def peek(self, offset: int = 0):
         j = self.i + offset
@@ -183,11 +218,36 @@ class _Parser:
         raise Unsupported(f"the expression {self.text}")
 
     def expr(self):
-        node = self.primary()
+        self.depth += 1
+        if self.depth > _MAX_DEPTH:
+            raise Unsupported("an expression nested too deeply")
+        try:
+            return self._expr()
+        finally:
+            self.depth -= 1
+
+    def _expr(self):
+        node = self.term()
+        while self.peek()[0] == "op" and self.peek()[1] in ("+", "-"):
+            op = self.take()[1]
+            node = ("bin", op, node, self.term())
         kind, value = self.peek()
         if kind == "op" and (value == "?" or value in _OPERATORS):
             self.refuse_after(value)
         return node
+
+    def term(self):
+        node = self.unary()
+        while self.peek()[0] == "op" and self.peek()[1] in ("*", "/", "%"):
+            op = self.take()[1]
+            node = ("bin", op, node, self.unary())
+        return node
+
+    def unary(self):
+        if self.is_op("-"):
+            self.i += 1
+            return ("neg", self.unary())
+        return self.primary()
 
     def primary(self):
         kind, value = self.take()
@@ -200,15 +260,23 @@ class _Parser:
                 return self.list_()
             if value == "{":
                 return self.object_()
-            if value == "-" and self.peek()[0] == "num":
-                return ("neg", self.primary())
+            if value == "(":
+                node = self.expr()
+                self.expect_close(")")
+                return node
             if value in _OPERATORS:
                 raise Unsupported(f"an operator ({value})")
-            if value == "(":
-                raise Unsupported("a parenthesised expression")
         if kind == "ident":
             return self.ident(value)
         raise Unsupported(f"the expression {self.text}")
+
+    def expect_close(self, value: str) -> None:
+        if not self.is_op(value):
+            kind, got = self.peek()
+            if kind is not None:
+                self.refuse_after(got)
+            raise Unsupported(f"the expression {self.text}")
+        self.i += 1
 
     def list_(self):
         if self.peek() == ("ident", "for"):
@@ -257,29 +325,60 @@ class _Parser:
                 elif not self.is_op(")"):
                     self.refuse_after(self.peek()[1])
             self.expect(")")
+            if (name == "length" and len(args) == 1 and args[0][0] == "res"
+                    and not args[0][3]):
+                return ("count_of", args[0][1], args[0][2])
             return ("call", name, args)
         if name in ("true", "false", "null"):
             return ("lit", {"true": True, "false": False, "null": None}[name])
+        if name == "count":
+            if self.is_op(".") and self.peek(1) == ("ident", "index"):
+                self.i += 2
+                return ("count_index",)
+            raise Unsupported("the reference count" + (
+                f".{self.peek(1)[1]}" if self.is_op(".") and self.peek(1)[0] == "ident" else ""))
         parts = [name]
+        steps: list[tuple[str, Any]] = []   # once an index is seen, the rest
         is_data = name == "data"
+        is_res = "_" in name and name not in ("var", "local", "module", "data")
+        # how many leading names a value reference needs before it may be indexed
+        need = {"var": 2, "local": 2, "module": 3}.get(name)
+        if is_res:
+            need = 2
         while True:
             if self.is_op("."):
                 kind, value = self.peek(1)
                 if kind == "op" and value == "*":
+                    if is_res and len(parts) >= 2:
+                        steps.append(("splat",))
+                        self.i += 2
+                        continue
                     raise Unsupported("a splat expression (.*)")
                 if kind not in ("ident", "num"):
                     raise Unsupported(f"the expression {self.text}")
-                parts.append(value)
+                if steps or (is_res and len(parts) >= 2):
+                    steps.append(("attr", value))
+                else:
+                    parts.append(value)
                 self.i += 2
             elif self.is_op("["):
                 if self.is_op("*", 1):
+                    if is_res and len(parts) >= 2 and self.is_op("]", 2):
+                        steps.append(("splat",))
+                        self.i += 3
+                        continue
                     raise Unsupported("a splat expression ([*])")
-                if not (is_data and len(parts) >= 3):
+                if is_data and len(parts) >= 3:
+                    self.skip_index()
+                elif need is not None and len(parts) >= need:
+                    self.i += 1
+                    steps.append(("idx", self.expr()))
+                    self.expect_close("]")
+                else:
                     raise Unsupported("an index expression ([ ])")
-                self.skip_index()
             else:
                 break
-        return self.traversal(parts)
+        return self.traversal(parts, steps)
 
     def skip_index(self) -> None:
         """Step over `[ ... ]` without evaluating it (an index on a data
@@ -296,22 +395,26 @@ class _Parser:
                 if depth == 0:
                     return
 
-    def traversal(self, parts: list[str]):
+    def traversal(self, parts: list[str], steps: list[tuple[str, Any]]):
         head = parts[0]
         if head == "var" and len(parts) >= 2:
-            return ("var", parts[1], parts[2:])
+            return ("var", parts[1], [("attr", p) for p in parts[2:]] + steps)
         if head == "local" and len(parts) >= 2:
-            return ("local", parts[1], parts[2:])
+            return ("local", parts[1], [("attr", p) for p in parts[2:]] + steps)
         if head == "module" and len(parts) >= 3:
-            return ("module", parts[1], parts[2], parts[3:])
+            return ("module", parts[1], parts[2], [("attr", p) for p in parts[3:]] + steps)
         if head == "data":
             if len(parts) >= 3:
                 return ("data", parts[1], parts[2])
             raise Unsupported("a data source")
-        if "_" in head and len(parts) in (2, 3):
-            return ("res", head, parts[1], parts[2] if len(parts) == 3 else "")
-        if "_" in head and len(parts) > 3:
-            raise Unsupported(f"a nested attribute ({'.'.join(parts)})")
+        if "_" in head and len(parts) == 2:
+            rest = steps[1:] if steps and steps[0][0] in ("idx", "splat") else steps
+            if len(rest) > 1 or (rest and rest[0][0] != "attr"):
+                if all(k == "attr" for k, _ in rest):
+                    attrs = [v for k, v in steps if k == "attr"]
+                    raise Unsupported(f"a nested attribute ({'.'.join(parts + attrs)})")
+                raise Unsupported("an index expression ([ ])")
+            return ("res", head, parts[1], steps)
         raise Unsupported(f"the reference {'.'.join(parts)}")
 
 
@@ -376,7 +479,12 @@ def _eval(node, scope: Scope):
     if kind == "lit":
         return node[1]
     if kind == "neg":
-        return -_eval(node[1], scope)
+        value = _eval(node[1], scope)
+        if not _is_number(value):
+            raise Unsupported("an operator (-) on something that isn't a number")
+        return -value
+    if kind == "bin":
+        return _arith(node[1], _eval(node[2], scope), _eval(node[3], scope))
     if kind == "tmpl":
         parts = node[1]
         if len(parts) == 1:
@@ -391,17 +499,18 @@ def _eval(node, scope: Scope):
         value = scope.var(node[1])
         if value is MISSING:
             raise Unsupported(f"a variable ({node[1]}) with no value")
-        return _walk(value, node[2], f"var.{node[1]}")
+        return _walk(value, node[2], f"var.{node[1]}", scope)
     if kind == "local":
-        return _walk(scope.local(node[1]), node[2], f"local.{node[1]}")
+        return _walk(scope.local(node[1]), node[2], f"local.{node[1]}", scope)
     if kind == "module":
         return _walk(scope.module_output(node[1], node[2]), node[3],
-                     f"module.{node[1]}.{node[2]}")
+                     f"module.{node[1]}.{node[2]}", scope)
+    if kind == "count_index":
+        return scope.count_index()
+    if kind == "count_of":
+        return _count_of(node[1], node[2], scope)
     if kind == "res":
-        address = scope.resource(node[1], node[2])
-        if address is None:
-            raise Unsupported(f"a reference to {node[1]}.{node[2]}, which is not in this module")
-        return Ref(address, "" if node[3] in _IDENTITY_ATTRS else node[3])
+        return _resource(node[1], node[2], node[3], scope)
     if kind == "data":
         scope.data(node[1], node[2])
         raise Unsupported("a data source")  # a scope's data() always raises
@@ -410,12 +519,131 @@ def _eval(node, scope: Scope):
     raise Unsupported("an expression")
 
 
-def _walk(value: Any, path: list[str], label: str):
-    for step in path:
-        if not isinstance(value, dict) or step not in value:
-            raise Unsupported(f"an attribute ({label}.{step}) that is not there")
-        value = value[step]
-        label = f"{label}.{step}"
+def _drawn(type_: str) -> bool:
+    from .hcl import SUPPORTED_TYPES   # hcl imports this module
+
+    return type_ in SUPPORTED_TYPES
+
+
+def _must_be_declared(type_: str, name: str, scope: Scope) -> None:
+    declared = getattr(scope, "declared", None)
+    if declared is not None and not declared(type_, name):
+        raise Undeclared(f"{type_}.{name}, which isn't declared in {scope.module_display()}")
+    uses = getattr(scope, "uses_for_each", None)
+    if uses is not None and uses(type_, name):
+        raise Unsupported(f"for_each on {type_}.{name}")
+
+
+def _count_of(type_: str, name: str, scope: Scope) -> int:
+    """`length(<resource>)`: how many copies a counted resource has."""
+    if scope.resource(type_, name) is None:
+        raise Unsupported(f"a reference to {type_}.{name}, which is not in this module")
+    _must_be_declared(type_, name, scope)
+    if not _drawn(type_):
+        raise Unsupported(f"{type_}.{name}, which CloudVane doesn't draw")
+    n = scope.count_of(type_, name)
+    if n is None:
+        raise Mistake(f"length() of {type_}.{name}, which has no count")
+    return n
+
+
+def _resource(type_: str, name: str, steps: list[tuple[str, Any]], scope: Scope):
+    address = scope.resource(type_, name)
+    if address is None:
+        raise Unsupported(f"a reference to {type_}.{name}, which is not in this module")
+    first = steps[0] if steps else None
+    rest = steps[1:] if first and first[0] in ("idx", "splat") else steps
+    attr = rest[0][1] if rest else ""
+    attr = "" if attr in _IDENTITY_ATTRS else attr
+    here = f"{type_}.{name}"
+    if first and first[0] in ("idx", "splat"):
+        _must_be_declared(type_, name, scope)
+    if not _drawn(type_):
+        # Its count isn't worked out; an index is taken as written.
+        if first and first[0] == "splat":
+            raise Unsupported(f"{here}, which CloudVane doesn't draw")
+        if first and first[0] == "idx":
+            k = _as_whole(_eval(first[1], scope), "the index")
+            return Ref(f"{address}[{k}]", attr)
+        return Ref(address, attr)
+    n = scope.count_of(type_, name)
+    if n is None:
+        if first and first[0] == "splat":
+            return [Ref(address, attr)]
+        if first and first[0] == "idx":
+            raise Mistake(f"{here}[…], but {here} has no count")
+        return Ref(address, attr)
+    if first and first[0] == "idx":
+        k = _as_whole(_eval(first[1], scope), "the index")
+        if not 0 <= k < n:
+            raise Mistake(f"index {k} on {here}, which has {n} copies (out of range)")
+        return Ref(f"{address}[{k}]", attr)
+    if first and first[0] == "splat":
+        return [Ref(f"{address}[{i}]", attr) for i in range(n)]
+    raise Mistake(f"{here} has count, so pick a copy: {here}[0], or all of them with {here}[*]")
+
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _as_whole(value: Any, what: str) -> int:
+    """`value` as an int, if it is a whole number (an int, or a float with no
+    fraction); anything else is refused."""
+    if isinstance(value, str):
+        try:
+            value = float(value.strip())
+        except ValueError:
+            raise Mistake(f"{what} isn't a number ({show(value)})") from None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) \
+            or (isinstance(value, float) and not value.is_integer()):
+        raise Mistake(f"{what} isn't a whole number ({show(value)})")
+    return int(value)
+
+
+def _arith(op: str, a: Any, b: Any):
+    if not (_is_number(a) and _is_number(b)):
+        raise Unsupported(f"an operator ({op}) on something that isn't a number")
+    if op == "+":
+        return a + b
+    if op == "-":
+        return a - b
+    if op == "*":
+        return a * b
+    if b == 0:
+        raise Mistake(f"division by zero (the operator {op})")
+    if op == "/":
+        return a / b
+    if isinstance(a, int) and isinstance(b, int):
+        r = abs(a) % abs(b)       # the sign follows the left side, as in Terraform
+        return -r if a < 0 else r
+    return math.fmod(a, b)
+
+
+def _walk(value: Any, steps: list[tuple[str, Any]], label: str, scope: Scope):
+    for kind, step in steps:
+        if kind == "attr":
+            if not isinstance(value, dict) or step not in value:
+                raise Unsupported(f"an attribute ({label}.{step}) that is not there")
+            value = value[step]
+            label = f"{label}.{step}"
+            continue
+        key = _eval(step, scope)
+        if isinstance(value, list):
+            i = _as_whole(key, "the index")
+            if not 0 <= i < len(value):
+                raise Mistake(f"index {i} on {label}, which has {len(value)} items (out of range)")
+            value = value[i]
+            label = f"{label}[{i}]"
+        elif isinstance(value, dict):
+            if not isinstance(key, str):
+                raise Unsupported(f"a map key on {label} that isn't a string ({show(key)})")
+            if key not in value:
+                raise Mistake(f'the key "{key}" on {label} isn\'t there')
+            value = value[key]
+            label = f'{label}["{key}"]'
+        else:
+            raise Unsupported(f"an index on {label}, which isn't a list or a map")
     return value
 
 
@@ -426,6 +654,18 @@ def _call(name: str, args: list[Any]):
             raise Unsupported(f"a resource reference inside {where}")
     if name == "cidrsubnet":
         return _cidrsubnet(args, where)
+    if name == "length":
+        if len(args) != 1 or not isinstance(args[0], (list, dict, str)):
+            raise Unsupported("length() of something it cannot read")
+        return len(args[0])
+    if name == "slice":
+        if len(args) != 3 or not isinstance(args[0], list):
+            raise Unsupported("slice() of something that is not a list")
+        start = _as_whole(args[1], "slice() with a start")
+        end = _as_whole(args[2], "slice() with an end")
+        if not 0 <= start <= end <= len(args[0]):
+            raise Unsupported(f"slice() with a range ({start} to {end}) outside a list of {len(args[0])} items")
+        return args[0][start:end]
     if name == "concat":
         out: list[Any] = []
         for a in args:
@@ -479,6 +719,13 @@ def _is_quoted(s: str) -> bool:
     return len(s) >= 2 and s[0] == '"' and s[-1] == '"'
 
 
+def _guarded(run):
+    try:
+        return run()
+    except RecursionError:
+        raise Unsupported("an expression nested too deeply") from None
+
+
 def evaluate(raw: Any, scope: Scope) -> Any:
     """Turn a python-hcl2 value into plain Python, with `Ref`s inside."""
     if isinstance(raw, dict):
@@ -488,8 +735,8 @@ def evaluate(raw: Any, scope: Scope) -> Any:
         return [evaluate(v, scope) for v in raw]
     if isinstance(raw, str):
         if _is_quoted(raw):
-            return _eval(_template(raw[1:-1]), scope)
+            return _guarded(lambda: _eval(_template(raw[1:-1]), scope))
         if raw.startswith("${") and raw.endswith("}"):
-            return _eval(_Parser(raw[2:-1]).parse(), scope)
+            return _guarded(lambda: _eval(_Parser(raw[2:-1]).parse(), scope))
         return raw
     return raw

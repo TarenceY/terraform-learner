@@ -110,3 +110,84 @@ def test_split_address():
     assert split_address("module.a.module.b.aws_vpc.v") == ("module.a.module.b", "aws_vpc", "v")
     assert is_type("module.a.aws_vpc.v", "aws_vpc")
     assert not is_type("module.a.aws_vpc.v", "aws_subnet")
+
+
+# --- bracket-aware addresses (count copies) ---------------------------------
+
+def test_split_address_with_index():
+    from tfsandbox.model import split_address
+
+    assert split_address("module.a.aws_subnet.pub[1]") == ("module.a", "aws_subnet", "pub[1]")
+
+
+def test_split_address_with_quoted_key():
+    from tfsandbox.model import split_address
+
+    assert split_address('aws_subnet.pub["10.0.1.0/24"]') == ("", "aws_subnet", 'pub["10.0.1.0/24"]')
+
+
+def test_address_parts_ignores_dots_in_brackets_and_quotes():
+    from tfsandbox.model import address_parts
+
+    assert address_parts('module.a.aws_subnet.pub["a.b"]') == ["module", "a", "aws_subnet", 'pub["a.b"]']
+    assert address_parts("aws_subnet.pub[1]") == ["aws_subnet", "pub[1]"]
+
+
+def _count_plan(key="count_expression"):
+    return {
+        "planned_values": {"root_module": {"resources": []}},
+        "configuration": {
+            "root_module": {
+                "resources": [
+                    {"address": "aws_subnet.pub", "type": "aws_subnet", "name": "pub",
+                     key: {"constant_value": 2}, "expressions": {}}
+                ]
+            }
+        },
+    }
+
+
+def test_plan_with_count_is_refused():
+    import pytest
+    from tfsandbox.model import PlanRefused, from_plan_dict
+
+    with pytest.raises(PlanRefused) as e:
+        from_plan_dict(_count_plan())
+    assert e.value.message == (
+        "aws_subnet.pub uses count, which isn't supported in the command line yet; the browser page reads it."
+    )
+    assert e.value.address == "aws_subnet.pub"
+    assert isinstance(e.value, ValueError)
+
+
+def test_plan_with_for_each_is_refused():
+    import pytest
+    from tfsandbox.model import PlanRefused, from_plan_dict
+
+    with pytest.raises(PlanRefused) as e:
+        from_plan_dict(_count_plan("for_each_expression"))
+    assert e.value.message == "aws_subnet.pub uses for_each, which CloudVane doesn't support yet."
+
+
+def test_plan_with_count_in_child_module_is_refused():
+    import pytest
+    from tfsandbox.model import PlanRefused, from_plan_dict
+
+    plan = _count_plan()
+    res = plan["configuration"]["root_module"]["resources"]
+    plan["configuration"]["root_module"] = {
+        "resources": [],
+        "module_calls": {"m": {"module": {"resources": res}}},
+    }
+    with pytest.raises(PlanRefused) as e:
+        from_plan_dict(plan)
+    assert e.value.address == "module.m.aws_subnet.pub"
+
+
+def test_cli_prints_plan_refusal(monkeypatch, capsys, tmp_path):
+    from tfsandbox import cli, runner
+
+    monkeypatch.setattr(runner, "plan_json", lambda d: _count_plan())
+    code = cli.main(["check", str(tmp_path)])
+    assert code == 1
+    assert "aws_subnet.pub uses count, which isn't supported in the command line yet; the browser page reads it." in capsys.readouterr().err

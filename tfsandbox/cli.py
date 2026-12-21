@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from . import report, runner
-from .model import from_plan_dict
+from .model import PlanRefused, from_plan_dict
 from .routes import RouteError
 from .reach import between, to_internet
 
@@ -34,7 +34,7 @@ def _load_model_or_explain(config_dir: Path):
         return None, 1
     try:
         return from_plan_dict(plan), 0
-    except RouteError as exc:
+    except (RouteError, PlanRefused) as exc:
         print(exc.message, file=sys.stderr)
         return None, 1
 

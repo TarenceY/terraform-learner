@@ -14,15 +14,17 @@ from collections import Counter
 from functools import lru_cache
 from typing import Any
 
-from .expr import DataSource, Undeclared, Unsupported, evaluate
+from .expr import DataSource, Mistake, Ref, Undeclared, Unsupported, _as_whole, evaluate, show
 from .hcl import (
     COSMETIC_ATTRS,
+    SUPPORTED_TYPES,
     HclError,
     HclResult,
     MissingVar,
     Where,
     _convert_resource,
     _unquote,
+    refused_mistake,
     refused_value,
     resolve_attr_refs,
     scan_declarations,
@@ -33,6 +35,7 @@ from .model import Model, Resource
 from .routes import RouteError, fold_routes
 from .project import ModuleSource, Project, read_project, resolve_source
 
+_MAX_COPIES = 20
 _MODULE_ARGS_IGNORED = frozenset({"source", "version", "providers", "depends_on"})
 
 
@@ -54,8 +57,35 @@ class _EmptyScope:
     def data(self, type_: str, name: str) -> None:
         raise Unsupported("a data source")
 
+    def count_of(self, type_: str, name: str) -> int | None:
+        raise Unsupported(f"{type_}.{name}")
+
+    def count_index(self) -> int:
+        raise Mistake("count.index outside a resource with count")
+
 
 _EMPTY = _EmptyScope()
+
+
+class _CopyScope:
+    """The scope a counted resource's body is read in: everything is the
+    instance's, except `count.index`."""
+
+    def __init__(self, inst: _Instance, index: int):
+        self._inst = inst
+        self._index = index
+        self.var = inst.var
+        self.local = inst.local
+        self.module_output = inst.module_output
+        self.resource = inst.resource
+        self.data = inst.data
+        self.count_of = inst.count_of
+        self.declared = inst.declared
+        self.uses_for_each = inst.uses_for_each
+        self.module_display = inst.module_display
+
+    def count_index(self) -> int:
+        return self._index
 
 
 def _display(dir_: str) -> str:
@@ -131,6 +161,8 @@ class _Instance:
         self.locals: dict[str, Any] = {}
         self.outputs: dict[str, Any] = {}
         self.data_blocks: set[tuple[str, str]] = set()
+        self.resource_bodies: dict[tuple[str, str], tuple[str, dict]] = {}
+        self._files = files
         self._declare_all(files)
         self._cache: dict[tuple[str, str], Any] = {}
         self._busy: set[tuple[str, str]] = set()
@@ -174,6 +206,13 @@ class _Instance:
                     line = self._line(files, "data", f"{type_}.{name}", file, "data", (type_, name))
                     self._declare("data", f"{type_}.{name}", file, line)
                     self.data_blocks.add((type_, name))
+        for file, entry in _blocks(self.docs, "resource"):
+            for type_key, by_name in entry.items():
+                if type_key == "__is_block__":
+                    continue
+                for name_key, body in by_name.items():
+                    if name_key != "__is_block__":
+                        self.resource_bodies.setdefault((_unquote(type_key), _unquote(name_key)), (file, body))
         for file, entry in _blocks(self.docs, "output"):
             for key, body in entry.items():
                 if key != "__is_block__":
@@ -210,13 +249,72 @@ class _Instance:
         # a single main.tf always has; the gates stop on it.
         return f"{self.prefix}{type_}.{name}"
 
+    def count_of(self, type_: str, name: str) -> int | None:
+        """How many copies `type_.name` has: None for a resource with no
+        `count`, one that isn't declared, or one CloudVane doesn't draw
+        (its count is not worked out)."""
+        found = self.resource_bodies.get((type_, name))
+        if found is None or "count" not in found[1] or type_ not in SUPPORTED_TYPES:
+            return None
+        file, body = found
+        line = _decl_line(self._files, file, "resource", (type_, name))
+        key = ("count", f"{type_}.{name}")
+        self.where.setdefault(key, (file, line))
+        return self._once(key, lambda: self._count(type_, name, body, Where(self.dir, file, line)))
+
+    def declared(self, type_: str, name: str) -> bool:
+        return (type_, name) in self.resource_bodies
+
+    def uses_for_each(self, type_: str, name: str) -> bool:
+        found = self.resource_bodies.get((type_, name))
+        return found is not None and "for_each" in found[1]
+
+    def module_display(self) -> str:
+        return _display(self.dir)
+
+    def count_index(self) -> int:
+        raise Mistake("count.index outside a resource with count")
+
+    def _count(self, type_: str, name: str, body: dict, where: Where) -> int:
+        address = f"{self.prefix}{type_}.{name}"
+        try:
+            value = evaluate(body["count"], self)
+            if isinstance(value, Ref):
+                raise Unsupported("a resource reference")
+            if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+                raise Mistake(f"the count isn't a number ({show(value)})")
+            n = _as_whole(value, "the count")
+        except Unsupported as e:
+            if isinstance(e, Mistake):
+                raise refused_mistake("count", address, e.what, where) from None
+            if isinstance(e, Undeclared):
+                raise unsupported(f'"count" on {address} uses {e.what}.', where, address) from None
+            if isinstance(e, DataSource):
+                raise unsupported(
+                    f'"count" on {address} uses {e.what}, which CloudVane can\'t look up. '
+                    "Write the number out.", where, address,
+                ) from None
+            if isinstance(e, MissingVar):
+                raise unsupported(e.what, where, address) from None
+            raise refused_value("count", address, e.what, where) from None
+        if n < 0:
+            raise refused_mistake("count", address, f"the count is negative ({n})", where)
+        if n > _MAX_COPIES:
+            raise refused_mistake(
+                "count", address,
+                f"the count is {n}; a map with more than {_MAX_COPIES} copies of one resource stops being readable",
+                where,
+            )
+        return n
+
     # ---- internals ----
     def _once(self, key: tuple[str, str], compute):
         if key in self._cache:
             return self._cache[key]
         if key in self._busy:
             file, line = self.where.get(key, (None, None))
-            label = f'output "{key[1]}"' if key[0] == "output" else f"{key[0]}.{key[1]}"
+            label = {"output": f'output "{key[1]}"', "count": f"count on {key[1]}"}.get(
+                key[0], f"{key[0]}.{key[1]}")
             raise HclError(
                 "unsupported", f"`{label}` refers back to itself.", line=line, file=file, module=self.dir
             )
@@ -278,8 +376,9 @@ def model_from_files(files: dict[str, str]) -> HclResult:
                 tfvars[key] = evaluate(raw, _EMPTY)
             except Unsupported as e:
                 line = _decl_line(files, path, "attr", (key,)) or 1
+                tail = f": {e.what}." if isinstance(e, Mistake) else f" uses {e.what}, which isn't supported yet."
                 raise HclError(
-                    "unsupported", f"`{key}` in {path} uses {e.what}, which isn't supported yet.",
+                    "unsupported", f"`{key}` in {path}{tail}",
                     line=line, file=path, module="",
                 ) from None
 
@@ -303,6 +402,8 @@ def model_from_files(files: dict[str, str]) -> HclResult:
                 if attr in COSMETIC_ATTRS:
                     resolved[attr] = None
                     continue
+                if isinstance(e, Mistake):
+                    raise refused_mistake(attr, address, e.what, where) from None
                 raise refused_value(attr, address, e.what, where) from None
         resources[address] = Resource(address=address, type=type_, name=name, values=resolved, refs=refs)
 
@@ -414,15 +515,20 @@ def _read_instance(
                 if not screen_resource(type_, body, address, where):
                     ignored.append(address)
                     continue
-                try:
-                    values, refs = _convert_resource(
-                        body, address, where, lambda raw, _inst=inst: evaluate(raw, _inst)
-                    )
-                except HclError as e:
-                    raise _locate(e, where) from None
-                if span:
-                    spans[address] = (file, span[0], span[1])
-                pending.append((inst, address, type_, name, values, refs, where))
+                n = inst.count_of(type_, name)
+                copies = [(address, name, inst)] if n is None else [
+                    (f"{address}[{i}]", f"{name}[{i}]", _CopyScope(inst, i)) for i in range(n)
+                ]
+                for copy_address, copy_name, scope in copies:
+                    try:
+                        values, refs = _convert_resource(
+                            body, copy_address, where, lambda raw, _s=scope: evaluate(raw, _s)
+                        )
+                    except HclError as e:
+                        raise _locate(e, where) from None
+                    if span:
+                        spans[copy_address] = (file, span[0], span[1])
+                    pending.append((inst, copy_address, type_, copy_name, values, refs, where))
 
     for child in inst.children.values():
         _read_instance(child, project, files, pending, ignored, spans)

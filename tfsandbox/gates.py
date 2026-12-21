@@ -112,8 +112,9 @@ def gate_subnet(model: Model, instance: Resource) -> tuple[Gate, Resource | None
             None,
         )
 
-    az = subnet.values.get("availability_zone", "?")
-    return Gate("Subnet", True, f"Sits in {subnet.address} ({az})", subject=instance.address), subnet
+    az = subnet.values.get("availability_zone")
+    where = f" ({az})" if isinstance(az, str) and az else ""
+    return Gate("Subnet", True, f"Sits in {subnet.address}{where}", subject=instance.address), subnet
 
 
 # ---------------------------------------------------------------------------

@@ -1,4 +1,6 @@
 ai-public-private
+ai-three-tier
+ai-two-az
 ai-vpc-web
 learn-terraform-dependencies
 learn-terraform-functions

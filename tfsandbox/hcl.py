@@ -30,7 +30,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Literal
 
-from .expr import DataSource, Ref, Undeclared, Unsupported
+from .expr import DataSource, Mistake, Ref, Undeclared, Unsupported
 from .model import Model, is_type
 
 SUPPORTED_TYPES = frozenset({
@@ -83,7 +83,7 @@ COSMETIC_ATTRS = frozenset({
 })
 
 # Terraform meta-arguments with no network meaning; dropped from values.
-_META_ATTRS = frozenset({"depends_on", "lifecycle", "provider", "provisioner", "connection", "timeouts"})
+_META_ATTRS = frozenset({"count", "depends_on", "lifecycle", "provider", "provisioner", "connection", "timeouts"})
 
 _HEADER = re.compile(r'^\s*resource\s+"([^"]+)"\s+"([^"]+)"\s*\{')
 
@@ -180,12 +180,11 @@ def unsupported(message: str, where: Where, address: str | None = None) -> HclEr
 def screen_resource(type_: str, body: dict[str, Any], address: str, where: Where) -> bool:
     """Refuse a resource the engine can't draw truthfully; True when it is
     a supported type, False when it is just left out (listed as ignored)."""
-    for meta in ("count", "for_each"):
-        if meta in body:
-            raise unsupported(
-                f'"{meta}" on {address} isn\'t supported yet. Write each copy out as its own resource.',
-                where, address,
-            )
+    if "for_each" in body:
+        raise unsupported(
+            f'"for_each" on {address} isn\'t supported yet. Write each copy out as its own resource.',
+            where, address,
+        )
     if "dynamic" in body:
         raise unsupported(
             f'"dynamic" blocks on {address} aren\'t supported yet. Write each block out by hand.',
@@ -196,6 +195,11 @@ def screen_resource(type_: str, body: dict[str, Any], address: str, where: Where
             f"{type_} ({address}) changes how traffic flows, but it isn't supported yet.", where, address
         )
     return type_ in SUPPORTED_TYPES
+
+
+def refused_mistake(attr: str, address: str, what: str, where: Where) -> HclError:
+    """A mistake Terraform would reject too: `what` is a whole clause."""
+    return unsupported(f'"{attr}" on {address}: {what}.', where, address)
 
 
 def refused_value(attr: str, address: str, what: str, where: Where) -> HclError:
@@ -227,6 +231,8 @@ def _convert_resource(
         try:
             values[attr] = _identities(evaluate_value(raw), found)
         except Unsupported as e:
+            if isinstance(e, Mistake):
+                raise refused_mistake(attr, address, e.what, where) from None
             if isinstance(e, Undeclared):
                 raise unsupported(
                     f'"{attr}" on {address} uses {e.what}.', where, address

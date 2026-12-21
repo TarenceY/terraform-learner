@@ -91,7 +91,7 @@ def test_traffic_var_without_value_refuses():
 
 
 def test_refusals_carry_file_line_module():
-    files = _with(**{"modules/web/main.tf": NET_AND_WEB["modules/web/main.tf"] + 'resource "aws_instance" "x" {\n  count = 2\n}\n'})
+    files = _with(**{"modules/web/main.tf": NET_AND_WEB["modules/web/main.tf"] + 'resource "aws_instance" "x" {\n  for_each = {}\n}\n'})
     with pytest.raises(HclError) as e:
         model_from_files(files)
     line = NET_AND_WEB["modules/web/main.tf"].count("\n") + 1

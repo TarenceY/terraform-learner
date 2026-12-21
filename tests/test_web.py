@@ -4,7 +4,7 @@ import json
 import re
 
 import pytest
-from _build import COUNT_TF, NET_AND_WEB, TWO_WEBS, example_files, example_tf
+from _build import FOR_EACH_TF, NET_AND_WEB, TWO_WEBS, example_files, example_tf
 from tfsandbox.web import run
 
 
@@ -24,7 +24,7 @@ def test_run_parse_error():
 
 
 def test_run_unsupported():
-    e = json.loads(run_text(COUNT_TF))["error"]
+    e = json.loads(run_text(FOR_EACH_TF))["error"]
     assert e["kind"] == "unsupported" and e["address"] == "aws_instance.y"
 
 

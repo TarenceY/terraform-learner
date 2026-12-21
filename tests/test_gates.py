@@ -234,3 +234,16 @@ def test_gateway_gate_reads_default_routes_own_target():
     gate, kind = gates.gate_gateway(model, model.get("aws_route_table.rt"))
     assert gate.passed and kind == "two-way"
     assert gates.default_route_target(model, model.get("aws_route_table.rt")) == "aws_internet_gateway.igw"
+
+
+def test_gate_subnet_leaves_out_an_unknown_availability_zone(model):
+    subnet = model.get("aws_subnet.public")
+    subnet.values["availability_zone"] = None
+    gate, _ = gates.gate_subnet(model, model.get("aws_instance.web"))
+    assert gate.detail == "Sits in aws_subnet.public"
+    subnet.values.pop("availability_zone")
+    gate, _ = gates.gate_subnet(model, model.get("aws_instance.web"))
+    assert gate.detail == "Sits in aws_subnet.public"
+    subnet.values["availability_zone"] = "eu-west-2a"
+    gate, _ = gates.gate_subnet(model, model.get("aws_instance.web"))
+    assert gate.detail == "Sits in aws_subnet.public (eu-west-2a)"
