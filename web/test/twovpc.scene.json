@@ -600,7 +600,7 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "Sits in aws_subnet.edge (?)",
+     "detail": "Sits in aws_subnet.edge",
      "subject": "aws_instance.edge",
      "rule": null
     },
@@ -644,7 +644,7 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "Sits in aws_subnet.edge (?)",
+     "detail": "Sits in aws_subnet.edge",
      "subject": "aws_instance.edge",
      "rule": null
     },
@@ -688,7 +688,7 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "Sits in aws_subnet.edge (?)",
+     "detail": "Sits in aws_subnet.edge",
      "subject": "aws_instance.edge",
      "rule": null
     },
@@ -741,7 +741,7 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "Sits in aws_subnet.edge (?)",
+     "detail": "Sits in aws_subnet.edge",
      "subject": "aws_instance.edge",
      "rule": null
     },
@@ -794,7 +794,7 @@
     {
      "gate": "Subnet",
      "passed": true,
-     "detail": "Sits in aws_subnet.edge (?)",
+     "detail": "Sits in aws_subnet.edge",
      "subject": "aws_instance.edge",
      "rule": null
     },

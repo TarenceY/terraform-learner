@@ -179,3 +179,25 @@ def test_counted_resource_references():
         assert what in e.value.what
     with pytest.raises(Unsupported, match="count.index outside"):
         evaluate("${count.index}", S)
+
+
+def test_mistakes_are_a_subclass_with_whole_clauses():
+    from tfsandbox.expr import Mistake
+    sc = FakeScope(vars={"l": ["a"], "m": {"k": 1}})
+    for src, what in [("${var.l[3]}", "index 3 on var.l, which has 1 items (out of range)"),
+                      ('${var.m["z"]}', 'the key "z" on var.m isn\'t there'),
+                      ("${1 / 0}", "division by zero"), ("${1 % 0}", "division by zero"),
+                      ("${var.l[0.5]}", "the index isn't a whole number (0.5)")]:
+        with pytest.raises(Mistake) as e:
+            evaluate(src, sc)
+        assert what in e.value.what
+    with pytest.raises(Mistake, match="count.index outside a resource with count"):
+        from tfsandbox.unfold import _EMPTY
+        evaluate("${count.index}", _EMPTY)
+
+
+def test_deep_nesting_is_refused_not_a_crash():
+    for text in ("${" + "(" * 250 + "1" + ")" * 250 + "}", "${" + "[" * 250 + "]" * 250 + "}"):
+        with pytest.raises(Unsupported, match="an expression nested too deeply"):
+            evaluate(text, S)
+    assert evaluate("${" + "(" * 30 + "1" + ")" * 30 + "}", S) == 1

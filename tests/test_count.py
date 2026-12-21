@@ -226,9 +226,10 @@ def test_bad_counts_are_refused(count_src, words):
 
 def test_plain_reference_to_counted_is_refused():
     e = refusal(read_text(SUBNETS + 'resource "aws_instance" "i" {\n  subnet_id = aws_subnet.pub.id\n}\n'))
-    assert ("aws_subnet.pub has count, so pick a copy: aws_subnet.pub[0], "
-            "or all of them with aws_subnet.pub[*]") in e.message
-    assert e.message.startswith('"subnet_id" on aws_instance.i uses ')
+    assert e.message == (
+        '"subnet_id" on aws_instance.i: aws_subnet.pub has count, so pick a copy: '
+        "aws_subnet.pub[0], or all of them with aws_subnet.pub[*].")
+    assert "supported yet" not in e.message
 
 
 def read_text(extra):
@@ -323,3 +324,75 @@ def test_copy_label_from_name_tag():
 def test_clashing_copy_labels_get_index():
     srv = SERVERS.replace("vpc_security_group_ids", 'tags = { Name = "web" }\n  vpc_security_group_ids')
     assert _labels(srv) == ["web[0]", "web[1]"]
+
+
+def test_typo_on_an_undeclared_resource_is_named_not_declared():
+    e = refusal(NET + SUBNETS + 'resource "aws_instance" "i" {\n  subnet_id = aws_subnet.public[count.index].id\n}\n')
+    assert e.message == '"subnet_id" on aws_instance.i uses aws_subnet.public, which isn\'t declared in the root module.'
+    e = refusal(NET + 'resource "aws_instance" "i" {\n  count = length(aws_subnet.nope)\n}\n')
+    assert "aws_subnet.nope, which isn't declared in the root module" in e.message
+    e = refusal(NET + 'locals {\n  x = aws_subnet.nope[*].id\n}\nresource "aws_instance" "i" {\n  subnet_id = local.x[0]\n}\n')
+    assert "which isn't declared" in e.message
+
+
+def test_out_of_range_in_availability_zone_is_refused_not_dropped():
+    text = NET + '''
+variable "azs" {
+  default = ["a"]
+}
+resource "aws_subnet" "s" {
+  count             = 2
+  vpc_id            = aws_vpc.v.id
+  cidr_block        = "10.0.0.0/24"
+  availability_zone = var.azs[count.index]
+}
+'''
+    e = refusal(text)
+    assert e.address == "aws_subnet.s[1]"
+    assert e.message == '"availability_zone" on aws_subnet.s[1]: index 1 on var.azs, which has 1 items (out of range).'
+
+
+def test_count_over_the_limit_has_no_supported_yet_tail():
+    text = NET + 'resource "aws_subnet" "s" {\n  count = 21\n  vpc_id = aws_vpc.v.id\n}\n'
+    e = refusal(text)
+    assert e.message.startswith('"count" on aws_subnet.s: ')
+    assert "a map with more than 20 copies of one resource stops being readable" in e.message
+    assert "supported yet" not in e.message
+    e = refusal(text.replace("21", "-1"))
+    assert e.message == '"count" on aws_subnet.s: the count is negative (-1).'
+
+
+def test_values_in_messages_are_hcl_not_python():
+    text = NET + 'resource "aws_subnet" "s" {\n  count = "abc"\n  vpc_id = aws_vpc.v.id\n}\n'
+    m = refusal(text).message
+    assert '"abc"' in m and "'" not in m.replace("isn't", "")
+    m = refusal(text.replace('"abc"', "true")).message
+    assert "true" in m and "True" not in m
+
+
+def test_count_from_tfvars_including_a_string():
+    files = {
+        "main.tf": 'variable "n" {\n  type = number\n}\nresource "aws_vpc" "v" {\n  cidr_block = "10.0.0.0/16"\n}\n'
+                   'resource "aws_subnet" "s" {\n  count = var.n\n  vpc_id = aws_vpc.v.id\n  cidr_block = "10.0.0.0/24"\n}\n',
+        "terraform.tfvars": 'n = "2"\n',
+    }
+    m = model_from_files(files).model
+    assert "aws_subnet.s[1]" in m.resources and "aws_subnet.s[2]" not in m.resources
+    files["terraform.tfvars"] = "n = 3\n"
+    assert "aws_subnet.s[2]" in model_from_files(files).model.resources
+
+
+def test_splat_of_a_zero_count_resource_reads_as_empty():
+    text = NET + '''
+resource "aws_subnet" "pub" {
+  count      = 0
+  vpc_id     = aws_vpc.v.id
+  cidr_block = "10.0.0.0/24"
+}
+resource "aws_network_acl" "n" {
+  vpc_id     = aws_vpc.v.id
+  subnet_ids = aws_subnet.pub[*].id
+}
+'''
+    m = model_from_hcl(text).model
+    assert m.get("aws_network_acl.n").values["subnet_ids"] == []

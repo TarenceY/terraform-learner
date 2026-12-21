@@ -30,7 +30,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Literal
 
-from .expr import DataSource, Ref, Undeclared, Unsupported
+from .expr import DataSource, Mistake, Ref, Undeclared, Unsupported
 from .model import Model, is_type
 
 SUPPORTED_TYPES = frozenset({
@@ -197,6 +197,11 @@ def screen_resource(type_: str, body: dict[str, Any], address: str, where: Where
     return type_ in SUPPORTED_TYPES
 
 
+def refused_mistake(attr: str, address: str, what: str, where: Where) -> HclError:
+    """A mistake Terraform would reject too: `what` is a whole clause."""
+    return unsupported(f'"{attr}" on {address}: {what}.', where, address)
+
+
 def refused_value(attr: str, address: str, what: str, where: Where) -> HclError:
     return unsupported(
         f'"{attr}" on {address} uses {what}, which isn\'t supported yet. Write the value out literally.',
@@ -226,6 +231,8 @@ def _convert_resource(
         try:
             values[attr] = _identities(evaluate_value(raw), found)
         except Unsupported as e:
+            if isinstance(e, Mistake):
+                raise refused_mistake(attr, address, e.what, where) from None
             if isinstance(e, Undeclared):
                 raise unsupported(
                     f'"{attr}" on {address} uses {e.what}.', where, address

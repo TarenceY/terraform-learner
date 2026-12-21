@@ -44,12 +44,38 @@ class Undeclared(Unsupported):
     attributes must not swallow it."""
 
 
+class Mistake(Unsupported):
+    """Something Terraform itself would reject (an index out of range, a
+    missing key, a division by zero, a bad count). `.what` is a whole clause;
+    the message reads `"<attr>" on <address>: <what>.` Cosmetic attributes
+    must not swallow it."""
+
+
 @dataclass(frozen=True)
 class Ref:
     """A reference to a resource. `attr` is "" for identity (id, arn)."""
 
     address: str
     attr: str
+
+
+def show(value: Any) -> str:
+    """`value` as HCL would write it, for messages."""
+    if isinstance(value, Ref):
+        return "a resource reference"
+    if value is None:
+        return "null"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    if isinstance(value, (int, float)):
+        return str(value)
+    if isinstance(value, list):
+        return "a list"
+    return "an object"
 
 
 class _Missing:
@@ -67,6 +93,8 @@ class Scope(Protocol):
     def resource(self, type_: str, name: str) -> str | None: ...
     def data(self, type_: str, name: str) -> None: ...
     def count_of(self, type_: str, name: str) -> int | None: ...
+    # Optional: `declared(type_, name)` and `module_display()`, used to tell a
+    # resource that isn't declared from one that has no count.
     def count_index(self) -> int: ...
 
 
@@ -76,6 +104,8 @@ _TOKEN = re.compile(r"""
   | (?P<ident>[A-Za-z_][A-Za-z0-9_-]*)
   | (?P<op>\.\.\.|==|!=|<=|>=|&&|\|\||=>|[-+*/%<>!?:.,=()\[\]{}])
 """, re.X)
+
+_MAX_DEPTH = 64
 
 _OPERATORS = {"+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=", "&&", "||", "!"}
 _IDENTITY_ATTRS = frozenset({"id", "arn"})
@@ -146,6 +176,7 @@ class _Parser:
         self.text = text
         self.toks = _tokenize(text)
         self.i = 0
+        self.depth = 0
 
     def peek(self, offset: int = 0):
         j = self.i + offset
@@ -187,6 +218,15 @@ class _Parser:
         raise Unsupported(f"the expression {self.text}")
 
     def expr(self):
+        self.depth += 1
+        if self.depth > _MAX_DEPTH:
+            raise Unsupported("an expression nested too deeply")
+        try:
+            return self._expr()
+        finally:
+            self.depth -= 1
+
+    def _expr(self):
         node = self.term()
         while self.peek()[0] == "op" and self.peek()[1] in ("+", "-"):
             op = self.take()[1]
@@ -485,15 +525,22 @@ def _drawn(type_: str) -> bool:
     return type_ in SUPPORTED_TYPES
 
 
+def _must_be_declared(type_: str, name: str, scope: Scope) -> None:
+    declared = getattr(scope, "declared", None)
+    if declared is not None and not declared(type_, name):
+        raise Undeclared(f"{type_}.{name}, which isn't declared in {scope.module_display()}")
+
+
 def _count_of(type_: str, name: str, scope: Scope) -> int:
     """`length(<resource>)`: how many copies a counted resource has."""
     if scope.resource(type_, name) is None:
         raise Unsupported(f"a reference to {type_}.{name}, which is not in this module")
+    _must_be_declared(type_, name, scope)
     if not _drawn(type_):
         raise Unsupported(f"{type_}.{name}, which CloudVane doesn't draw")
     n = scope.count_of(type_, name)
     if n is None:
-        raise Unsupported(f"length() of {type_}.{name}, which has no count")
+        raise Mistake(f"length() of {type_}.{name}, which has no count")
     return n
 
 
@@ -506,12 +553,14 @@ def _resource(type_: str, name: str, steps: list[tuple[str, Any]], scope: Scope)
     attr = rest[0][1] if rest else ""
     attr = "" if attr in _IDENTITY_ATTRS else attr
     here = f"{type_}.{name}"
+    if first and first[0] in ("idx", "splat"):
+        _must_be_declared(type_, name, scope)
     if not _drawn(type_):
         # Its count isn't worked out; an index is taken as written.
         if first and first[0] == "splat":
             raise Unsupported(f"{here}, which CloudVane doesn't draw")
         if first and first[0] == "idx":
-            k = _as_whole(_eval(first[1], scope), "an index")
+            k = _as_whole(_eval(first[1], scope), "the index")
             return Ref(f"{address}[{k}]", attr)
         return Ref(address, attr)
     n = scope.count_of(type_, name)
@@ -519,16 +568,16 @@ def _resource(type_: str, name: str, steps: list[tuple[str, Any]], scope: Scope)
         if first and first[0] == "splat":
             return [Ref(address, attr)]
         if first and first[0] == "idx":
-            raise Unsupported(f"{here}[…], but {here} has no count")
+            raise Mistake(f"{here}[…], but {here} has no count")
         return Ref(address, attr)
     if first and first[0] == "idx":
-        k = _as_whole(_eval(first[1], scope), "an index")
+        k = _as_whole(_eval(first[1], scope), "the index")
         if not 0 <= k < n:
-            raise Unsupported(f"index {k} on {here}, which has {n} copies (out of range)")
+            raise Mistake(f"index {k} on {here}, which has {n} copies (out of range)")
         return Ref(f"{address}[{k}]", attr)
     if first and first[0] == "splat":
         return [Ref(f"{address}[{i}]", attr) for i in range(n)]
-    raise Unsupported(f"{here} has count, so pick a copy: {here}[0], or all of them with {here}[*]")
+    raise Mistake(f"{here} has count, so pick a copy: {here}[0], or all of them with {here}[*]")
 
 
 def _is_number(value: Any) -> bool:
@@ -540,7 +589,7 @@ def _as_whole(value: Any, what: str) -> int:
     fraction); anything else is refused."""
     if isinstance(value, bool) or not isinstance(value, (int, float)) \
             or (isinstance(value, float) and not value.is_integer()):
-        raise Unsupported(f"{what} that isn't a whole number ({value!r})")
+        raise Mistake(f"{what} isn't a whole number ({show(value)})")
     return int(value)
 
 
@@ -554,12 +603,12 @@ def _arith(op: str, a: Any, b: Any):
     if op == "*":
         return a * b
     if b == 0:
-        raise Unsupported(f"an operator ({op}) with division by zero")
+        raise Mistake(f"division by zero (the operator {op})")
     if op == "/":
         return a / b
     for v in (a, b):
         if isinstance(v, float) and not v.is_integer():
-            raise Unsupported(f"% on a number that isn't whole ({v!r})")
+            raise Mistake(f"% on a number that isn't whole ({show(v)})")
     if isinstance(a, int) and isinstance(b, int):
         r = abs(a) % abs(b)       # the sign follows the left side, as in Terraform
         return -r if a < 0 else r
@@ -576,16 +625,16 @@ def _walk(value: Any, steps: list[tuple[str, Any]], label: str, scope: Scope):
             continue
         key = _eval(step, scope)
         if isinstance(value, list):
-            i = _as_whole(key, "an index")
+            i = _as_whole(key, "the index")
             if not 0 <= i < len(value):
-                raise Unsupported(f"index {i} on {label}, which has {len(value)} items (out of range)")
+                raise Mistake(f"index {i} on {label}, which has {len(value)} items (out of range)")
             value = value[i]
             label = f"{label}[{i}]"
         elif isinstance(value, dict):
             if not isinstance(key, str):
-                raise Unsupported(f"a map key on {label} that isn't a string ({key!r})")
+                raise Unsupported(f"a map key on {label} that isn't a string ({show(key)})")
             if key not in value:
-                raise Unsupported(f'the key "{key}" on {label}, which is not there')
+                raise Mistake(f'the key "{key}" on {label} isn\'t there')
             value = value[key]
             label = f'{label}["{key}"]'
         else:
@@ -665,6 +714,13 @@ def _is_quoted(s: str) -> bool:
     return len(s) >= 2 and s[0] == '"' and s[-1] == '"'
 
 
+def _guarded(run):
+    try:
+        return run()
+    except RecursionError:
+        raise Unsupported("an expression nested too deeply") from None
+
+
 def evaluate(raw: Any, scope: Scope) -> Any:
     """Turn a python-hcl2 value into plain Python, with `Ref`s inside."""
     if isinstance(raw, dict):
@@ -674,8 +730,8 @@ def evaluate(raw: Any, scope: Scope) -> Any:
         return [evaluate(v, scope) for v in raw]
     if isinstance(raw, str):
         if _is_quoted(raw):
-            return _eval(_template(raw[1:-1]), scope)
+            return _guarded(lambda: _eval(_template(raw[1:-1]), scope))
         if raw.startswith("${") and raw.endswith("}"):
-            return _eval(_Parser(raw[2:-1]).parse(), scope)
+            return _guarded(lambda: _eval(_Parser(raw[2:-1]).parse(), scope))
         return raw
     return raw

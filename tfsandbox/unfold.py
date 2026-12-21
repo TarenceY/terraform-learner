@@ -14,7 +14,7 @@ from collections import Counter
 from functools import lru_cache
 from typing import Any
 
-from .expr import DataSource, Ref, Undeclared, Unsupported, _as_whole, evaluate
+from .expr import DataSource, Mistake, Ref, Undeclared, Unsupported, _as_whole, evaluate, show
 from .hcl import (
     COSMETIC_ATTRS,
     SUPPORTED_TYPES,
@@ -24,6 +24,7 @@ from .hcl import (
     Where,
     _convert_resource,
     _unquote,
+    refused_mistake,
     refused_value,
     resolve_attr_refs,
     scan_declarations,
@@ -60,7 +61,7 @@ class _EmptyScope:
         raise Unsupported(f"{type_}.{name}")
 
     def count_index(self) -> int:
-        raise Unsupported("count.index outside a resource with count")
+        raise Mistake("count.index outside a resource with count")
 
 
 _EMPTY = _EmptyScope()
@@ -79,6 +80,8 @@ class _CopyScope:
         self.resource = inst.resource
         self.data = inst.data
         self.count_of = inst.count_of
+        self.declared = inst.declared
+        self.module_display = inst.module_display
 
     def count_index(self) -> int:
         return self._index
@@ -258,8 +261,14 @@ class _Instance:
         self.where.setdefault(key, (file, line))
         return self._once(key, lambda: self._count(type_, name, body, Where(self.dir, file, line)))
 
+    def declared(self, type_: str, name: str) -> bool:
+        return (type_, name) in self.resource_bodies
+
+    def module_display(self) -> str:
+        return _display(self.dir)
+
     def count_index(self) -> int:
-        raise Unsupported("count.index outside a resource with count")
+        raise Mistake("count.index outside a resource with count")
 
     def _count(self, type_: str, name: str, body: dict, where: Where) -> int:
         address = f"{self.prefix}{type_}.{name}"
@@ -268,9 +277,11 @@ class _Instance:
             if isinstance(value, Ref):
                 raise Unsupported("a resource reference")
             if isinstance(value, bool) or not isinstance(value, (int, float)):
-                raise Unsupported(f"a count that isn't a number ({value!r})")
+                raise Mistake(f"the count isn't a number ({show(value)})")
             n = _as_whole(value, "a count")
         except Unsupported as e:
+            if isinstance(e, Mistake):
+                raise refused_mistake("count", address, e.what, where) from None
             if isinstance(e, Undeclared):
                 raise unsupported(f'"count" on {address} uses {e.what}.', where, address) from None
             if isinstance(e, DataSource):
@@ -282,11 +293,11 @@ class _Instance:
                 raise unsupported(e.what, where, address) from None
             raise refused_value("count", address, e.what, where) from None
         if n < 0:
-            raise refused_value("count", address, f"a negative count ({n})", where)
+            raise refused_mistake("count", address, f"the count is negative ({n})", where)
         if n > _MAX_COPIES:
-            raise refused_value(
+            raise refused_mistake(
                 "count", address,
-                f"a count of {n}; a map with more than {_MAX_COPIES} copies of one resource stops being readable",
+                f"the count is {n}; a map with more than {_MAX_COPIES} copies of one resource stops being readable",
                 where,
             )
         return n
@@ -360,8 +371,9 @@ def model_from_files(files: dict[str, str]) -> HclResult:
                 tfvars[key] = evaluate(raw, _EMPTY)
             except Unsupported as e:
                 line = _decl_line(files, path, "attr", (key,)) or 1
+                tail = f": {e.what}." if isinstance(e, Mistake) else f" uses {e.what}, which isn't supported yet."
                 raise HclError(
-                    "unsupported", f"`{key}` in {path} uses {e.what}, which isn't supported yet.",
+                    "unsupported", f"`{key}` in {path}{tail}",
                     line=line, file=path, module="",
                 ) from None
 
@@ -385,6 +397,8 @@ def model_from_files(files: dict[str, str]) -> HclResult:
                 if attr in COSMETIC_ATTRS:
                     resolved[attr] = None
                     continue
+                if isinstance(e, Mistake):
+                    raise refused_mistake(attr, address, e.what, where) from None
                 raise refused_value(attr, address, e.what, where) from None
         resources[address] = Resource(address=address, type=type_, name=name, values=resolved, refs=refs)
 

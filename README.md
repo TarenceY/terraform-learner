@@ -197,6 +197,8 @@ tfsandbox watch examples/broken-net
 
 It never runs `terraform apply` or `destroy`.
 
+The command line refuses `count` and `for_each` for now (the browser page reads `count`).
+
 ## Tests
 
 ```bash
