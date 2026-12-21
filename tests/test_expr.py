@@ -28,7 +28,8 @@ class FakeScope:
         raise DataSource(f"data.{type_}.{name}")
 
 
-S = FakeScope(vars={"vpc_cidr": "10.0.0.0/16", "env": "dev", "port": 80, "tags": {"a": "1"}, "nov": MISSING},
+S = FakeScope(vars={"vpc_cidr": "10.0.0.0/16", "env": "dev", "port": 80, "tags": {"a": "1"}, "nov": MISSING,
+                    "n": 4, "i": 0, "a": 1, "b": True, "cidrs": ["10.0.1.0/24", "10.0.2.0/24"], "m": {"a": 1}},
               locals_={"n": "x"}, outputs={("net", "vpc_id"): Ref("module.net.aws_vpc.main", "")},
               resources={("aws_vpc", "main"): "module.net.aws_vpc.main"})
 
@@ -85,8 +86,8 @@ def test_ref_where_a_literal_is_needed_refuses():
     ("${data.aws_ami.x}", "a data source (data.aws_ami.x)"),
     ("${data.aws_ami}", "a data source"),
     ("${data.aws_ami.x.ids[*].id}", "a splat expression ([*])"),
-    ("${var.l[0]}", "an index expression ([ ])"),
-    ("${var.l[*].id}", "a splat expression ([*])"), ("${var.port + 1}", "an operator (+)"),
+    ("${aws_vpc.main[0].id}", "an index expression ([ ])"),
+    ("${var.l[*].id}", "a splat expression ([*])"), ("${var.a < 1}", "an operator (<)"),
     ('"%{ if true }a%{ endif }"', "a template directive (%{ })")])
 def test_refusals_name_the_construct(expr, what):
     with pytest.raises(Unsupported) as e:
@@ -102,3 +103,50 @@ def test_data_reference_raises_data_source(src):
     want = "data.aws_availability_zones.az" if "availability" in src else "data.aws_ami.x"
     assert e.value.address == want
     assert e.value.what == f"a data source ({want})"
+
+
+@pytest.mark.parametrize("src, expected", [
+    ("${1 + 2 * 3}", 7), ("${(1 + 2) * 3}", 9), ("${10 - 4 - 3}", 3), ("${7 % 3}", 1),
+    ("${5 / 2}", 2.5), ("${-2 + 5}", 3), ("${var.n * 2}", 8), ("${-7 % 3}", -1),
+])
+def test_arithmetic(src, expected):
+    got = evaluate(src, S)
+    assert got == expected and not isinstance(got, bool)
+
+
+def test_int_arithmetic_stays_int_in_template():
+    assert evaluate('"public-${var.i + 1}"', S) == "public-1"
+    assert evaluate('"x-${4 / 2}"', S) == "x-2"
+
+
+@pytest.mark.parametrize("src, what", [
+    ('${"10" + 1}', "an operator (+) on something that isn't a number"),
+    ("${true + 1}", "an operator (+) on something that isn't a number"),
+    ("${1 / 0}", "division by zero"), ("${5.5 % 2}", "% on a number that isn't whole"),
+    ("${var.a == 1}", "an operator (==)"), ("${var.a ? 1 : 2}", "a conditional (? :)"),
+    ("${!var.b}", "an operator (!)"),
+])
+def test_arithmetic_refusals(src, what):
+    with pytest.raises(Unsupported) as e:
+        evaluate(src, S)
+    assert what in e.value.what
+
+
+@pytest.mark.parametrize("src, expected", [
+    ("${var.cidrs[1]}", "10.0.2.0/24"), ('${var.m["a"]}', 1), ("${var.cidrs[2 - 1]}", "10.0.2.0/24"),
+    ("${length(var.cidrs)}", 2), ("${length(var.m)}", 1), ('${length("abc")}', 3),
+    ("${slice(var.cidrs, 0, 1)}", ["10.0.1.0/24"]), ("${var.cidrs[4 / 2 - 1]}", "10.0.2.0/24"),
+])
+def test_indexing_length_slice(src, expected):
+    assert evaluate(src, S) == expected
+
+
+@pytest.mark.parametrize("src, what", [
+    ("${var.cidrs[2]}", "out of range"), ("${var.cidrs[0.5]}", "isn't a whole number"),
+    ('${var.m["z"]}', '"z"'), ("${var.cidrs[*]}", "a splat expression ([*])"),
+    ("${slice(var.cidrs, 1, 5)}", "slice()"), ("${length(1)}", "length()"),
+])
+def test_indexing_refusals(src, what):
+    with pytest.raises(Unsupported) as e:
+        evaluate(src, S)
+    assert what in e.value.what
