@@ -91,3 +91,12 @@ def test_web_run_reports_kind_file_and_line():
     assert out["error"]["file"] == "main.tf"
     assert out["error"]["line"] == 11
     assert "aws_subnet.nope" in out["error"]["message"]
+
+
+def test_typo_in_module_input_is_refused():
+    e = _refusal({"main.tf": BASE + 'module "w" {\n  source = "./w"\n  sid    = aws_subnet.nope.id\n}\n',
+                  "w/main.tf": 'variable "sid" {}\nresource "aws_instance" "app" {\n  ami           = "ami-1"\n'
+                               '  instance_type = "t3.micro"\n  subnet_id     = var.sid\n}\n'})
+    assert "aws_subnet.nope, which isn't declared in the root module" in e.message
+    # The location points at the child's resource, as the other refusals in this file do.
+    assert e.file == "w/main.tf"

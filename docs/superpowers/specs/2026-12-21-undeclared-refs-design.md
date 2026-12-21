@@ -45,8 +45,11 @@ Plain references are the gap.
 
 ## Changes
 - `tfsandbox/expr.py` `_resource`: check that the resource is declared for every
-  reference. (A `for_each` resource is already refused at its own block, so the
-  for_each check inside `_must_be_declared` changes nothing there.)
+  reference. (When the referencing block comes before the `for_each` block, a
+  plain reference to a `for_each` resource is now refused at the reference
+  ("uses for_each on aws_subnet.fe") rather than at the `for_each` block. It
+  still refuses, indexed references already behaved this way, and Terraform
+  rejects a plain reference to a `for_each` resource anyway. Kept on purpose.)
 - `tfsandbox/unfold.py`: the comment on `resource()` ("the gates stop on it") is
   out of date. Update it.
 - Tests (`tests/test_unfold.py` or a new `tests/test_undeclared.py`), one each:

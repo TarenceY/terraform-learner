@@ -39,6 +39,8 @@ def blocker_kind(err: HclError) -> str:
         return "data"
     if "aws_route " in msg:
         return "aws_route"
+    if "isn't declared" in msg:
+        return "undeclared"
     if '"count"' in msg:
         return "count"
     if '"for_each"' in msg:
