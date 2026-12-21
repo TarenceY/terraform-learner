@@ -81,13 +81,13 @@ resource "aws_instance" "i" {{
 '''
 
 
-COUNT_TF = '''
+FOR_EACH_TF = '''
 resource "aws_vpc" "v" {
   cidr_block = "10.0.0.0/16"
 }
 resource "aws_instance" "y" {
-  count = 2
-  ami   = "ami-123"
+  for_each = { a = 1 }
+  ami      = "ami-123"
 }
 '''
 

@@ -1,11 +1,10 @@
 # Corpus score
 
-**7 / 17 go through**
+**9 / 17 go through**
 
 | Blocker | Snippets |
 |---|---|
 | remote module | 5 |
-| count | 2 |
 | other | 2 |
 | data | 1 |
 
@@ -14,8 +13,8 @@
 | ai-bastion | refused (main.tf line 17): `var.vpc_id` in the root module has no value. Give it a default, or set it in terraform.tfvars. |
 | ai-ec2-ssh | refused (main.tf line 58): "vpc_id" on aws_security_group.ssh uses a data source (data.aws_vpc.default), which CloudVane can't look up. Write the value out, or create the resource yourself. |
 | ai-public-private | goes through |
-| ai-three-tier | refused (main.tf line 77): "count" on aws_subnet.web isn't supported yet. Write each copy out as its own resource. |
-| ai-two-az | refused (main.tf line 48): "count" on aws_subnet.public isn't supported yet. Write each copy out as its own resource. |
+| ai-three-tier | goes through (no servers to draw) |
+| ai-two-az | goes through (no servers to draw) |
 | ai-vpc-web | goes through |
 | learn-terraform-count | refused (main.tf line 17): `module.vpc` comes from the Terraform Registry, which CloudVane can't download. Copy the module's folder into your project and point `source` at it. |
 | learn-terraform-dependencies | goes through |

@@ -66,6 +66,8 @@ class Scope(Protocol):
     def module_output(self, module: str, name: str) -> Any: ...
     def resource(self, type_: str, name: str) -> str | None: ...
     def data(self, type_: str, name: str) -> None: ...
+    def count_of(self, type_: str, name: str) -> int | None: ...
+    def count_index(self) -> int: ...
 
 
 _TOKEN = re.compile(r"""
@@ -283,28 +285,48 @@ class _Parser:
                 elif not self.is_op(")"):
                     self.refuse_after(self.peek()[1])
             self.expect(")")
+            if (name == "length" and len(args) == 1 and args[0][0] == "res"
+                    and not args[0][3]):
+                return ("count_of", args[0][1], args[0][2])
             return ("call", name, args)
         if name in ("true", "false", "null"):
             return ("lit", {"true": True, "false": False, "null": None}[name])
+        if name == "count":
+            if self.is_op(".") and self.peek(1) == ("ident", "index"):
+                self.i += 2
+                return ("count_index",)
+            raise Unsupported("the reference count" + (
+                f".{self.peek(1)[1]}" if self.is_op(".") and self.peek(1)[0] == "ident" else ""))
         parts = [name]
         steps: list[tuple[str, Any]] = []   # once an index is seen, the rest
         is_data = name == "data"
+        is_res = "_" in name and name not in ("var", "local", "module", "data")
         # how many leading names a value reference needs before it may be indexed
         need = {"var": 2, "local": 2, "module": 3}.get(name)
+        if is_res:
+            need = 2
         while True:
             if self.is_op("."):
                 kind, value = self.peek(1)
                 if kind == "op" and value == "*":
+                    if is_res and len(parts) >= 2:
+                        steps.append(("splat",))
+                        self.i += 2
+                        continue
                     raise Unsupported("a splat expression (.*)")
                 if kind not in ("ident", "num"):
                     raise Unsupported(f"the expression {self.text}")
-                if steps:
+                if steps or (is_res and len(parts) >= 2):
                     steps.append(("attr", value))
                 else:
                     parts.append(value)
                 self.i += 2
             elif self.is_op("["):
                 if self.is_op("*", 1):
+                    if is_res and len(parts) >= 2 and self.is_op("]", 2):
+                        steps.append(("splat",))
+                        self.i += 3
+                        continue
                     raise Unsupported("a splat expression ([*])")
                 if is_data and len(parts) >= 3:
                     self.skip_index()
@@ -345,10 +367,14 @@ class _Parser:
             if len(parts) >= 3:
                 return ("data", parts[1], parts[2])
             raise Unsupported("a data source")
-        if "_" in head and len(parts) in (2, 3):
-            return ("res", head, parts[1], parts[2] if len(parts) == 3 else "")
-        if "_" in head and len(parts) > 3:
-            raise Unsupported(f"a nested attribute ({'.'.join(parts)})")
+        if "_" in head and len(parts) == 2:
+            rest = steps[1:] if steps and steps[0][0] in ("idx", "splat") else steps
+            if len(rest) > 1 or (rest and rest[0][0] != "attr"):
+                if all(k == "attr" for k, _ in rest):
+                    attrs = [v for k, v in steps if k == "attr"]
+                    raise Unsupported(f"a nested attribute ({'.'.join(parts + attrs)})")
+                raise Unsupported("an index expression ([ ])")
+            return ("res", head, parts[1], steps)
         raise Unsupported(f"the reference {'.'.join(parts)}")
 
 
@@ -439,17 +465,70 @@ def _eval(node, scope: Scope):
     if kind == "module":
         return _walk(scope.module_output(node[1], node[2]), node[3],
                      f"module.{node[1]}.{node[2]}", scope)
+    if kind == "count_index":
+        return scope.count_index()
+    if kind == "count_of":
+        return _count_of(node[1], node[2], scope)
     if kind == "res":
-        address = scope.resource(node[1], node[2])
-        if address is None:
-            raise Unsupported(f"a reference to {node[1]}.{node[2]}, which is not in this module")
-        return Ref(address, "" if node[3] in _IDENTITY_ATTRS else node[3])
+        return _resource(node[1], node[2], node[3], scope)
     if kind == "data":
         scope.data(node[1], node[2])
         raise Unsupported("a data source")  # a scope's data() always raises
     if kind == "call":
         return _call(node[1], [_eval(a, scope) for a in node[2]])
     raise Unsupported("an expression")
+
+
+def _drawn(type_: str) -> bool:
+    from .hcl import SUPPORTED_TYPES   # hcl imports this module
+
+    return type_ in SUPPORTED_TYPES
+
+
+def _count_of(type_: str, name: str, scope: Scope) -> int:
+    """`length(<resource>)`: how many copies a counted resource has."""
+    if scope.resource(type_, name) is None:
+        raise Unsupported(f"a reference to {type_}.{name}, which is not in this module")
+    if not _drawn(type_):
+        raise Unsupported(f"{type_}.{name}, which CloudVane doesn't draw")
+    n = scope.count_of(type_, name)
+    if n is None:
+        raise Unsupported(f"length() of {type_}.{name}, which has no count")
+    return n
+
+
+def _resource(type_: str, name: str, steps: list[tuple[str, Any]], scope: Scope):
+    address = scope.resource(type_, name)
+    if address is None:
+        raise Unsupported(f"a reference to {type_}.{name}, which is not in this module")
+    first = steps[0] if steps else None
+    rest = steps[1:] if first and first[0] in ("idx", "splat") else steps
+    attr = rest[0][1] if rest else ""
+    attr = "" if attr in _IDENTITY_ATTRS else attr
+    here = f"{type_}.{name}"
+    if not _drawn(type_):
+        # Its count isn't worked out; an index is taken as written.
+        if first and first[0] == "splat":
+            raise Unsupported(f"{here}, which CloudVane doesn't draw")
+        if first and first[0] == "idx":
+            k = _as_whole(_eval(first[1], scope), "an index")
+            return Ref(f"{address}[{k}]", attr)
+        return Ref(address, attr)
+    n = scope.count_of(type_, name)
+    if n is None:
+        if first and first[0] == "splat":
+            return [Ref(address, attr)]
+        if first and first[0] == "idx":
+            raise Unsupported(f"{here}[…], but {here} has no count")
+        return Ref(address, attr)
+    if first and first[0] == "idx":
+        k = _as_whole(_eval(first[1], scope), "an index")
+        if not 0 <= k < n:
+            raise Unsupported(f"index {k} on {here}, which has {n} copies (out of range)")
+        return Ref(f"{address}[{k}]", attr)
+    if first and first[0] == "splat":
+        return [Ref(f"{address}[{i}]", attr) for i in range(n)]
+    raise Unsupported(f"{here} has count, so pick a copy: {here}[0], or all of them with {here}[*]")
 
 
 def _is_number(value: Any) -> bool:

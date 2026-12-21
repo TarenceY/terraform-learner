@@ -6,7 +6,9 @@ from tfsandbox.expr import MISSING, DataSource, Ref, Unsupported, evaluate
 
 
 class FakeScope:
-    def __init__(self, vars=None, locals_=None, outputs=None, resources=None):
+    def __init__(self, vars=None, locals_=None, outputs=None, resources=None, counts=None, index=None):
+        self.counts = counts or {}
+        self.index = index
         self.vars = vars or {}
         self.locals = locals_ or {}
         self.outputs = outputs or {}
@@ -26,6 +28,14 @@ class FakeScope:
 
     def data(self, type_, name):
         raise DataSource(f"data.{type_}.{name}")
+
+    def count_of(self, type_, name):
+        return self.counts.get((type_, name))
+
+    def count_index(self):
+        if self.index is None:
+            raise Unsupported("count.index outside a resource with count")
+        return self.index
 
 
 S = FakeScope(vars={"vpc_cidr": "10.0.0.0/16", "env": "dev", "port": 80, "tags": {"a": "1"}, "nov": MISSING,
@@ -86,7 +96,7 @@ def test_ref_where_a_literal_is_needed_refuses():
     ("${data.aws_ami.x}", "a data source (data.aws_ami.x)"),
     ("${data.aws_ami}", "a data source"),
     ("${data.aws_ami.x.ids[*].id}", "a splat expression ([*])"),
-    ("${aws_vpc.main[0].id}", "an index expression ([ ])"),
+    ("${aws_vpc.main[0].id}", "aws_vpc.main[…], but aws_vpc.main has no count"),
     ("${var.l[*].id}", "a splat expression ([*])"), ("${var.a < 1}", "an operator (<)"),
     ('"%{ if true }a%{ endif }"', "a template directive (%{ })")])
 def test_refusals_name_the_construct(expr, what):
@@ -150,3 +160,22 @@ def test_indexing_refusals(src, what):
     with pytest.raises(Unsupported) as e:
         evaluate(src, S)
     assert what in e.value.what
+
+
+def test_counted_resource_references():
+    sc = FakeScope(resources={("aws_subnet", "pub"): "aws_subnet.pub", ("aws_s3_bucket", "b"): "aws_s3_bucket.b"},
+                   counts={("aws_subnet", "pub"): 2}, index=1)
+    assert evaluate("${aws_subnet.pub[count.index].id}", sc) == Ref("aws_subnet.pub[1]", "")
+    assert evaluate("${aws_subnet.pub[0].cidr_block}", sc) == Ref("aws_subnet.pub[0]", "cidr_block")
+    assert evaluate("${aws_subnet.pub[*].id}", sc) == [Ref("aws_subnet.pub[0]", ""), Ref("aws_subnet.pub[1]", "")]
+    assert evaluate("${aws_subnet.pub.*.id}", sc) == evaluate("${aws_subnet.pub[*].id}", sc)
+    assert evaluate("${length(aws_subnet.pub)}", sc) == 2
+    assert evaluate("${aws_s3_bucket.b[3].id}", sc) == Ref("aws_s3_bucket.b[3]", "")
+    for src, what in [("${aws_subnet.pub[2].id}", "out of range"), ("${aws_subnet.pub.id}", "has count, so pick a copy"),
+                      ("${aws_s3_bucket.b[*].id}", "which CloudVane doesn't draw"),
+                      ("${aws_subnet.pub[0].a.b}", "a nested attribute")]:
+        with pytest.raises(Unsupported) as e:
+            evaluate(src, sc)
+        assert what in e.value.what
+    with pytest.raises(Unsupported, match="count.index outside"):
+        evaluate("${count.index}", S)

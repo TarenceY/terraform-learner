@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from _build import COUNT_TF, example_tf, public_net_tf
+from _build import example_tf, public_net_tf
 from tfsandbox.hcl import HclError, model_from_hcl
 from tfsandbox.model import load_plan
 from tfsandbox.reach import to_internet
@@ -102,7 +102,6 @@ resource "aws_subnet" "s" {
 '''
 
 @pytest.mark.parametrize("snippet, construct, address", [
-    (COUNT_TF, "count", "aws_instance.y"),
     (FOR_EACH_TF, "for_each", "aws_subnet.s"),
     (DYNAMIC_TF, "dynamic", "aws_security_group.g"),
     (VAR_CIDR_TF, "var.cidr", "aws_subnet.s"),
