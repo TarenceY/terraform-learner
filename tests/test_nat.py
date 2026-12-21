@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 
 from _build import example_tf
-from tfsandbox.hcl import model_from_hcl
+from tfsandbox.hcl import HclError, model_from_hcl
+from tfsandbox.model import Model
 from tfsandbox.reach import to_internet
 from tfsandbox.scene import build_scene
 
@@ -136,11 +137,19 @@ def test_examples_without_nat_unchanged():
 
 
 def test_dangling_nat_reference_stops_instead_of_crashing():
-    # a half-typed config: the route names a NAT gateway that isn't in the plan
-    typo = _swap("nat_gateway_id = aws_nat_gateway.nat.id", "nat_gateway_id = aws_nat_gateway.natt.id")
-    v = to_internet(typo, "aws_instance.app", 443)
+    # a plan can name a NAT gateway that isn't in it
+    dangling = Model({a: r for a, r in model.resources.items() if r.type != "aws_nat_gateway"})
+    v = to_internet(dangling, "aws_instance.app", 443)
     assert not v.reachable
     assert v.blocked_at.name == "NAT subnet route"
-    assert "aws_nat_gateway.natt" in v.blocked_at.detail
+    assert "aws_nat_gateway.nat" in v.blocked_at.detail
     assert "isn't in this plan" in v.blocked_at.detail
     assert v.blocked_at.subject == "aws_route_table.app_nat"
+
+
+def test_typo_in_nat_reference_is_refused():
+    typo = TEXT.replace("nat_gateway_id = aws_nat_gateway.nat.id", "nat_gateway_id = aws_nat_gateway.natt.id", 1)
+    with pytest.raises(HclError) as e:
+        model_from_hcl(typo)
+    assert e.value.message == ('"route" on aws_route_table.app_nat uses aws_nat_gateway.natt, '
+                               "which isn't declared in the root module.")
