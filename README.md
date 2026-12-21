@@ -68,11 +68,14 @@ the map and a connections table in the middle, and a panel on the right.
   a moment after you stop typing. While it is empty, a starting card points
   to the examples. Local modules (`source = "./..."`), `variable`, `locals`,
   `output`, `terraform.tfvars` and the functions `cidrsubnet`, `concat`,
-  `lookup`, `merge` and `tostring` are followed. `data` blocks are read but
+  `lookup`, `merge`, `tostring`, `length` and `slice` are followed.
+  `count` on resources (0 to 20 copies, each its own resource `name[0]`,
+  `name[1]`), `count.index`, `[n]`, `[*]` and number arithmetic
+  (`+ - * / %` with brackets) are read too. `data` blocks are read but
   never looked up: a `data.` value is fine in names, tags, `ami`,
   `instance_type`, `availability_zone` and similar, and is refused anywhere
   it would change how traffic flows. Registry and git modules,
-  `count`, `for_each`, `dynamic`, conditionals (`a ? b : c`)
+  `for_each`, `dynamic`, conditionals (`a ? b : c`), comparison operators
   and any other function are refused, naming the construct, file and line.
 - **The code editor** has HCL colouring. The **Hide** button gives the map
   the editor's room, and **Code** brings it back.
@@ -163,14 +166,19 @@ table can't use both styles.
 It reads local modules (`source = "./..."`), variables (a value from
 `terraform.tfvars` first, then the `module` block, then the default),
 `locals` and `output`s, and the functions `cidrsubnet`, `concat`, `lookup`,
-`merge` and `tostring`. `data` blocks are read but never looked up: a `data.`
+`merge`, `tostring`, `length` and `slice`. `count` on resources is read
+(0 to 20 copies, each its own resource `name[0]`, `name[1]`), along with
+`count.index`, `[n]`, `[*]` and number arithmetic (`+ - * / %` with
+brackets). The command line refuses `count` for now; the browser page reads
+it. `data` blocks are read but never looked up: a `data.`
 value is fine in names, tags, `ami`, `instance_type`, `availability_zone` and
 similar, and is refused anywhere it would change how traffic flows.
 
 It refuses, with a "not supported yet" message naming the construct, the
 file, the line and the module, anything it can't read truthfully: registry
-and git modules, `count`, `for_each`, `dynamic` blocks,
-conditionals (`a ? b : c`), functions other than those five, and resource
+and git modules, `for_each`, `dynamic` blocks, `count` on a module,
+conditionals (`a ? b : c`), comparison operators, functions other than those
+listed, and resource
 types that change routing or filtering but aren't modelled (for example
 `aws_default_network_acl` and VPC peering). Other resource types
 (an S3 bucket, say) are listed as not drawn and otherwise ignored.

@@ -301,3 +301,25 @@ def test_spans_cover_every_copy():
     r = read(SUBNETS + ASSOC + SERVERS)
     assert r.spans["aws_instance.web[1]"] == r.spans["aws_instance.web[0]"]
     assert r.spans["aws_instance.web[0]"][1] < r.spans["aws_instance.web[0]"][2]
+
+
+# --- labels for copies -------------------------------------------------------
+
+def _labels(extra):
+    from tfsandbox.scene import build_scene
+
+    return sorted(b["label"] for b in build_scene(read(SUBNETS + extra))["buildings"])
+
+
+def test_copy_label_without_name_tag():
+    assert _labels(SERVERS) == ["web[0]", "web[1]"]
+
+
+def test_copy_label_from_name_tag():
+    srv = SERVERS.replace("vpc_security_group_ids", 'tags = { Name = "public-${count.index + 1}" }\n  vpc_security_group_ids')
+    assert _labels(srv) == ["public-1", "public-2"]
+
+
+def test_clashing_copy_labels_get_index():
+    srv = SERVERS.replace("vpc_security_group_ids", 'tags = { Name = "web" }\n  vpc_security_group_ids')
+    assert _labels(srv) == ["web[0]", "web[1]"]

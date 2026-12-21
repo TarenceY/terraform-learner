@@ -20,13 +20,47 @@ from typing import Any
 _NON_RESOURCE_PREFIXES = ("var.", "count.", "local.", "each.", "data.", "module.")
 
 
+class PlanRefused(ValueError):
+    """A plan uses something the command line doesn't read yet."""
+
+    def __init__(self, message: str, address: str) -> None:
+        super().__init__(message)
+        self.message = message
+        self.address = address
+
+
+def address_parts(address: str) -> list[str]:
+    """Split an address on `.`, but only outside `[...]` and `"..."`.
+
+    'module.a.aws_subnet.pub["x.y"]' -> ["module", "a", "aws_subnet", 'pub["x.y"]'].
+    """
+    parts: list[str] = []
+    depth = 0
+    quoted = False
+    start = 0
+    for i, ch in enumerate(address):
+        if ch == '"':
+            quoted = not quoted
+        elif quoted:
+            continue
+        elif ch == "[":
+            depth += 1
+        elif ch == "]":
+            depth = max(0, depth - 1)
+        elif ch == "." and depth == 0:
+            parts.append(address[start:i])
+            start = i + 1
+    parts.append(address[start:])
+    return parts
+
+
 def split_address(address: str) -> tuple[str, str, str]:
     """Split a full address into (module_path, type, name).
 
     "aws_vpc.v" -> ("", "aws_vpc", "v");
     "module.a.module.b.aws_vpc.v" -> ("module.a.module.b", "aws_vpc", "v").
     """
-    parts = address.split(".")
+    parts = address_parts(address)
     i = 0
     while i + 1 < len(parts) and parts[i] == "module":
         i += 2
@@ -149,6 +183,23 @@ def _clean_addresses(raw: list[str]) -> list[str]:
     return cleaned
 
 
+def _refuse_unsupported(module: dict[str, Any], prefix: str) -> None:
+    for r in module.get("resources", []):
+        address = r.get("address", "")
+        if not address.startswith(prefix):
+            address = prefix + address
+        if "count_expression" in r:
+            raise PlanRefused(
+                f"{address} uses count, which isn't supported in the command line yet; "
+                "the browser page reads it.",
+                address,
+            )
+        if "for_each_expression" in r:
+            raise PlanRefused(f"{address} uses for_each, which CloudVane doesn't support yet.", address)
+    for name, call in (module.get("module_calls") or {}).items():
+        _refuse_unsupported(call.get("module", {}), f"{prefix}module.{name}.")
+
+
 def from_plan_dict(plan: dict[str, Any]) -> Model:
     """Build a Model from an already-parsed `terraform show -json` dict.
 
@@ -156,6 +207,7 @@ def from_plan_dict(plan: dict[str, Any]) -> Model:
     memory (the live `check`/`watch` path, which gets it straight from
     `runner.plan_json()`) don't need to round-trip it through a file first.
     """
+    _refuse_unsupported(plan.get("configuration", {}).get("root_module", {}), "")
     values_by_address: dict[str, dict[str, Any]] = {}
     type_and_name: dict[str, tuple[str, str]] = {}
 

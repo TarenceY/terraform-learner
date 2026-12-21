@@ -16,7 +16,7 @@ from typing import Any
 from . import describe, gates
 from .gates import Gate, Verdict
 from .hcl import HclResult
-from .model import Model, Resource
+from .model import Model, Resource, address_parts
 from .reach import between, to_internet
 from .rules import find_nacl, sg_rules
 
@@ -244,7 +244,12 @@ def _label(resource: Resource, clash: set[str] | None = None) -> str:
     else:
         label = resource.name
     if clash and resource.address in clash:
-        parts = resource.address.split(".")
+        parts = address_parts(resource.address)
+        last = parts[-1]
+        if last.endswith("]") and "[" in last:
+            index = last[last.index("["):]
+            if not label.endswith(index):
+                label = f"{label}{index}"
         modules = [parts[i + 1] for i in range(0, len(parts) - 2, 2) if parts[i] == "module"]
         if modules:
             return f"{modules[-1]} \u00b7 {label}"
