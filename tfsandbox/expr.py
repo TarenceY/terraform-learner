@@ -551,13 +551,12 @@ def _resource(type_: str, name: str, steps: list[tuple[str, Any]], scope: Scope)
     address = scope.resource(type_, name)
     if address is None:
         raise Unsupported(f"a reference to {type_}.{name}, which is not in this module")
+    _must_be_declared(type_, name, scope)
     first = steps[0] if steps else None
     rest = steps[1:] if first and first[0] in ("idx", "splat") else steps
     attr = rest[0][1] if rest else ""
     attr = "" if attr in _IDENTITY_ATTRS else attr
     here = f"{type_}.{name}"
-    if first and first[0] in ("idx", "splat"):
-        _must_be_declared(type_, name, scope)
     if not _drawn(type_):
         # Its count isn't worked out; an index is taken as written.
         if first and first[0] == "splat":

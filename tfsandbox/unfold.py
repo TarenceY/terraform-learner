@@ -245,8 +245,8 @@ class _Instance:
         return child._once(("output", name), lambda: evaluate(child.outputs[name], child))
 
     def resource(self, type_: str, name: str) -> str | None:
-        # A name that isn't declared still becomes a (dangling) reference, as
-        # a single main.tf always has; the gates stop on it.
+        # The address is always built; an undeclared name is refused when it
+        # is read (expr._must_be_declared).
         return f"{self.prefix}{type_}.{name}"
 
     def count_of(self, type_: str, name: str) -> int | None:

@@ -77,6 +77,11 @@ the map and a connections table in the middle, and a panel on the right.
   it would change how traffic flows. Registry and git modules,
   `for_each`, `dynamic`, conditionals (`a ? b : c`), comparison operators
   and any other function are refused, naming the construct, file and line.
+  A reference to a resource that isn't declared (a typo such as
+  `aws_subnet.nope.id`) is refused too, naming it, the file and the line,
+  wherever the map reads the reference: attributes of drawn resources,
+  locals, `count`, and the module outputs and inputs it follows. A declared
+  resource that isn't drawn (an S3 bucket) is still fine to reference.
 - **The code editor** has HCL colouring. The **Hide** button gives the map
   the editor's room, and **Code** brings it back.
 - **The map** shows your network: VPCs, subnets and servers. A red ✕ marks
@@ -182,6 +187,12 @@ listed, and resource
 types that change routing or filtering but aren't modelled (for example
 `aws_default_network_acl` and VPC peering). Other resource types
 (an S3 bucket, say) are listed as not drawn and otherwise ignored.
+
+A reference to a resource that isn't declared (a typo such as
+`aws_subnet.nope.id`) is refused too, naming it, the file and the line,
+wherever the map reads the reference: attributes of drawn resources,
+locals, `count`, and the module outputs and inputs it follows. A declared
+resource that isn't drawn (an S3 bucket) is still fine to reference.
 
 ## The terminal CLI
 
