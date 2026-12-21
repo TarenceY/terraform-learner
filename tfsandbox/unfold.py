@@ -81,6 +81,7 @@ class _CopyScope:
         self.data = inst.data
         self.count_of = inst.count_of
         self.declared = inst.declared
+        self.uses_for_each = inst.uses_for_each
         self.module_display = inst.module_display
 
     def count_index(self) -> int:
@@ -264,6 +265,10 @@ class _Instance:
     def declared(self, type_: str, name: str) -> bool:
         return (type_, name) in self.resource_bodies
 
+    def uses_for_each(self, type_: str, name: str) -> bool:
+        found = self.resource_bodies.get((type_, name))
+        return found is not None and "for_each" in found[1]
+
     def module_display(self) -> str:
         return _display(self.dir)
 
@@ -276,9 +281,9 @@ class _Instance:
             value = evaluate(body["count"], self)
             if isinstance(value, Ref):
                 raise Unsupported("a resource reference")
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
+            if isinstance(value, bool) or not isinstance(value, (int, float, str)):
                 raise Mistake(f"the count isn't a number ({show(value)})")
-            n = _as_whole(value, "a count")
+            n = _as_whole(value, "the count")
         except Unsupported as e:
             if isinstance(e, Mistake):
                 raise refused_mistake("count", address, e.what, where) from None

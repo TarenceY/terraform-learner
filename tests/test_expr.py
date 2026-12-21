@@ -132,7 +132,7 @@ def test_int_arithmetic_stays_int_in_template():
 @pytest.mark.parametrize("src, what", [
     ('${"10" + 1}', "an operator (+) on something that isn't a number"),
     ("${true + 1}", "an operator (+) on something that isn't a number"),
-    ("${1 / 0}", "division by zero"), ("${5.5 % 2}", "% on a number that isn't whole"),
+    ("${1 / 0}", "division by zero"), ("${5.5 % 0}", "division by zero"),
     ("${var.a == 1}", "an operator (==)"), ("${var.a ? 1 : 2}", "a conditional (? :)"),
     ("${!var.b}", "an operator (!)"),
 ])
@@ -201,3 +201,18 @@ def test_deep_nesting_is_refused_not_a_crash():
         with pytest.raises(Unsupported, match="an expression nested too deeply"):
             evaluate(text, S)
     assert evaluate("${" + "(" * 30 + "1" + ")" * 30 + "}", S) == 1
+
+
+def test_percent_follows_terraform_for_fractions():
+    assert evaluate("${5.5 % 2}", S) == 1.5
+    assert evaluate("${-5.5 % 2}", S) == -1.5
+    assert evaluate("${7 % 3}", S) == 1
+
+
+def test_numeric_strings_index_lists():
+    sc = FakeScope(vars={"l": ["a", "b"]})
+    assert evaluate('${var.l["1"]}', sc) == "b"
+    assert evaluate('${var.l["1.0"]}', sc) == "b"
+    from tfsandbox.expr import Mistake
+    with pytest.raises(Mistake, match=r"the index isn't a number \(\"x\"\)"):
+        evaluate('${var.l["x"]}', sc)

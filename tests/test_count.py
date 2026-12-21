@@ -396,3 +396,39 @@ resource "aws_network_acl" "n" {
 '''
     m = model_from_hcl(text).model
     assert m.get("aws_network_acl.n").values["subnet_ids"] == []
+
+
+FOR_EACH_NET = {
+    "net.tf": 'resource "aws_subnet" "s" {\n  for_each = toset(["a"])\n  vpc_id = aws_vpc.v.id\n}\n'
+              'resource "aws_vpc" "v" {\n  cidr_block = "10.0.0.0/16"\n}\n',
+    "s3.tf": 'resource "aws_s3_bucket" "b" {\n  for_each = toset(["logs"])\n}\n',
+}
+
+
+def test_references_to_for_each_resources_name_for_each_not_count():
+    e = refusal(None, {"a.tf": 'resource "aws_instance" "i" {\n  subnet_id = aws_subnet.s["a"].id\n}\n', **FOR_EACH_NET})
+    assert e.message == ('"subnet_id" on aws_instance.i uses for_each on aws_subnet.s, '
+                         "which isn't supported yet. Write the value out literally.")
+    e = refusal(None, {"a.tf": 'resource "aws_instance" "i" {\n  count = length(aws_subnet.s)\n}\n', **FOR_EACH_NET})
+    assert e.message.startswith('"count" on aws_instance.i uses for_each on aws_subnet.s')
+    e = refusal(None, {"a.tf": 'resource "aws_instance" "i" {\n  tags = { B = aws_s3_bucket.b["logs"].id }\n}\n',
+                       "b.tf": FOR_EACH_NET["s3.tf"]})
+    assert e.message.startswith('"for_each" on aws_s3_bucket.b')
+
+
+def test_numeric_string_counts_convert():
+    for src in ('"2"', '"2.0"'):
+        text = NET + f'resource "aws_subnet" "s" {{\n  count = {src}\n  vpc_id = aws_vpc.v.id\n}}\n'
+        m = model_from_hcl(text).model
+        assert "aws_subnet.s[1]" in m.resources and "aws_subnet.s[2]" not in m.resources
+    files = {"main.tf": 'variable "n" {}\nresource "aws_vpc" "v" {\n  cidr_block = "10.0.0.0/16"\n}\n'
+                        'resource "aws_subnet" "s" {\n  count = var.n\n  vpc_id = aws_vpc.v.id\n}\n',
+             "terraform.tfvars": 'n = "2"\n'}
+    assert "aws_subnet.s[1]" in model_from_files(files).model.resources
+    text = NET + 'resource "aws_subnet" "s" {\n  count = "abc"\n  vpc_id = aws_vpc.v.id\n}\n'
+    assert refusal(text).message == '"count" on aws_subnet.s: the count isn\'t a number ("abc").'
+
+
+def test_fractional_count_wording():
+    text = NET + 'resource "aws_subnet" "s" {\n  count = 1.5\n  vpc_id = aws_vpc.v.id\n}\n'
+    assert refusal(text).message == '"count" on aws_subnet.s: the count isn\'t a whole number (1.5).'

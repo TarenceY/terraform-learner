@@ -529,6 +529,9 @@ def _must_be_declared(type_: str, name: str, scope: Scope) -> None:
     declared = getattr(scope, "declared", None)
     if declared is not None and not declared(type_, name):
         raise Undeclared(f"{type_}.{name}, which isn't declared in {scope.module_display()}")
+    uses = getattr(scope, "uses_for_each", None)
+    if uses is not None and uses(type_, name):
+        raise Unsupported(f"for_each on {type_}.{name}")
 
 
 def _count_of(type_: str, name: str, scope: Scope) -> int:
@@ -587,6 +590,11 @@ def _is_number(value: Any) -> bool:
 def _as_whole(value: Any, what: str) -> int:
     """`value` as an int, if it is a whole number (an int, or a float with no
     fraction); anything else is refused."""
+    if isinstance(value, str):
+        try:
+            value = float(value.strip())
+        except ValueError:
+            raise Mistake(f"{what} isn't a number ({show(value)})") from None
     if isinstance(value, bool) or not isinstance(value, (int, float)) \
             or (isinstance(value, float) and not value.is_integer()):
         raise Mistake(f"{what} isn't a whole number ({show(value)})")
@@ -606,9 +614,6 @@ def _arith(op: str, a: Any, b: Any):
         raise Mistake(f"division by zero (the operator {op})")
     if op == "/":
         return a / b
-    for v in (a, b):
-        if isinstance(v, float) and not v.is_integer():
-            raise Mistake(f"% on a number that isn't whole ({show(v)})")
     if isinstance(a, int) and isinstance(b, int):
         r = abs(a) % abs(b)       # the sign follows the left side, as in Terraform
         return -r if a < 0 else r
