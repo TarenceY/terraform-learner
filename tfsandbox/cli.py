@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import report, runner
 from .model import from_plan_dict
+from .routes import RouteError
 from .reach import between, to_internet
 
 DEFAULT_PORT = 443
@@ -31,7 +32,11 @@ def _load_model_or_explain(config_dir: Path):
     except runner.TerraformCommandError as exc:
         print(str(exc), file=sys.stderr)
         return None, 1
-    return from_plan_dict(plan), 0
+    try:
+        return from_plan_dict(plan), 0
+    except RouteError as exc:
+        print(exc.message, file=sys.stderr)
+        return None, 1
 
 
 def cmd_check(args: argparse.Namespace) -> int:

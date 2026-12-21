@@ -101,23 +101,12 @@ resource "aws_subnet" "s" {
 }
 '''
 
-AWS_ROUTE_TF = '''
-resource "aws_route_table" "rt" {
-}
-resource "aws_route" "r" {
-  route_table_id         = aws_route_table.rt.id
-  destination_cidr_block = "0.0.0.0/0"
-}
-'''
-
-
 @pytest.mark.parametrize("snippet, construct, address", [
     (COUNT_TF, "count", "aws_instance.y"),
     (FOR_EACH_TF, "for_each", "aws_subnet.s"),
     (DYNAMIC_TF, "dynamic", "aws_security_group.g"),
     (VAR_CIDR_TF, "var.cidr", "aws_subnet.s"),
     (CIDRSUBNET_TF, "cidr_block", "aws_subnet.s"),
-    (AWS_ROUTE_TF, "aws_route", "aws_route.r"),
 ])
 def test_unsupported_is_named(snippet, construct, address):
     with pytest.raises(HclError) as e:
@@ -126,14 +115,10 @@ def test_unsupported_is_named(snippet, construct, address):
     assert isinstance(e.value.line, int)
 
 
-def test_module_and_data_unsupported():
-    for snippet, word in [
-        ('module "net" {\n  source = "./net"\n}\n', "module"),
-        ('data "aws_ami" "ubuntu" {\n  most_recent = true\n}\n', "data"),
-    ]:
-        with pytest.raises(HclError) as e:
-            model_from_hcl(snippet)
-        assert e.value.kind == "unsupported" and word in e.value.message
+def test_module_unsupported():
+    with pytest.raises(HclError) as e:
+        model_from_hcl('module "net" {\n  source = "./net"\n}\n')
+    assert e.value.kind == "unsupported" and "module" in e.value.message
 
 
 def test_cosmetic_expression_tolerated():

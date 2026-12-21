@@ -57,7 +57,7 @@ def to_internet(
     if gateway_kind == "outbound-only":
         # The NAT gateway is a booth inside another subnet: that subnet needs
         # its own road out and a NACL that lets the trip through.
-        nat_address = model.ref(route_table.address, "route")
+        nat_address = gates.default_route_target(model, route_table)
         nat = model.get(nat_address)
         if nat is None:
             verdict.gates.append(

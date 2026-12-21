@@ -179,7 +179,7 @@ def gate_default_route(model: Model, route_table: Resource) -> tuple[Gate, dict[
                 False,
                 "No 0.0.0.0/0 route",
                 fix=(
-                    f'Add a route in {route_table.address} with cidr_block = "0.0.0.0/0" '
+                    f'Add a 0.0.0.0/0 route to {route_table.address} (a route {{}} block or an aws_route) '
                     f"pointing at an internet gateway or NAT gateway."
                 ),
                 subject=route_table.address,
@@ -199,8 +199,41 @@ def gate_default_route(model: Model, route_table: Resource) -> tuple[Gate, dict[
 # The gateway's id is unknown pre-apply, so this reads the *reference* on
 # the route table's `route` attribute rather than any value.
 # ---------------------------------------------------------------------------
+def default_route_target(model: Model, route_table: Resource) -> str | None:
+    """Where the 0.0.0.0/0 route itself points. The route's own gateway_id /
+    nat_gateway_id is read when it names a gateway. A target that is a literal
+    id (not a modelled gateway) means no usable gateway: None, never another
+    route's gateway. Only when the route carries no target value at all (a
+    plan leaves unknowns out), or the table is a plan-path inline table whose
+    values are real ids read back from state, is the table's first reference
+    used."""
+    default = _default_route_dict(route_table)
+    if default is not None:
+        for key, value in default.items():
+            if key.endswith("_id") and isinstance(value, str) and (
+                is_type(value, "aws_internet_gateway") or is_type(value, "aws_nat_gateway")
+            ):
+                return value
+        from_state = route_table.address in model.plan_inline_tables
+        if not from_state and _literal_target(default):
+            return None
+    return model.ref(route_table.address, "route")
+
+
+def _default_route_dict(route_table: Resource) -> dict[str, Any] | None:
+    routes = route_table.values.get("route") or []
+    return next((r for r in routes if isinstance(r, dict) and r.get("cidr_block") == INTERNET), None)
+
+
+def _literal_target(default: dict[str, Any]) -> str | None:
+    """The literal id a 0.0.0.0/0 route carries as its target, if any."""
+    return next((v for k, v in default.items() if k.endswith("_id") and isinstance(v, str) and v), None)
+
+
 def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]:
-    target = model.ref(route_table.address, "route")
+    target = default_route_target(model, route_table)
+    default = _default_route_dict(route_table)
+    shown = target or (_literal_target(default) if default else None)
 
     if target and is_type(target, "aws_internet_gateway"):
         return (
@@ -234,7 +267,7 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
         Gate(
             "Gateway",
             False,
-            f"The 0.0.0.0/0 route doesn't point at a usable gateway ({target or 'nothing'})",
+            f"The 0.0.0.0/0 route doesn't point at a usable gateway ({shown or 'nothing'})",
             fix=f"Point the 0.0.0.0/0 route on {route_table.address} at an aws_internet_gateway or aws_nat_gateway.",
             subject=route_table.address,
         ),
@@ -492,7 +525,7 @@ def gate_nat_subnet_route(model: Model, nat: Resource) -> Gate:
     if inner.passed:
         inner, kind = gate_gateway(model, route_table)
         if inner.passed and kind != "two-way":
-            target = model.ref(route_table.address, "route")
+            target = default_route_target(model, route_table)
             inner = Gate("Gateway", False, f"its 0.0.0.0/0 route goes to {target}, a NAT gateway, not an internet gateway")
     if not inner.passed:
         subject = route_table.address if route_table is not None else subnet.address

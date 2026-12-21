@@ -486,7 +486,7 @@
     "explanation": "The subnet's route table has no 0.0.0.0/0 route, so traffic heading for the internet has no next hop.",
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
     "detail": "No 0.0.0.0/0 route",
-    "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
+    "fix": "Add a 0.0.0.0/0 route to aws_route_table.private (a route {} block or an aws_route) pointing at an internet gateway or NAT gateway.",
     "lines": {
      "file": "main.tf",
      "first": 70,
@@ -530,7 +530,7 @@
     "explanation": "The subnet's route table has no 0.0.0.0/0 route, so traffic heading for the internet has no next hop.",
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
     "detail": "No 0.0.0.0/0 route",
-    "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
+    "fix": "Add a 0.0.0.0/0 route to aws_route_table.private (a route {} block or an aws_route) pointing at an internet gateway or NAT gateway.",
     "lines": {
      "file": "main.tf",
      "first": 70,
@@ -574,7 +574,7 @@
     "explanation": "The subnet's route table has no 0.0.0.0/0 route, so traffic heading for the internet has no next hop.",
     "analogy": "A 0.0.0.0/0 route is drawn as the road out of town because it is the one that catches everything not found nearby. Without that route, a trip heading for the internet has no road to take.",
     "detail": "No 0.0.0.0/0 route",
-    "fix": "Add a route in aws_route_table.private with cidr_block = \"0.0.0.0/0\" pointing at an internet gateway or NAT gateway.",
+    "fix": "Add a 0.0.0.0/0 route to aws_route_table.private (a route {} block or an aws_route) pointing at an internet gateway or NAT gateway.",
     "lines": {
      "file": "main.tf",
      "first": 70,

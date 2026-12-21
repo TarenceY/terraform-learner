@@ -68,8 +68,11 @@ the map and a connections table in the middle, and a panel on the right.
   a moment after you stop typing. While it is empty, a starting card points
   to the examples. Local modules (`source = "./..."`), `variable`, `locals`,
   `output`, `terraform.tfvars` and the functions `cidrsubnet`, `concat`,
-  `lookup`, `merge` and `tostring` are followed. Registry and git modules,
-  `count`, `for_each`, `dynamic`, `data` blocks, conditionals (`a ? b : c`)
+  `lookup`, `merge` and `tostring` are followed. `data` blocks are read but
+  never looked up: a `data.` value is fine in names, tags, `ami`,
+  `instance_type`, `availability_zone` and similar, and is refused anywhere
+  it would change how traffic flows. Registry and git modules,
+  `count`, `for_each`, `dynamic`, conditionals (`a ? b : c`)
   and any other function are refused, naming the construct, file and line.
 - **The code editor** has HCL colouring. The **Hide** button gives the map
   the editor's room, and **Code** brings it back.
@@ -150,23 +153,26 @@ cd web && npm test
 ### What it understands
 
 `aws_vpc`, `aws_subnet`, `aws_internet_gateway`, `aws_nat_gateway`,
-`aws_eip`, `aws_route_table` and `aws_route_table_association`,
+`aws_eip`, `aws_route_table`, `aws_route` and `aws_route_table_association`,
 `aws_security_group` with `aws_security_group_rule` and
 `aws_vpc_security_group_ingress_rule` / `_egress_rule`, `aws_network_acl`
 with `aws_network_acl_rule` and `aws_network_acl_association`, and
-`aws_instance`.
+`aws_instance`. A separate `aws_route` is read as a route on its table; a
+table can't use both styles.
 
 It reads local modules (`source = "./..."`), variables (a value from
 `terraform.tfvars` first, then the `module` block, then the default),
 `locals` and `output`s, and the functions `cidrsubnet`, `concat`, `lookup`,
-`merge` and `tostring`.
+`merge` and `tostring`. `data` blocks are read but never looked up: a `data.`
+value is fine in names, tags, `ami`, `instance_type`, `availability_zone` and
+similar, and is refused anywhere it would change how traffic flows.
 
 It refuses, with a "not supported yet" message naming the construct, the
 file, the line and the module, anything it can't read truthfully: registry
-and git modules, `count`, `for_each`, `dynamic` blocks, `data` blocks,
+and git modules, `count`, `for_each`, `dynamic` blocks,
 conditionals (`a ? b : c`), functions other than those five, and resource
 types that change routing or filtering but aren't modelled (for example
-`aws_route`, `aws_default_network_acl` and VPC peering). Other resource types
+`aws_default_network_acl` and VPC peering). Other resource types
 (an S3 bucket, say) are listed as not drawn and otherwise ignored.
 
 ## The terminal CLI

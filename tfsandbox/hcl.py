@@ -30,7 +30,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Literal
 
-from .expr import Ref, Unsupported
+from .expr import DataSource, Ref, Undeclared, Unsupported
 from .model import Model, is_type
 
 SUPPORTED_TYPES = frozenset({
@@ -40,6 +40,7 @@ SUPPORTED_TYPES = frozenset({
     "aws_nat_gateway",
     "aws_eip",
     "aws_route_table",
+    "aws_route",
     "aws_route_table_association",
     "aws_security_group",
     "aws_security_group_rule",
@@ -54,7 +55,6 @@ SUPPORTED_TYPES = frozenset({
 # These change reachability, but the engine doesn't model them yet, so a
 # config that uses them can't be drawn truthfully.
 UNSUPPORTED_TYPES = frozenset({
-    "aws_route",
     "aws_default_route_table",
     "aws_main_route_table_association",
     "aws_default_network_acl",
@@ -227,9 +227,19 @@ def _convert_resource(
         try:
             values[attr] = _identities(evaluate_value(raw), found)
         except Unsupported as e:
+            if isinstance(e, Undeclared):
+                raise unsupported(
+                    f'"{attr}" on {address} uses {e.what}.', where, address
+                ) from None
             if attr in COSMETIC_ATTRS:
                 values[attr] = None
                 continue
+            if isinstance(e, DataSource):
+                raise unsupported(
+                    f'"{attr}" on {address} uses {e.what}, which CloudVane can\'t look up. '
+                    "Write the value out, or create the resource yourself.",
+                    where, address,
+                ) from None
             if isinstance(e, MissingVar):
                 raise unsupported(e.what, where, address) from None
             raise refused_value(attr, address, e.what, where) from None

@@ -14,7 +14,7 @@ from collections import Counter
 from functools import lru_cache
 from typing import Any
 
-from .expr import Unsupported, evaluate
+from .expr import DataSource, Undeclared, Unsupported, evaluate
 from .hcl import (
     COSMETIC_ATTRS,
     HclError,
@@ -22,7 +22,6 @@ from .hcl import (
     MissingVar,
     Where,
     _convert_resource,
-    _labels,
     _unquote,
     refused_value,
     resolve_attr_refs,
@@ -31,6 +30,7 @@ from .hcl import (
     unsupported,
 )
 from .model import Model, Resource
+from .routes import RouteError, fold_routes
 from .project import ModuleSource, Project, read_project, resolve_source
 
 _MODULE_ARGS_IGNORED = frozenset({"source", "version", "providers", "depends_on"})
@@ -50,6 +50,9 @@ class _EmptyScope:
 
     def resource(self, type_: str, name: str) -> str | None:
         return None
+
+    def data(self, type_: str, name: str) -> None:
+        raise Unsupported("a data source")
 
 
 _EMPTY = _EmptyScope()
@@ -127,6 +130,7 @@ class _Instance:
         self.variables: dict[str, dict] = {}
         self.locals: dict[str, Any] = {}
         self.outputs: dict[str, Any] = {}
+        self.data_blocks: set[tuple[str, str]] = set()
         self._declare_all(files)
         self._cache: dict[tuple[str, str], Any] = {}
         self._busy: set[tuple[str, str]] = set()
@@ -134,7 +138,8 @@ class _Instance:
     def _declare(self, kind: str, name: str, file: str, line: int | None) -> None:
         key = (kind, name)
         if key in self.where:
-            what = {"var": f"`var.{name}`", "local": f"`local.{name}`", "output": f'`output "{name}"`'}[kind]
+            what = {"var": f"`var.{name}`", "local": f"`local.{name}`", "output": f'`output "{name}"`',
+                    "data": f"`data.{name}`"}[kind]
             raise _duplicate(what, self.where[key], (file, line), self.dir)
         self.where[key] = (file, line)
 
@@ -157,6 +162,18 @@ class _Instance:
                     line = self._line(files, "local", key, file, "local", (key,))
                     self._declare("local", key, file, line)
                     self.locals[key] = raw
+        for file, entry in _blocks(self.docs, "data"):
+            for type_key, by_name in entry.items():
+                if type_key == "__is_block__":
+                    continue
+                type_ = _unquote(type_key)
+                for name_key in by_name:
+                    if name_key == "__is_block__":
+                        continue
+                    name = _unquote(name_key)
+                    line = self._line(files, "data", f"{type_}.{name}", file, "data", (type_, name))
+                    self._declare("data", f"{type_}.{name}", file, line)
+                    self.data_blocks.add((type_, name))
         for file, entry in _blocks(self.docs, "output"):
             for key, body in entry.items():
                 if key != "__is_block__":
@@ -167,6 +184,11 @@ class _Instance:
                         self.outputs[name] = body["value"]
 
     # ---- Scope protocol ----
+    def data(self, type_: str, name: str) -> None:
+        if (type_, name) not in self.data_blocks:
+            raise Undeclared(f"data.{type_}.{name}, which isn't declared in {_display(self.dir)}")
+        raise DataSource(f"data.{type_}.{name}")
+
     def var(self, name: str) -> Any:
         return self._once(("var", name), lambda: self._var(name))
 
@@ -270,6 +292,7 @@ def model_from_files(files: dict[str, str]) -> HclResult:
     pending: list[tuple[_Instance, str, str, str, dict, dict, Where]] = []
     _read_instance(root, project, files, pending, ignored, spans)
 
+    wheres = {address: where for _, address, _, _, _, _, where in pending}
     by_address = {address: values for _, address, _, _, values, _, _ in pending}
     for inst, address, type_, name, values, refs, where in pending:
         resolved = {}
@@ -283,7 +306,11 @@ def model_from_files(files: dict[str, str]) -> HclResult:
                 raise refused_value(attr, address, e.what, where) from None
         resources[address] = Resource(address=address, type=type_, name=name, values=resolved, refs=refs)
 
-    model = Model(resources)
+    try:
+        model = fold_routes(Model(resources))
+    except RouteError as e:
+        where = wheres[e.address]
+        raise unsupported(e.message, where, e.address) from None
     return HclResult(
         model=model, ignored=sorted(ignored), spans=spans, labels_clash=_labels_clash(model)
     )
@@ -364,14 +391,6 @@ def _read_instance(
     ignored: list[str],
     spans: dict[str, tuple[str, int, int]],
 ) -> None:
-    for file, entry in _blocks(inst.docs, "data"):
-        labels = _labels(entry)
-        address = ".".join(["data", *labels])
-        raise unsupported(
-            f'"data" blocks ({address}) aren\'t supported yet. Paste the resources themselves instead.',
-            Where(inst.dir, file, _decl_line(files, file, "data", tuple(labels))), address,
-        )
-
     first_seen: dict[str, tuple[str, int | None]] = {}
     for file, entry in _blocks(inst.docs, "resource"):
         for type_key, by_name in entry.items():

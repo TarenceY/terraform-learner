@@ -2,7 +2,7 @@
 
 import pytest
 
-from tfsandbox.expr import MISSING, Ref, Unsupported, evaluate
+from tfsandbox.expr import MISSING, DataSource, Ref, Unsupported, evaluate
 
 
 class FakeScope:
@@ -23,6 +23,9 @@ class FakeScope:
 
     def resource(self, type_, name):
         return self.resources.get((type_, name))
+
+    def data(self, type_, name):
+        raise DataSource(f"data.{type_}.{name}")
 
 
 S = FakeScope(vars={"vpc_cidr": "10.0.0.0/16", "env": "dev", "port": 80, "tags": {"a": "1"}, "nov": MISSING},
@@ -79,10 +82,23 @@ def test_ref_where_a_literal_is_needed_refuses():
     ('${var.env == "prod" ? 1 : 0}', "a conditional (? :)"),
     ("${(var.a ? 1 : 2)}", "a conditional (? :)"), ("${upper(var.env)}", "the function upper()"),
     ("${[for x in var.l : x]}", "a for expression"), ("${var.nov}", "a variable (nov) with no value"),
-    ("${data.aws_ami.x.id}", "a data source (data.aws_ami.x)"),
+    ("${data.aws_ami.x}", "a data source (data.aws_ami.x)"),
+    ("${data.aws_ami}", "a data source"),
+    ("${data.aws_ami.x.ids[*].id}", "a splat expression ([*])"),
+    ("${var.l[0]}", "an index expression ([ ])"),
     ("${var.l[*].id}", "a splat expression ([*])"), ("${var.port + 1}", "an operator (+)"),
     ('"%{ if true }a%{ endif }"', "a template directive (%{ })")])
 def test_refusals_name_the_construct(expr, what):
     with pytest.raises(Unsupported) as e:
         evaluate(expr, S)
     assert e.value.what == what
+
+
+@pytest.mark.parametrize("src", ["${data.aws_ami.x.id}", "${data.aws_availability_zones.az.names[0]}",
+                                 '"${data.aws_ami.x.id}-tag"'])
+def test_data_reference_raises_data_source(src):
+    with pytest.raises(DataSource) as e:
+        evaluate(src, S)
+    want = "data.aws_availability_zones.az" if "availability" in src else "data.aws_ami.x"
+    assert e.value.address == want
+    assert e.value.what == f"a data source ({want})"

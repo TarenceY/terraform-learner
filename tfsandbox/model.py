@@ -56,6 +56,7 @@ class Model:
 
     def __init__(self, resources: dict[str, Resource]) -> None:
         self.resources = resources
+        self.plan_inline_tables: frozenset[str] = frozenset()
 
     def get(self, address: str) -> Resource | None:
         return self.resources.get(address)
@@ -188,7 +189,15 @@ def from_plan_dict(plan: dict[str, Any]) -> Model:
         )
         for address, (type_, name) in type_and_name.items()
     }
-    return Model(resources)
+    from .routes import fold_routes  # routes imports this module
+
+    inline_tables = {
+        r["address"] for r in configuration.get("resources", [])
+        if r.get("type") == "aws_route_table" and "route" in r.get("expressions", {})
+    }
+    model = fold_routes(Model(resources), inline_tables)
+    model.plan_inline_tables = frozenset(inline_tables)  # their values are read back from state
+    return model
 
 
 def load_plan(path: str | Path) -> Model:
