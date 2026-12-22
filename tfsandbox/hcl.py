@@ -20,12 +20,12 @@ What `python-hcl2` 8.2.0 returns, and how each shape is handled:
 * string literals keep their quotes (`'"10.0.1.0/24"'`)
 * bare expressions arrive wrapped as `"${...}"`; a reference such as
   `aws_subnet.public.id` arrives as `"${aws_subnet.public.id}"`
-* there is no line-number metadata, hence `resource_spans()`
+* there is no line-number metadata, hence `resource_spans()`; the raw parse
+  tree does have lines, which `_misplaced_block()` uses
 """
 
 from __future__ import annotations
 
-import io
 import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Literal
@@ -84,6 +84,24 @@ COSMETIC_ATTRS = frozenset({
 
 # Terraform meta-arguments with no network meaning; dropped from values.
 _META_ATTRS = frozenset({"count", "depends_on", "lifecycle", "provider", "provisioner", "connection", "timeouts"})
+
+# Every block Terraform reads at the top level of a `.tf` file.
+TOP_LEVEL_BLOCKS = frozenset({
+    "action",
+    "check",
+    "data",
+    "ephemeral",
+    "import",
+    "locals",
+    "module",
+    "moved",
+    "output",
+    "provider",
+    "removed",
+    "resource",
+    "terraform",
+    "variable",
+})
 
 _HEADER = re.compile(r'^\s*resource\s+"([^"]+)"\s+"([^"]+)"\s*\{')
 
@@ -146,16 +164,79 @@ def model_from_files(files: dict[str, str]) -> HclResult:
 def parse_hcl(text: str, file: str | None = None) -> dict[str, Any]:
     """Parse one file's text with python-hcl2; a failure becomes
     HclError("parse", ..., line=..., file=file)."""
+    return parse_tf(text, file)[0]
+
+
+def parse_tf(text: str, file: str | None = None) -> tuple[dict[str, Any], HclError | None]:
+    """`parse_hcl`, plus the refusal for the first block in the wrong place
+    (None when there isn't one). It is returned, not raised: a file in a
+    folder no module calls is never read by Terraform, so it isn't refused."""
     import hcl2  # imported here so the rest of the engine runs without it
 
     try:
-        return hcl2.load(io.StringIO(text))
+        tree = hcl2.parses_to_tree(text)
+        misplaced = _misplaced_block(tree, file)
+        return hcl2.serialize(hcl2.transform(tree)), misplaced
     except Exception as e:  # lark raises several exception types
         first = (str(e).strip().splitlines() or ["could not parse this Terraform"])[0]
         line = getattr(e, "line", None)
         raise HclError(
             "parse", first, line=line if isinstance(line, int) and line > 0 else None, file=file
         ) from None
+
+
+# ---------------------------------------------------------------------------
+# blocks in the wrong place
+# ---------------------------------------------------------------------------
+def _child_blocks(tree: Any) -> list[Any]:
+    """The blocks written directly in a file's or a block's body."""
+    return [
+        block
+        for body in tree.children if getattr(body, "data", None) == "body"
+        for block in body.children if getattr(block, "data", None) == "block"
+    ]
+
+
+def _block_header(block: Any) -> list[str]:
+    """A block's type and labels as written: `['resource', '"aws_vpc"', '"v"']`."""
+    return [
+        "".join(str(token) for token in part.scan_values(lambda _: True))
+        for part in block.children if getattr(part, "data", None) in ("identifier", "string")
+    ]
+
+
+def _misplaced_block(tree: Any, file: str | None) -> HclError | None:
+    """The refusal for the first block that Terraform wouldn't accept where it
+    is written: an unknown top-level block, or a top-level block inside
+    another one.
+
+    Inside a block, only a header with labels counts. Providers can't define
+    nested blocks with labels, but they can use the bare names: a Kubernetes
+    autoscaler has a real `resource { }` block."""
+    for top in _child_blocks(tree):
+        header = _block_header(top)
+        written = " ".join(header)
+        if header[0] not in TOP_LEVEL_BLOCKS:
+            return HclError(
+                "unsupported",
+                f"`{written}` isn't a block Terraform knows on its own. Check the spelling, "
+                "or move it inside the resource it belongs to.",
+                line=top.meta.line, file=file,
+            )
+        inside = _child_blocks(top)
+        while inside:
+            block = inside.pop(0)
+            inner = _block_header(block)
+            scoped_data = header[0] == "check" and inner[0] == "data"  # the one that is allowed
+            if inner[0] in TOP_LEVEL_BLOCKS and len(inner) > 1 and not scoped_data:
+                return HclError(
+                    "unsupported",
+                    f"`{' '.join(inner)}` is written inside `{written}`, but it has to stand on its own. "
+                    f"Move it below the closing }} of `{written}`.",
+                    line=block.meta.line, file=file,
+                )
+            inside = _child_blocks(block) + inside
+    return None
 
 
 # ---------------------------------------------------------------------------

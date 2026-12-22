@@ -9,7 +9,7 @@ import posixpath
 import re
 from dataclasses import dataclass, field
 
-from .hcl import HclError, parse_hcl, resource_spans
+from .hcl import HclError, parse_hcl, parse_tf, resource_spans
 
 _SKIPPED_DIRS = (".terraform", ".git")
 
@@ -18,6 +18,7 @@ _SKIPPED_DIRS = (".terraform", ".git")
 class ModuleSource:
     dir: str
     docs: list[tuple[str, dict]] = field(default_factory=list)
+    misplaced: HclError | None = None  # its first block in the wrong place
 
 
 @dataclass
@@ -42,9 +43,13 @@ def read_project(files: dict[str, str]) -> Project:
             continue
         text = files[path]
         if path.endswith(".tf"):
-            doc = parse_hcl(text, file=path)
+            doc, misplaced = parse_tf(text, file=path)
             dir_ = posixpath.dirname(path)
-            modules.setdefault(dir_, ModuleSource(dir_)).docs.append((path, doc))
+            module = modules.setdefault(dir_, ModuleSource(dir_))
+            module.docs.append((path, doc))
+            if misplaced and module.misplaced is None:
+                misplaced.module = dir_
+                module.misplaced = misplaced
             spans[path] = resource_spans(text)
         elif path == "terraform.tfvars":
             tfvars_root.append((path, parse_hcl(text, file=path)))
