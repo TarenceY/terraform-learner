@@ -82,6 +82,7 @@ test("verdictLine: the table's other rows, from a built car", () => {
   assert.equal(verdictLine(mk("Destination subnet"), g), "✕ Blocked: app isn't in a subnet (neighbourhood)");
   assert.equal(verdictLine(mk("Route table"), g), `✕ Blocked at ${SUBNET}db-subnet's route table (road signs)`);
   assert.equal(verdictLine(mk("Gateway"), g), "✕ Blocked at the internet gateway (town gate)");
+  assert.match(verdictLine(mk("Public IP address"), g), /^✕ Blocked: \S+ has no public IP address \(return address\)$/);
   assert.equal(verdictLine(mk("NAT subnet NACL"), g), "✕ Blocked at the NAT gateway's network ACL (fence)");
   assert.equal(verdictLine(mk("Security group (destination)"), g), "✕ Blocked at app's security group (turnstile)");
   assert.equal(verdictLine(mk("NACL (destination)"), g), `✕ Blocked at ${SUBNET}app-subnet's network ACL (fence)`);

@@ -10,7 +10,7 @@ gate that says no:
 
 | Question | Gates |
 |---|---|
-| Can this instance reach the internet? | subnet → route table → `0.0.0.0/0` route → gateway → (through a NAT gateway only: NAT subnet route → NAT subnet NACL) → security group → network ACL |
+| Can this instance reach the internet? | subnet → route table → `0.0.0.0/0` route → gateway → (through an internet gateway only: public IP address) → (through a NAT gateway only: NAT subnet route → NAT subnet NACL) → security group → network ACL |
 | Can instance A reach instance B? | both subnets → same VPC → A's security group (out) → A's network ACL → B's network ACL → B's security group (in) |
 
 Network ACLs are checked both ways: the request must be allowed out, and the
@@ -29,7 +29,7 @@ so the picture helps you remember the AWS name: VPC (town), public subnet
 (neighbourhood with a road out), private subnet (neighbourhood), EC2
 instance (building), security group (turnstile), network ACL (fence), route
 table (road signs), 0.0.0.0/0 route (road out of town), internet gateway
-(town gate), NAT gateway (exit booth). The internet is a globe whose label
+(town gate), public IP address (return address), NAT gateway (exit booth). The internet is a globe whose label
 never fades.
 
 The site opens on a short **home page** (`index.html`): what CloudVane does,
@@ -129,7 +129,8 @@ right.
 - **The panel** shows the selected connection: the verdict, then the checks
   the engine runs, in order: subnet (neighbourhood), route table (road
   signs), 0.0.0.0/0 route (road out of town), internet gateway (town gate),
-  then, for a connection out through a NAT gateway, the NAT subnet route and
+  then the server's public IP address (return address), or, for a connection
+  out through a NAT gateway, the NAT subnet route and
   NAT subnet NACL checks (the exit booth's own road out and fence), security
   group (turnstile) and network ACL (fence). The checks stop at the first
   "no". **How to fix it** gives the change to make, and **Think of it
@@ -180,12 +181,22 @@ another one yet.
 ### What it understands
 
 `aws_vpc`, `aws_subnet`, `aws_internet_gateway`, `aws_nat_gateway`,
-`aws_eip`, `aws_route_table`, `aws_route` and `aws_route_table_association`,
+`aws_eip`, `aws_eip_association`, `aws_route_table`, `aws_route` and `aws_route_table_association`,
 `aws_security_group` with `aws_security_group_rule` and
 `aws_vpc_security_group_ingress_rule` / `_egress_rule`, `aws_network_acl`
 with `aws_network_acl_rule` and `aws_network_acl_association`, and
 `aws_instance`. A separate `aws_route` is read as a route on its table; a
 table can't use both styles.
+
+A server that goes out through an internet gateway needs a public IPv4
+address. An `aws_eip` gives it one. Otherwise its own
+`associate_public_ip_address` decides, and if that isn't set, the subnet's
+`map_public_ip_on_launch`. A server with a `launch_template` is refused unless
+it sets `associate_public_ip_address` itself, because the template may decide
+and CloudVane can't read it.
+
+Only the gateway that the `0.0.0.0/0` route names counts. An internet gateway
+goes in `gateway_id`: in `nat_gateway_id` it's blocked.
 
 It reads local modules (`source = "./..."`), variables (a value from
 `terraform.tfvars` first, then the `module` block, then the default),

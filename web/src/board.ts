@@ -35,6 +35,7 @@ export const INTERNET_STATIONS: StationSpec[] = [
   ["Route table", "route table", "road signs"],
   ["Default route", "0.0.0.0/0 route", "road out of town"],
   ["Gateway", "internet gateway", "town gate"],
+  ["Public IP address", "public IP address", "return address"],
   ["NAT subnet route", "NAT subnet route", "exit booth's road out"],
   ["NAT subnet NACL", "NAT subnet network ACL", "exit booth's fence"],
   ["Security group", "security group", "turnstile"],

@@ -17,7 +17,7 @@ test("blocked trip: passed up to the stop, stopped once, nothing after", () => {
   assert.deepEqual(states, ["passed", "passed", "passed", "passed", "passed", "passed", "stopped"]);
   const early = lanes["aws_instance.app>internet:443"].stations.map((s) => `${s.gate}:${s.state}`);
   assert.deepEqual(early, ["Subnet:passed", "Route table:passed", "Default route:stopped",
-    "Gateway:unreached", "NAT subnet route:unreached", "NAT subnet NACL:unreached",
+    "Gateway:unreached", "Public IP address:unreached", "NAT subnet route:unreached", "NAT subnet NACL:unreached",
     "Security group:unreached", "NACL:unreached"]);
 });
 
@@ -30,7 +30,7 @@ test("every lane has one stop exactly when the trip is blocked", () => {
 
 test("station tables match the engine's check order", () => {
   assert.deepEqual(INTERNET_STATIONS.map(([gate]) => gate),
-    ["Subnet", "Route table", "Default route", "Gateway", "NAT subnet route", "NAT subnet NACL",
+    ["Subnet", "Route table", "Default route", "Gateway", "Public IP address", "NAT subnet route", "NAT subnet NACL",
       "Security group", "NACL"]);
   assert.deepEqual(PAIR_STATIONS.map(([gate]) => gate),
     ["Subnet", "Destination subnet", "Same VPC", "Security group", "NACL", "NACL (destination)",
@@ -53,6 +53,7 @@ test("stations name the AWS term, then the analogy", () => {
     ["Route table", "route table", "road signs"],
     ["Default route", "0.0.0.0/0 route", "road out of town"],
     ["Gateway", "internet gateway", "town gate"],
+    ["Public IP address", "public IP address", "return address"],
     ["NAT subnet route", "NAT subnet route", "exit booth's road out"],
     ["NAT subnet NACL", "NAT subnet network ACL", "exit booth's fence"],
     ["Security group", "security group", "turnstile"],
@@ -87,7 +88,7 @@ test("an internet-gateway trip skips the two NAT stations", () => {
 test("a stopped lane's later stations are unreached, never skipped", () => {
   const states = lanes["aws_instance.app>internet:443"].stations.map((s) => s.state);
   assert.ok(!states.includes("skipped"));
-  assert.deepEqual(states.slice(3), Array(5).fill("unreached"));
+  assert.deepEqual(states.slice(3), Array(6).fill("unreached"));
 });
 
 test("a NAT trip passes through both NAT stations", () => {
@@ -95,14 +96,17 @@ test("a NAT trip passes through both NAT stations", () => {
     "Security group", "NACL"].map((gate) => ({ gate, passed: true, detail: "ok" }));
   const nat = { ...scene, cars: [{ ...scene.cars.find((c) => c.destination === "internet"),
     id: "nat", blocked: null, reachable: true, checks }] };
-  assert.ok(boardLanes(nat)[0].stations.every((s) => s.state === "passed"));
+  for (const s of boardLanes(nat)[0].stations) {
+    // The NAT gateway uses its own address, so the server needs none.
+    assert.equal(s.state, s.gate === "Public IP address" ? "skipped" : "passed", s.gate);
+  }
 });
 
 test("the NAT stations are named", () => {
   assert.equal(stationFor("NAT subnet NACL").aws, "NAT subnet network ACL");
   assert.equal(stationFor("NAT subnet route").aws, "NAT subnet route");
-  assert.deepEqual(INTERNET_STATIONS.map(([gate]) => gate).slice(3, 7),
-    ["Gateway", "NAT subnet route", "NAT subnet NACL", "Security group"]);
+  assert.deepEqual(INTERNET_STATIONS.map(([gate]) => gate).slice(3, 8),
+    ["Gateway", "Public IP address", "NAT subnet route", "NAT subnet NACL", "Security group"]);
   assert.equal(GATE_STOP["NAT subnet route"], "natBooth");
   assert.equal(GATE_STOP["NAT subnet NACL"], "natBooth");
 });
@@ -111,4 +115,9 @@ test("stationName: sentence-cased AWS term, analogy in brackets", () => {
   assert.equal(stationName("Security group", "pair"), "Security group out (turnstile out)");
   assert.equal(stationName("Default route", "internet"), "0.0.0.0/0 route (road out of town)");
   assert.equal(stationName("Gateway", "internet"), "Internet gateway (town gate)");
+});
+
+test("a missing public address stops at the town gate", () => {
+  assert.equal(stationName("Public IP address", "internet"), "Public IP address (return address)");
+  assert.equal(GATE_STOP["Public IP address"], "cityGate");
 });
