@@ -37,7 +37,7 @@
           "text": "The VPC has an internet gateway"
         }
       ],
-      "hint": "Type this at the end of the code:\n\nresource \"aws_internet_gateway\" \"gate\" {\n  vpc_id = aws_vpc.town.id\n}\n",
+      "hint": "Type this on a new line at the very end, after the last `}`:\n\nresource \"aws_internet_gateway\" \"gate\" {\n  vpc_id = aws_vpc.town.id\n}\n",
       "solution": "3-gate.tf",
       "done": "The gate is there. The connection is still blocked, and that's expected: next, the road signs."
     },
@@ -55,7 +55,7 @@
           "text": "A route sends 0.0.0.0/0 to the gateway"
         }
       ],
-      "hint": "Type this at the end of the code:\n\nresource \"aws_route_table\" \"public\" {\n  vpc_id = aws_vpc.town.id\n\n  route {\n    cidr_block = \"0.0.0.0/0\"\n    gateway_id = aws_internet_gateway.gate.id\n  }\n}\n",
+      "hint": "Type this on a new line at the very end, after the last `}`:\n\nresource \"aws_route_table\" \"public\" {\n  vpc_id = aws_vpc.town.id\n\n  route {\n    cidr_block = \"0.0.0.0/0\"\n    gateway_id = aws_internet_gateway.gate.id\n  }\n}\n",
       "solution": "4-signs.tf",
       "done": "The road signs are up. One link is missing."
     },
@@ -76,9 +76,9 @@
           "text": "web → internet : 443 arrives"
         }
       ],
-      "hint": "Type this at the end of the code:\n\nresource \"aws_route_table_association\" \"public\" {\n  subnet_id      = aws_subnet.public.id\n  route_table_id = aws_route_table.public.id\n}\n",
+      "hint": "Type this on a new line at the very end, after the last `}`:\n\nresource \"aws_route_table_association\" \"public\" {\n  subnet_id      = aws_subnet.public.id\n  route_table_id = aws_route_table.public.id\n}\n",
       "solution": "5-link.tf",
-      "done": "Your server is online. A subnet with a route to an internet gateway is what AWS calls a public subnet."
+      "done": "Your server is online. It also needs a public address, and this subnet already gives it one. A subnet with a route to an internet gateway is what AWS calls a public subnet."
     },
     {
       "id": "challenge",
@@ -107,7 +107,7 @@
         }
       ],
       "start": "challenge.tf",
-      "hint": "Add an `ingress` block to `db_sg`. In `app_sg`, look at how the app lets the web server in, and do the same for the database.",
+      "hint": "Add an `ingress` block inside `db_sg`, before its closing `}`. In `app_sg`, look at how the app lets the web server in, and do the same for the database.",
       "solution": "challenge-solved.tf",
       "done": "Solved. The app gets in and the web server doesn't. Naming the app's security group is the usual way, because it still works when you add more app servers. web → db is still blocked, and that's the design working: not every ✕ is a mistake."
     }

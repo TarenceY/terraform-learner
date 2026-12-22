@@ -9,7 +9,7 @@ A goal is met only by what the engine works out, never by how the text looks:
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Callable
 
 from . import gates, reach
 from .model import Model, split_address
@@ -30,15 +30,32 @@ def _check(model: Model, goal: dict) -> dict[str, Any]:
     if kind == "trip":
         return _trip(model, goal)
     if kind == "has_gateway":
-        return _result(bool(_gateways(model, goal["vpc"])))
+        return _in_vpc(model, goal["vpc"], "aws_internet_gateway", "an internet gateway", lambda gateways: bool(gateways))
     if kind == "has_route":
-        tables = model.referrers(goal["vpc"], of_type="aws_route_table", via="vpc_id")
-        return _result(any(_leads_out(model, t, _gateways(model, goal["vpc"])) for t in tables))
+        gateways = _gateways(model, goal["vpc"])
+        return _in_vpc(
+            model, goal["vpc"], "aws_route_table", "a route table",
+            lambda tables: any(_leads_out(model, t, gateways) for t in tables),
+            "There's a route table, but none of its routes sends 0.0.0.0/0 to this VPC's internet gateway.",
+        )
     raise ValueError(f"unknown goal kind: {kind!r}")
 
 
 def _result(met: bool, note: str | None = None) -> dict[str, Any]:
     return {"met": met, "note": note}
+
+
+def _in_vpc(model: Model, vpc: str, type_: str, name: str, met: Callable[[list], bool], unmet: str | None = None) -> dict[str, Any]:
+    """Is there such a resource in the VPC? A near miss says what's wrong."""
+    if model.get(vpc) is None:
+        return _result(False, f"There's no VPC called {split_address(vpc)[2]} any more.")
+    found = model.referrers(vpc, of_type=type_, via="vpc_id")
+    if met(found):
+        return _result(True)
+    if found:
+        return _result(False, unmet)
+    elsewhere = bool(model.of_type(type_))
+    return _result(False, f"There's {name}, but its vpc_id doesn't point to this VPC." if elsewhere else None)
 
 
 def _trip(model: Model, goal: dict) -> dict[str, Any]:

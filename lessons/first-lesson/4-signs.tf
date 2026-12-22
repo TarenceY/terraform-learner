@@ -7,6 +7,9 @@ resource "aws_vpc" "town" {
 resource "aws_subnet" "public" {
   vpc_id     = aws_vpc.town.id
   cidr_block = "10.0.1.0/24"
+
+  # Servers here get a public address; AWS needs one to reach the internet
+  map_public_ip_on_launch = true
 }
 
 # The turnstile on the server's door: anything may leave, nothing may come in

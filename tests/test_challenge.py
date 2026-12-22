@@ -81,6 +81,21 @@ def test_a_missing_server_is_never_met(want):
     assert check_goals(model(START), [goal]) == [{"met": False, "note": "There's no server called gone any more."}]
 
 
+@pytest.mark.parametrize("text, goal, has_note", [
+    (START, 0, False),
+    (START + GATE_WITHOUT_VPC_ID, 0, True),
+    (START + GATE.replace("aws_vpc.town.id", '"aws_vpc.town.id"'), 0, True),
+    (START.replace("town", "city"), 0, True),
+    (START.replace("town", "city"), 1, True),
+    (START + GATE, 1, False),
+    (START + GATE + TABLE.replace("vpc_id = aws_vpc.town.id", 'vpc_id = "aws_vpc.town.id"'), 1, True),
+    (START + GATE + TABLE_WITHOUT_ROUTE, 1, True),
+    (START + GATE, 0, False),
+])
+def test_a_near_miss_says_why(text, goal, has_note):
+    assert bool(check_goals(model(text), GOALS)[goal]["note"]) == has_note
+
+
 def test_an_unknown_goal_kind_is_an_error():
     with pytest.raises(ValueError):
         check_goals(model(START), [{"kind": "nope"}])

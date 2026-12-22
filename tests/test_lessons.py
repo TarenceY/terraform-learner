@@ -56,6 +56,18 @@ def test_code_is_clean(path):
         assert word not in read(path)
 
 
+@pytest.mark.parametrize("path", sorted(FIRST.glob("*.tf")), ids=lambda p: p.name)
+def test_the_public_subnet_gives_out_public_addresses(path):
+    # AWS needs one to use an internet gateway; the engine doesn't check it yet.
+    model = model_from_files({"main.tf": read(path)}).model
+    assert model.get("aws_subnet.public").values.get("map_public_ip_on_launch") is True
+
+
+@pytest.mark.parametrize("step", [s for s in json.loads(read(FIRST / "lesson.json"))["steps"] if s["goals"]], ids=lambda s: s["id"])
+def test_hints_say_where_the_code_goes(step):
+    assert "`}`" in step["hint"]
+
+
 def challenge_goals():
     steps = json.loads(read(FIRST / "lesson.json"))["steps"]
     return next(s for s in steps if s["id"] == "challenge")["goals"]

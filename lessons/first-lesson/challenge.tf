@@ -77,6 +77,9 @@ resource "aws_internet_gateway" "gate" {
 resource "aws_subnet" "public" {
   vpc_id     = aws_vpc.main.id
   cidr_block = "10.0.1.0/24"
+
+  # Servers here get a public address; AWS needs one to reach the internet
+  map_public_ip_on_launch = true
 }
 
 resource "aws_subnet" "app" {
