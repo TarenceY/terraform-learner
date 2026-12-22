@@ -1,6 +1,6 @@
 # Public address, and the default route's own target
 
-Date: 2026-12-23. Status: waiting for the owner's OK.
+Date: 2026-12-23. Status: approved by the owner.
 
 ## Why
 
