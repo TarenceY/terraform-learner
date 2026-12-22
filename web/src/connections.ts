@@ -44,6 +44,7 @@ export function renderConnections(
   onSelect: (id: string) => void,
   onShowAll: () => void,
   onHover: (id: string | null) => void,
+  flipped: ReadonlySet<string> = new Set(), // rows to highlight briefly: their result just changed
 ): void {
   // A redraw destroys the focused button; remember which row had focus.
   const active = document.activeElement;
@@ -82,7 +83,7 @@ export function renderConnections(
 
   const body = node("tbody");
   for (const row of rows) {
-    const tr = node("tr", `${row.arrives ? "ok" : "blocked"}${row.id === selected ? " selected" : ""}`);
+    const tr = node("tr", `${row.arrives ? "ok" : "blocked"}${row.id === selected ? " selected" : ""}${flipped.has(row.id) ? " flipped" : ""}`);
     tr.addEventListener("click", () => onSelect(row.id));
 
     const button = node("button");

@@ -6,6 +6,7 @@
 // #<name>, with "Copy to edit" making it the draft on Your Terraform. On an
 // error the last good map stays on screen with a banner saying what's wrong.
 
+import { changeLine, nextFlips, type Flip } from "./changes.js";
 import { renderConnections } from "./connections.js";
 import { attachHoverCard } from "./card.js";
 import { createEditor } from "./editor.js";
@@ -85,6 +86,7 @@ const connectionsBody = ((): HTMLElement => {
   if (!found) throw new Error("missing #connections .connections-body");
   return found;
 })();
+const changes = $<HTMLElement>("changes");
 const status = $<HTMLDivElement>("status");
 const form = $<HTMLFormElement>("custom");
 const customSource = $<HTMLSelectElement>("custom-source");
@@ -102,6 +104,8 @@ let sceneProject: Project = {}; // the files that scene was built from (for code
 let view: View = { selected: null, filter: null, inspect: null, room: null, leftRoomFor: null };
 let hovered: string | null = null; // lane under the mouse or focus, previewed on the map
 let extraProbes: Probe[] = [];
+let flips: Flip[] = []; // what the "What changed" line says
+let justFlipped: ReadonlySet<string> = new Set(); // rows the next draw highlights, once
 let timer: number | undefined;
 let exampleName: Example | null = null; // the example shown (null on Your Terraform)
 // The project on show: the draft (Your Terraform) or the example, with the module
@@ -363,7 +367,9 @@ function drawAll(): void {
       // so a train that's running keeps going.
       if ((hovered ?? view.selected) !== drawnRoute) drawMap();
     },
+    justFlipped,
   );
+  justFlipped = new Set();
   renderPanel(panel, selectedCar(), current, sceneProject, view.inspect ? gateDetails(current, view.inspect) : null);
 }
 
@@ -720,6 +726,17 @@ function showNotes(current: Scene): void {
   notes.hidden = lines.length === 0;
 }
 
+// Says which connections flipped since the last good map. The line is written
+// for new flips (even in the same words) or new words, never for a run that
+// changed nothing, so a screen reader hears each change once.
+function showFlips(next: Flip[]): void {
+  const fresh = next.some((f) => !flips.includes(f)); // nextFlips keeps the old objects
+  flips = next;
+  if (fresh) justFlipped = new Set(flips.map((f) => f.id));
+  const line = changeLine(flips);
+  if (fresh || changes.textContent !== line) changes.textContent = line;
+}
+
 function runNow(): void {
   if (startCard) {
     startCard.hidden = !showStartCard(project);
@@ -729,6 +746,7 @@ function runNow(): void {
       sceneProject = {};
       view = { selected: null, filter: null, inspect: null, room: null, leftRoomFor: null };
       hovered = null;
+      showFlips([]);
       setBanner(null);
       notes.hidden = true;
       draw();
@@ -738,6 +756,7 @@ function runNow(): void {
   if (!engine) return;
   const result = engine.run(project, extraProbes);
   if (result.ok) {
+    showFlips(nextFlips(flips, scene, result.scene));
     scene = result.scene;
     sceneProject = project;
     view = reconcile(view, scene);
@@ -746,6 +765,7 @@ function runNow(): void {
     showNotes(scene);
     fillCustomForm(scene);
   } else {
+    if (!scene) showFlips([]);
     setBanner(errorMessage(result.error, scene !== null));
     // An import's skipped count still belongs on screen when the folder has no servers yet.
     notes.textContent = importNote ?? "";

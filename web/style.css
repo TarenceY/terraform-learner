@@ -411,6 +411,8 @@ svg.train-running .route .stop-mark { visibility: hidden; }
 /* --- connections (below the map): a table; scrolls inside the map column --- */
 .connections { flex: none; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
 .connections-body { padding: 2px 4px 8px; }
+.changes { margin: 2px 4px 8px; color: var(--text-strong); font-size: .85rem; }
+.changes:empty { margin: 0; }
 .add { font-size: .85rem; border-top: 1px solid var(--line); padding-top: 8px; }
 .add summary { cursor: pointer; color: var(--text-strong); font-weight: 600; }
 .add form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; }
@@ -432,6 +434,10 @@ svg.train-running .route .stop-mark { visibility: hidden; }
 .connections-table tbody tr { cursor: pointer; }
 .connections-table tbody tr:hover { background: var(--raised); }
 .connections-table tbody tr.selected { background: var(--raised); box-shadow: inset 3px 0 0 var(--accent); }
+/* a row whose result just changed: a fading band, or with reduced motion a still one until the next redraw */
+.connections-table tbody tr.flipped { animation: row-flip 2.4s ease-out; }
+@keyframes row-flip { from { background: var(--line-strong); } }
+@media (prefers-reduced-motion: reduce) { .connections-table tbody tr.flipped { animation: none; background: var(--raised); } }
 .connections-table td.conn-trip { padding: 0 8px; }
 .connections-table td.conn-trip button { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 28px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .connections-table .swatch { width: 10px; height: 10px; border-radius: 50%; background: var(--port); flex: none; }

@@ -115,7 +115,9 @@ the map and a connections table in the middle, and a panel on the right.
 - **The connections table** under the map has one row per connection: from,
   to, port and the verdict. Click a row, or reach it with Tab and press
   Enter, to select it. Escape deselects. **Add a connection** below the table
-  lets you try any pair of servers and a port.
+  lets you try any pair of servers and a port. After an edit, a **What
+  changed** line above the table says how many connections now arrive or are
+  now blocked, and their rows light up briefly.
 - **The panel** shows the selected connection: the verdict, then the checks
   the engine runs, in order: subnet (neighbourhood), route table (road
   signs), 0.0.0.0/0 route (road out of town), internet gateway (town gate),
