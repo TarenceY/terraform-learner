@@ -104,6 +104,20 @@ TOP_LEVEL_BLOCKS = frozenset({
     "variable",
 })
 
+# Which drawn types take a network rule written as a block, and which rules:
+# from the AWS provider's own schema, the same from v3 to v6. No other type in
+# SUPPORTED_TYPES takes one, at any depth.
+NETWORK_RULE_BLOCKS = {
+    "aws_security_group": frozenset({"ingress", "egress"}),
+    "aws_network_acl": frozenset({"ingress", "egress"}),
+    "aws_route_table": frozenset({"route"}),
+}
+_RULE_HOMES = {
+    "ingress": "an aws_security_group or an aws_network_acl",
+    "egress": "an aws_security_group or an aws_network_acl",
+    "route": "an aws_route_table",
+}
+
 _HEADER = re.compile(r'^\s*resource\s+"([^"]+)"\s+"([^"]+)"\s*\{')
 
 
@@ -169,7 +183,7 @@ def parse_hcl(text: str, file: str | None = None) -> dict[str, Any]:
 
 
 def parse_tf(text: str, file: str | None = None) -> tuple[dict[str, Any], HclError | None]:
-    """`parse_hcl`, plus the refusal for the first block in the wrong place
+    """`parse_hcl`, plus the refusal for the first thing in the wrong place
     (None when there isn't one). It is returned, not raised: a file in a
     folder no module calls is never read by Terraform, so it isn't refused."""
     import hcl2  # imported here so the rest of the engine runs without it
@@ -187,19 +201,21 @@ def parse_tf(text: str, file: str | None = None) -> tuple[dict[str, Any], HclErr
 
 
 # ---------------------------------------------------------------------------
-# blocks in the wrong place
+# blocks and attributes in the wrong place
 # ---------------------------------------------------------------------------
-def _child_blocks(tree: Any) -> list[Any]:
-    """The blocks written directly in a file's or a block's body."""
+def _children(tree: Any, *kinds: str) -> list[Any]:
+    """The "block"s or "attribute"s written directly in a file's or a block's
+    body, in order."""
     return [
-        block
+        child
         for body in tree.children if getattr(body, "data", None) == "body"
-        for block in body.children if getattr(block, "data", None) == "block"
+        for child in body.children if getattr(child, "data", None) in kinds
     ]
 
 
 def _block_header(block: Any) -> list[str]:
-    """A block's type and labels as written: `['resource', '"aws_vpc"', '"v"']`."""
+    """A block's type and labels as written: `['resource', '"aws_vpc"', '"v"']`.
+    For an attribute, just its name."""
     return [
         "".join(str(token) for token in part.scan_values(lambda _: True))
         for part in block.children if getattr(part, "data", None) in ("identifier", "string")
@@ -207,16 +223,24 @@ def _block_header(block: Any) -> list[str]:
 
 
 def _misplaced_block(tree: Any, file: str | None) -> HclError | None:
-    """The refusal for the first block that Terraform wouldn't accept where it
-    is written: an unknown top-level block, or a top-level block inside
-    another one.
+    """The refusal for the first thing that Terraform wouldn't accept where it
+    is written: an attribute outside every block, an unknown top-level block,
+    a top-level block inside another one, or a network rule inside a drawn
+    resource that doesn't take it.
 
-    Inside a block, only a header with labels counts. Providers can't define
+    For a top-level block inside another one, only a header with labels counts. Providers can't define
     nested blocks with labels, but they can use the bare names: a Kubernetes
     autoscaler has a real `resource { }` block."""
-    for top in _child_blocks(tree):
+    for top in _children(tree, "block", "attribute"):
         header = _block_header(top)
         written = " ".join(header)
+        if top.data == "attribute":
+            return HclError(
+                "unsupported",
+                f"`{written}` is set outside every block, so it doesn't belong to anything. "
+                "Move it inside the block it's for.",
+                line=top.meta.line, file=file,
+            )
         if header[0] not in TOP_LEVEL_BLOCKS:
             return HclError(
                 "unsupported",
@@ -224,9 +248,11 @@ def _misplaced_block(tree: Any, file: str | None) -> HclError | None:
                 "or move it inside the resource it belongs to.",
                 line=top.meta.line, file=file,
             )
-        inside = _child_blocks(top)
+        type_ = _unquote(header[1]) if header[0] == "resource" and len(header) > 1 else None
+        takes = NETWORK_RULE_BLOCKS.get(type_, frozenset())
+        inside = [(block, True) for block in _children(top, "block")]
         while inside:
-            block = inside.pop(0)
+            block, direct = inside.pop(0)
             inner = _block_header(block)
             scoped_data = header[0] == "check" and inner[0] == "data"  # the one that is allowed
             if inner[0] in TOP_LEVEL_BLOCKS and len(inner) > 1 and not scoped_data:
@@ -236,7 +262,14 @@ def _misplaced_block(tree: Any, file: str | None) -> HclError | None:
                     f"Move it below the closing }} of `{written}`.",
                     line=block.meta.line, file=file,
                 )
-            inside = _child_blocks(block) + inside
+            if type_ in SUPPORTED_TYPES and inner[0] in _RULE_HOMES and not (direct and inner[0] in takes):
+                return HclError(
+                    "unsupported",
+                    f"`{inner[0]}` is written inside `{written}`, but it can't go there. "
+                    f"It has to sit directly inside {_RULE_HOMES[inner[0]]}.",
+                    line=block.meta.line, file=file,
+                )
+            inside = [(b, False) for b in _children(block, "block")] + inside
     return None
 
 

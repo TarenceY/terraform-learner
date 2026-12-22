@@ -1,13 +1,14 @@
 """A block written in the wrong place is refused, naming it, its file and its
-line, instead of being ignored: a `resource` inside another block, or a
-top-level block Terraform doesn't have."""
+line, instead of being ignored: a `resource` inside another block, a
+top-level block Terraform doesn't have, or a network rule inside a resource
+that doesn't take one. So is an attribute outside every block."""
 
 import json
 
 import pytest
 
 from tfsandbox import web
-from tfsandbox.hcl import HclError
+from tfsandbox.hcl import SUPPORTED_TYPES, HclError
 from tfsandbox.unfold import model_from_files
 
 SERVER = 'resource "aws_instance" "app" {\n  ami           = "ami-1"\n  instance_type = "t3.micro"\n'
@@ -93,6 +94,77 @@ def test_folder_nothing_calls_is_still_left_alone():
     model_from_files({"main.tf": WHOLE, "old/net.tf": "ingress {\n}\n"})
 
 
+# ---- attributes outside every block ----
+
+@pytest.mark.parametrize("value", ['"x"', "aws_subnet.a.id", "[\n  1,\n]", "{ a = 1 }", "<<EOT\nhi\nEOT"])
+def test_attribute_outside_every_block_is_refused(value):
+    e = _refusal({"main.tf": f"{WHOLE}\nsubnet_id = {value}\n"})
+    assert "`subnet_id`" in e.message
+    assert (e.file, e.line, e.module, e.address) == ("main.tf", 6, "", None)
+
+
+def test_the_page_gets_the_attribute_refusal():
+    out = json.loads(web.run(json.dumps({"main.tf": 'subnet_id = "x"\n' + WHOLE})))
+    assert out["ok"] is False
+    assert (out["error"]["kind"], out["error"]["file"], out["error"]["line"]) == ("unsupported", "main.tf", 1)
+
+
+@pytest.mark.parametrize("text, line", [
+    ('a = 1\ningress {\n}\n', 1),
+    ('ingress {\n}\na = 1\n', 1),
+    (SERVER + GATE + "}\na = 1\n", 4),
+])
+def test_first_mistake_wins_whether_attribute_or_block(text, line):
+    assert _refusal({"main.tf": text}).line == line
+
+
+def test_attribute_outside_every_block_in_a_called_module_names_its_file():
+    e = _refusal({"main.tf": 'module "m" {\n  source = "./m"\n}\n' + WHOLE, "m/net.tf": "\na = 1\n"})
+    assert (e.file, e.line, e.module) == ("m/net.tf", 2, "m")
+
+
+@pytest.mark.parametrize("path", ["terraform.tfvars", "net.auto.tfvars"])
+def test_tfvars_attributes_go_through(path):
+    model_from_files({"main.tf": WHOLE + 'variable "a" {\n}\n', path: 'a = "x"\n'})
+
+
+# ---- network rules inside a resource that doesn't take them ----
+
+# From the AWS provider's own schema, the same in 3.76, 4.67, 5.100 and 6.75.
+TAKES = {
+    ("aws_security_group", "ingress"), ("aws_security_group", "egress"),
+    ("aws_network_acl", "ingress"), ("aws_network_acl", "egress"),
+    ("aws_route_table", "route"),
+}
+EVERY_PAIR = [(t, rule) for t in sorted(SUPPORTED_TYPES) for rule in ("ingress", "egress", "route")]
+
+
+@pytest.mark.parametrize("type_, rule", [p for p in EVERY_PAIR if p not in TAKES])
+def test_network_rule_in_a_type_that_does_not_take_it_is_refused(type_, rule):
+    e = _refusal({"main.tf": f'resource "{type_}" "r" {{\n  {rule} {{\n    from_port = 80\n  }}\n}}\n'})
+    assert f"`{rule}`" in e.message and f'resource "{type_}" "r"' in e.message
+    assert (e.file, e.line) == ("main.tf", 2)
+
+
+def test_the_page_gets_the_network_rule_refusal():
+    out = json.loads(web.run(json.dumps({"main.tf": SERVER + "  ingress {\n    from_port = 80\n  }\n}\n"})))
+    assert out["ok"] is False
+    assert (out["error"]["kind"], out["error"]["file"], out["error"]["line"]) == ("unsupported", "main.tf", 4)
+
+
+@pytest.mark.parametrize("head", [
+    'resource "aws_security_group" "g" {\n  ingress {',
+    'resource "aws_instance" "i" {\n  root_block_device {',
+])
+def test_network_rule_nested_inside_another_block_is_refused(head):
+    e = _refusal({"main.tf": head + "\n    egress {\n    }\n  }\n}\n"})
+    assert "`egress`" in e.message and e.line == 3
+
+
+def test_network_rule_in_a_resource_with_bare_labels_is_refused():
+    assert _refusal({"main.tf": "resource aws_instance i {\n  route {\n  }\n}\n"}).line == 2
+
+
 # ---- what must keep going through ----
 
 @pytest.mark.parametrize("block", [
@@ -128,3 +200,21 @@ def test_a_providers_own_unlabelled_resource_block_goes_through():
     # kubernetes_horizontal_pod_autoscaler_v2 really has one.
     model_from_files({"main.tf": WHOLE + 'resource "kubernetes_horizontal_pod_autoscaler_v2" "h" {\n  spec {\n'
                       '    metric {\n      type = "Resource"\n      resource {\n        name = "cpu"\n      }\n    }\n  }\n}\n'})
+
+
+@pytest.mark.parametrize("type_, rule", sorted(TAKES))
+def test_network_rule_where_it_belongs_goes_through(type_, rule):
+    model_from_files({"main.tf": f'{WHOLE}resource "{type_}" "r" {{\n  {rule} {{\n  }}\n}}\n'})
+
+
+@pytest.mark.parametrize("type_, rule", [
+    ("aws_appmesh_route", "route"),  # not drawn, so its blocks aren't ours to judge
+    ("google_compute_firewall", "ingress"),
+])
+def test_network_rule_in_a_type_that_is_not_drawn_goes_through(type_, rule):
+    model_from_files({"main.tf": f'{WHOLE}resource "{type_}" "r" {{\n  {rule} {{\n  }}\n}}\n'})
+
+
+def test_an_instances_own_blocks_go_through():
+    blocks = ("root_block_device", "ebs_block_device", "metadata_options", "credit_specification", "timeouts")
+    model_from_files({"main.tf": SERVER + "".join(f"  {b} {{\n  }}\n" for b in blocks) + "}\n"})

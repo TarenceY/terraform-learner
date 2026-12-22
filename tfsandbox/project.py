@@ -18,7 +18,7 @@ _SKIPPED_DIRS = (".terraform", ".git")
 class ModuleSource:
     dir: str
     docs: list[tuple[str, dict]] = field(default_factory=list)
-    misplaced: HclError | None = None  # its first block in the wrong place
+    misplaced: HclError | None = None  # the first thing in it that is in the wrong place
 
 
 @dataclass
