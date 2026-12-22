@@ -3,14 +3,14 @@
 // call the page needs: Terraform text in, scene JSON out. The pasted text
 // stays in the page; the only network fetches are Pyodide's CDN and PyPI.
 
-import type { EngineResult, Probe, Project } from "./types.js";
+import type { EngineResult, Goal, Probe, Project } from "./types.js";
 import { versioned } from "./version.js";
 
 export const PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
 export const PY_PACKAGES = ["python-hcl2==8.2.0", "lark==1.3.1"];
 
 export interface Engine {
-  run(project: Project, extraProbes?: Probe[]): EngineResult;
+  run(project: Project, extraProbes?: Probe[], goals?: Goal[]): EngineResult;
 }
 
 // Minimal shape of the Pyodide API used here.
@@ -52,8 +52,8 @@ export async function loadEngine(onStatus: (msg: string) => void): Promise<Engin
 
   onStatus("Ready");
   return {
-    run(project: Project, extraProbes: Probe[] = []): EngineResult {
-      return JSON.parse(pyRun(JSON.stringify(project), JSON.stringify(extraProbes))) as EngineResult;
+    run(project: Project, extraProbes: Probe[] = [], goals: Goal[] = []): EngineResult {
+      return JSON.parse(pyRun(JSON.stringify(project), JSON.stringify(extraProbes), JSON.stringify(goals))) as EngineResult;
     },
   };
 }
