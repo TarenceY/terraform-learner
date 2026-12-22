@@ -1,11 +1,13 @@
 """The one function the browser page calls (through Pyodide).
 
-    run(files_json, extra_probes_json) -> JSON string
+    run(files_json, extra_probes_json, goals_json) -> JSON string
 
 It always returns JSON and never raises, so the page has exactly one shape
 to handle:
 
     {"ok": true,  "scene": {...}}                       -- see scene.py
+                                                        (and "goals": [...] when
+                                                        goals were given: challenge.py)
     {"ok": false, "error": {"kind", "message", "line", "address", "file"}}
 
 `kind` is "parse" or "unsupported" (from the HCL adapter), "empty" (no
@@ -16,6 +18,7 @@ from __future__ import annotations
 
 import json
 
+from .challenge import check_goals, goal_probes
 from .hcl import HclError
 from .unfold import model_from_files
 from .scene import build_scene
@@ -29,7 +32,7 @@ def _error(
     )
 
 
-def run(files_json: str, extra_probes_json: str = "[]") -> str:
+def run(files_json: str, extra_probes_json: str = "[]", goals_json: str = "[]") -> str:
     try:
         extra_probes = json.loads(extra_probes_json or "[]")
         if not isinstance(extra_probes, list):
@@ -40,8 +43,11 @@ def run(files_json: str, extra_probes_json: str = "[]") -> str:
         result = model_from_files(files)
         if not result.model.of_type("aws_instance"):
             return _error("empty", "No servers yet. Add an aws_instance to see its connections.")
-        scene = build_scene(result, extra_probes)
-        return json.dumps({"ok": True, "scene": scene})
+        goals = json.loads(goals_json or "[]")
+        out = {"ok": True, "scene": build_scene(result, goal_probes(goals) + extra_probes)}
+        if goals:
+            out["goals"] = check_goals(result.model, goals)
+        return json.dumps(out)
     except HclError as e:
         return _error(e.kind, e.message, e.line, e.address, e.file)
     except Exception as e:  # never let an exception escape into the page

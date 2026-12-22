@@ -97,3 +97,20 @@ def test_stop_lines_name_the_file():
     out = json.loads(run(json.dumps(example_files("three-tier-modules"))))
     car = next(c for c in out["scene"]["cars"] if c["blocked"])
     assert car["blocked"]["lines"]["file"] == "modules/web/main.tf"
+
+
+def test_run_checks_goals():
+    goal = {"kind": "trip", "source": "aws_instance.web", "destination": "aws_instance.db", "port": 5432, "want": "blocked"}
+    out = json.loads(run(json.dumps({"main.tf": three_tier_text}), "[]", json.dumps([goal])))
+    assert out["goals"] == [{"met": True, "note": None}]
+    assert out["scene"]["cars"][0]["id"] == "aws_instance.web>aws_instance.db:5432"
+
+
+def test_run_without_goals_has_no_goals_key():
+    assert "goals" not in json.loads(run_text(three_tier_text))
+
+
+def test_a_probe_for_a_deleted_server_is_skipped():
+    probe = json.dumps([{"source": "aws_instance.gone", "destination": "internet", "port": 443}])
+    out = json.loads(run_text(three_tier_text, probe))
+    assert out["ok"] and all(c["source"] != "aws_instance.gone" for c in out["scene"]["cars"])
