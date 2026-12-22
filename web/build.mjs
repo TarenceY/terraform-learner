@@ -1,6 +1,6 @@
 // After `tsc` has written dist/js, copy everything else the static page
 // needs into dist/: the Python engine (plus a manifest the loader reads),
-// the example configs, the Examples and Your Terraform pages filled in from page.html.
+// the example configs, the lessons, and the Learn, Examples and Your Terraform pages filled in from page.html.
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,7 +16,7 @@ const web = dirname(fileURLToPath(import.meta.url));
 const repo = join(web, "..");
 const dist = join(web, "dist");
 
-const PY_MODULES = ["__init__", "model", "gates", "rules", "reach", "expr", "project", "unfold", "routes", "hcl", "scene", "describe", "web"];
+const PY_MODULES = ["__init__", "model", "gates", "rules", "reach", "expr", "project", "unfold", "routes", "hcl", "scene", "describe", "challenge", "web"];
 
 function copy(from, to) {
   mkdirSync(dirname(to), { recursive: true });
@@ -40,6 +40,9 @@ for (const ex of EXAMPLES) {
   for (const file of files) copy(join(from, file), join(dist, "examples", ex, file));
   writeFileSync(join(dist, "examples", ex, "files.json"), JSON.stringify(files) + "\n");
 }
+
+// The lessons: words and goals in lesson.json, code in .tf files.
+for (const file of relativeFiles(join(repo, "lessons"))) copy(join(repo, "lessons", file), join(dist, "lessons", file));
 
 copy(join(web, "style.css"), join(dist, "style.css"));
 
@@ -76,7 +79,7 @@ function filesUnder(dir, prefix = "") {
 const version = buildVersion(filesUnder(dist));
 
 // Stamp the modules' imports of each other, then the pages: Home (with the
-// three-tier map drawn as its picture), Examples and Your Terraform.
+// three-tier map drawn as its picture), Learn, Examples and Your Terraform.
 const jsDir = join(dist, "js");
 for (const file of readdirSync(jsDir).filter((f) => f.endsWith(".js"))) {
   const path = join(jsDir, file);

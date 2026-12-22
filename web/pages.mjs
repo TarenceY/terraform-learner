@@ -1,4 +1,4 @@
-// The pages are filled in from templates: Examples and Your Terraform from
+// The pages are filled in from templates: Learn, Examples and Your Terraform from
 // page.html, Home from home.html.
 
 // `version` stamps the stylesheet and script links (see stamp.mjs); `values`
@@ -13,6 +13,7 @@ export function renderPage(template, version = "dev", values = {}) {
 
 const NAV = [
   ["home", "index.html", "Home"],
+  ["learn", "learn.html", "Learn"],
   ["examples", "examples.html", "Examples"],
   ["yours", "explore.html", "Your Terraform"],
 ];
@@ -46,16 +47,21 @@ const TOOLS_ROW = `<div id="editor-tools" class="editor-tools">
         <input type="file" id="import-input" webkitdirectory multiple hidden>
       </div>`;
 
-// Both explorer pages from page.html: Your Terraform (explore.html) and Examples.
+// The three pages with a map, from page.html: Learn, Your Terraform (explore.html) and Examples.
 export function explorerPages(template, version, examples) {
   return {
+    "learn.html": renderPage(template, version, {
+      PAGE: "learn", TITLE: "Learn · CloudVane: see where your traffic stops",
+      NAV: navHtml("learn"), PICKER: "", START_CARD: "", TOOLS: "",
+      LESSON: '<section id="lesson" class="lesson" aria-label="Lesson"></section>',
+    }),
     "explore.html": renderPage(template, version, {
       PAGE: "yours", TITLE: "Your Terraform · CloudVane: see where your traffic stops",
-      NAV: navHtml("yours"), PICKER: "", START_CARD, TOOLS: TOOLS_ROW,
+      NAV: navHtml("yours"), PICKER: "", START_CARD, TOOLS: TOOLS_ROW, LESSON: "",
     }),
     "examples.html": renderPage(template, version, {
       PAGE: "examples", TITLE: "Examples · CloudVane: see where your traffic stops",
-      NAV: navHtml("examples"), PICKER: pickerHtml(examples), START_CARD: "", TOOLS: "",
+      NAV: navHtml("examples"), PICKER: pickerHtml(examples), START_CARD: "", TOOLS: "", LESSON: "",
     }),
   };
 }

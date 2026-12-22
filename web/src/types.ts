@@ -131,6 +131,17 @@ export interface EngineError {
   file: string | null;
 }
 
-export type EngineResult = { ok: true; scene: Scene } | { ok: false; error: EngineError };
+/** Something a lesson step asks for, checked by the engine (challenge.py). */
+export type Goal = { text: string } & (
+  | { kind: "trip"; source: string; destination: string; port: number; want: "arrives" | "blocked" }
+  | { kind: "has_gateway" | "has_route"; vpc: string }
+);
+
+export interface GoalResult {
+  met: boolean;
+  note: string | null;
+}
+
+export type EngineResult = { ok: true; scene: Scene; goals?: GoalResult[] } | { ok: false; error: EngineError };
 
 export type Probe = { source: string; destination: string; port: number };

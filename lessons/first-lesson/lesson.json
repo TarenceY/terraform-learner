@@ -1,0 +1,115 @@
+{
+  "title": "Get your server online",
+  "steps": [
+    {
+      "id": "meet",
+      "title": "Meet the town",
+      "text": [
+        "This is Terraform: a text file that describes what you want in AWS. Each block starting with `resource` describes one thing.",
+        "This file has four: a VPC (town), a subnet (neighbourhood), a security group (turnstile) and an EC2 instance (building), which is a server.",
+        "Find each one on the map. Nothing here is real, so you can't break anything."
+      ],
+      "goals": [],
+      "start": "start.tf"
+    },
+    {
+      "id": "blocked",
+      "title": "Why can't it get out?",
+      "text": [
+        "Your server wants to reach the internet on port 443, the port websites use. The ✕ shows where it stops.",
+        "AWS checks a connection one step at a time and stops at the first \"no\". The checks are listed next to the map.",
+        "This one stops at the route table (road signs): nothing tells traffic how to leave town. You'll fix that in three small steps."
+      ],
+      "goals": [],
+      "select": "aws_instance.web>internet:443"
+    },
+    {
+      "id": "gate",
+      "title": "Build the town gate",
+      "text": [
+        "A VPC is closed until you add an internet gateway (town gate). Add one at the end of the code.",
+        "`vpc_id` says which VPC it belongs to."
+      ],
+      "goals": [
+        {
+          "kind": "has_gateway",
+          "vpc": "aws_vpc.town",
+          "text": "The VPC has an internet gateway"
+        }
+      ],
+      "hint": "Type this on a new line at the very end, after the last `}`:\n\nresource \"aws_internet_gateway\" \"gate\" {\n  vpc_id = aws_vpc.town.id\n}\n",
+      "solution": "3-gate.tf",
+      "done": "The gate is there. The connection is still blocked, and that's expected: next, the road signs."
+    },
+    {
+      "id": "signs",
+      "title": "Put up road signs",
+      "text": [
+        "You have a gate, but the connection is still blocked. Nothing sends traffic to it yet.",
+        "Add a route table (road signs) with one route. `0.0.0.0/0` means \"anywhere on the internet\", and `gateway_id` points at your gate."
+      ],
+      "goals": [
+        {
+          "kind": "has_route",
+          "vpc": "aws_vpc.town",
+          "text": "A route sends 0.0.0.0/0 to the gateway"
+        }
+      ],
+      "hint": "Type this on a new line at the very end, after the last `}`:\n\nresource \"aws_route_table\" \"public\" {\n  vpc_id = aws_vpc.town.id\n\n  route {\n    cidr_block = \"0.0.0.0/0\"\n    gateway_id = aws_internet_gateway.gate.id\n  }\n}\n",
+      "solution": "4-signs.tf",
+      "done": "The road signs are up. One link is missing."
+    },
+    {
+      "id": "link",
+      "title": "Link them",
+      "text": [
+        "It's still blocked. The road signs exist, but no neighbourhood uses them.",
+        "Add an association. It links your subnet to your route table."
+      ],
+      "goals": [
+        {
+          "kind": "trip",
+          "source": "aws_instance.web",
+          "destination": "internet",
+          "port": 443,
+          "want": "arrives",
+          "text": "web → internet : 443 arrives"
+        }
+      ],
+      "hint": "Type this on a new line at the very end, after the last `}`:\n\nresource \"aws_route_table_association\" \"public\" {\n  subnet_id      = aws_subnet.public.id\n  route_table_id = aws_route_table.public.id\n}\n",
+      "solution": "5-link.tf",
+      "done": "Your server is online. It also needs a public address, and this subnet already gives it one. A subnet with a route to an internet gateway is what AWS calls a public subnet."
+    },
+    {
+      "id": "challenge",
+      "title": "Challenge: let the app in, keep the web out",
+      "text": [
+        "This town has three servers. The app needs the database on port 5432, but the database lets nobody in.",
+        "Let the app in. The web server must stay blocked: it faces the internet, so it should never reach the database directly.",
+        "Change `aws_security_group.db_sg`."
+      ],
+      "goals": [
+        {
+          "kind": "trip",
+          "source": "aws_instance.app",
+          "destination": "aws_instance.db",
+          "port": 5432,
+          "want": "arrives",
+          "text": "app → db : 5432 arrives"
+        },
+        {
+          "kind": "trip",
+          "source": "aws_instance.web",
+          "destination": "aws_instance.db",
+          "port": 5432,
+          "want": "blocked",
+          "text": "web → db : 5432 stays blocked"
+        }
+      ],
+      "start": "challenge.tf",
+      "hint": "Add an `ingress` block inside `db_sg`, before its closing `}`. In `app_sg`, look at how the app lets the web server in, and do the same for the database.",
+      "solution": "challenge-solved.tf",
+      "done": "Solved. The app gets in and the web server doesn't. Naming the app's security group is the usual way, because it still works when you add more app servers. web → db is still blocked, and that's the design working: not every ✕ is a mistake."
+    }
+  ]
+}

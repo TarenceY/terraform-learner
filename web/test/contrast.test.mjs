@@ -364,11 +364,11 @@ test("the header's logo is 32px tall with clear space round it", () => {
   assert.ok(pad && Number(pad[2] ?? pad[1]) >= capital, `at least ${capital}px beside the logo`);
   const gap = (rule) => Number(rule.match(/(?:^|[;\s])gap:\s*(\d+)px/)?.[1]);
   assert.ok(gap(base) >= capital, `header gap ${gap(base)} >= ${capital}`);
-  const narrow = css.match(/body\.home-body header\s*\{([^}]*)\}/)[1];
-  assert.ok(gap(narrow) >= capital, `narrow Home gap ${gap(narrow)} >= ${capital}`);
+  const narrow = css.match(/@media \(max-width: 600px\)\s*\{[\s\S]*?\n  header\s*\{([^}]*)\}/)[1];
+  assert.ok(gap(narrow) >= capital, `narrow gap ${gap(narrow)} >= ${capital}`);
   for (const side of ["left", "right"]) {
     const v = Number(narrow.match(new RegExp(`padding-${side}:\\s*(\\d+)px`))?.[1]);
-    assert.ok(v >= capital, `narrow Home padding-${side} ${v} >= ${capital}`);
+    assert.ok(v >= capital, `narrow padding-${side} ${v} >= ${capital}`);
   }
 });
 

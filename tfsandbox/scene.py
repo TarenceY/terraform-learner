@@ -216,7 +216,8 @@ def build_scene(
     probes: list[tuple[str, str, int]] = []
     for p in extra_probes or []:
         probe = (str(p["source"]), str(p["destination"]), int(p["port"]))
-        if probe not in probes:
+        # A server can be deleted after a connection to it was added.
+        if probe not in probes and all(end == INTERNET or model.get(end) for end in probe[:2]):
             probes.append(probe)
     for probe in probes_for(model):
         if probe not in probes:

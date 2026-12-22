@@ -6,7 +6,7 @@ import type { Project } from "./types.js";
 
 export const EXAMPLES = ["three-tier", "guarded-db", "nacl-trap", "broken-net", "three-tier-modules"] as const;
 export type Example = (typeof EXAMPLES)[number];
-export type Page = "yours" | "examples";
+export type Page = "yours" | "examples" | "learn";
 export const DEFAULT_EXAMPLE: Example = "three-tier";
 // Unchanged from the old "Your Terraform" page, so today's drafts survive.
 // The project is stored as JSON under its own key; the old text draft is still read.
