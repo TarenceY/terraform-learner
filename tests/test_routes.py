@@ -406,6 +406,8 @@ def test_plan_path_inline_replan_with_state_ids_still_passes():
                  table_exprs={"route": [{"cidr_block": {"constant_value": "0.0.0.0/0"},
                                           "gateway_id": {"references": ["aws_internet_gateway.igw.id",
                                                                         "aws_internet_gateway.igw"]}}]})
+    igw = next(r for r in plan["planned_values"]["root_module"]["resources"] if r["type"] == "aws_internet_gateway")
+    igw["values"]["id"] = "igw-0abc"  # already created, so state knows its id
     model = from_plan_dict(plan)
     gate, kind = gates.gate_gateway(model, model.get("aws_route_table.rt"))
     assert gate.passed and kind == "two-way"

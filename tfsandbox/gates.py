@@ -197,28 +197,24 @@ def gate_default_route(model: Model, route_table: Resource) -> tuple[Gate, dict[
 # ---------------------------------------------------------------------------
 # GATE 4 -- what kind of door does that route lead to?
 #
-# The gateway's id is unknown pre-apply, so this reads the *reference* on
-# the route table's `route` attribute rather than any value.
+# The gateway's id is unknown pre-apply, so the route's own gateway_id /
+# nat_gateway_id holds the gateway's address instead: the HCL reader puts it
+# there, and for a plan, routes.py does.
 # ---------------------------------------------------------------------------
 def default_route_target(model: Model, route_table: Resource) -> str | None:
-    """Where the 0.0.0.0/0 route itself points. The route's own gateway_id /
-    nat_gateway_id is read when it names a gateway. A target that is a literal
-    id (not a modelled gateway) means no usable gateway: None, never another
-    route's gateway. Only when the route carries no target value at all (a
-    plan leaves unknowns out), or the table is a plan-path inline table whose
-    values are real ids read back from state, is the table's first reference
-    used."""
-    default = _default_route_dict(route_table)
-    if default is not None:
-        for key, value in default.items():
-            if key.endswith("_id") and isinstance(value, str) and (
-                is_type(value, "aws_internet_gateway") or is_type(value, "aws_nat_gateway")
-            ):
-                return value
-        from_state = route_table.address in model.plan_inline_tables
-        if not from_state and _literal_target(default):
-            return None
-    return model.ref(route_table.address, "route")
+    """The gateway the 0.0.0.0/0 route names itself, or None. A gateway that
+    another route in the table uses never counts, nor does an internet gateway
+    in nat_gateway_id. A NAT gateway in gateway_id does: AWS accepts it."""
+    default = _default_route_dict(route_table) or {}
+    targets = [(k, v) for k, v in default.items() if k.endswith("_id") and isinstance(v, str) and v]
+    if len(targets) != 1:
+        return None  # a route has exactly one target
+    attr, target = targets[0]
+    if target not in route_table.refs.get("route", ()):
+        return None  # an id or a name typed as text, not a reference
+    fits = is_type(target, "aws_nat_gateway") and attr in ("gateway_id", "nat_gateway_id")
+    fits = fits or (is_type(target, "aws_internet_gateway") and attr == "gateway_id")
+    return target if fits else None
 
 
 def _default_route_dict(route_table: Resource) -> dict[str, Any] | None:
@@ -226,15 +222,15 @@ def _default_route_dict(route_table: Resource) -> dict[str, Any] | None:
     return next((r for r in routes if isinstance(r, dict) and r.get("cidr_block") == INTERNET), None)
 
 
-def _literal_target(default: dict[str, Any]) -> str | None:
-    """The literal id a 0.0.0.0/0 route carries as its target, if any."""
+def _written_target(default: dict[str, Any]) -> str | None:
+    """What a 0.0.0.0/0 route carries as its target, usable or not."""
     return next((v for k, v in default.items() if k.endswith("_id") and isinstance(v, str) and v), None)
 
 
 def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]:
     target = default_route_target(model, route_table)
     default = _default_route_dict(route_table)
-    shown = target or (_literal_target(default) if default else None)
+    shown = target or (_written_target(default) if default else None)
 
     if target and is_type(target, "aws_internet_gateway"):
         return (
@@ -264,12 +260,18 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
             "outbound-only",
         )
 
+    fix = f"Point the 0.0.0.0/0 route on {route_table.address} at an aws_internet_gateway or aws_nat_gateway."
+    if default and is_type(default.get("nat_gateway_id") or "", "aws_internet_gateway"):
+        fix = (
+            f"An internet gateway goes in gateway_id, not nat_gateway_id. Change it in "
+            f"the 0.0.0.0/0 route on {route_table.address}."
+        )
     return (
         Gate(
             "Gateway",
             False,
             f"The 0.0.0.0/0 route doesn't point at a usable gateway ({shown or 'nothing'})",
-            fix=f"Point the 0.0.0.0/0 route on {route_table.address} at an aws_internet_gateway or aws_nat_gateway.",
+            fix=fix,
             subject=route_table.address,
         ),
         None,

@@ -90,7 +90,7 @@ def _public_net(ingress, egress, extra=None):
         "aws_internet_gateway.igw": ({}, {"vpc_id": ["aws_vpc.v"]}),
         "aws_subnet.s": ({"cidr_block": "10.0.1.0/24"}, {"vpc_id": ["aws_vpc.v"]}),
         "aws_route_table.rt": (
-            {"route": [{"cidr_block": "0.0.0.0/0"}]},
+            {"route": [{"cidr_block": "0.0.0.0/0", "gateway_id": "aws_internet_gateway.igw"}]},
             {"vpc_id": ["aws_vpc.v"], "route": ["aws_internet_gateway.igw"]},
         ),
         "aws_route_table_association.a": (
