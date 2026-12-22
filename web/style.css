@@ -133,6 +133,39 @@ main.code-hidden .editor { display: none; }
 /* the block that stops the selected connection: a red band, red left edge */
 .editor-body .cm-blocked { background: rgba(224, 106, 106, .18); box-shadow: inset 3px 0 0 var(--stopped); }
 
+/* --- Learn: the lesson sits above its code, and scrolls when it's long --- */
+.lesson { flex: none; max-height: 50%; overflow-y: auto; padding: 14px 16px; border-bottom: 1px solid var(--line-strong); font-size: .9rem; line-height: 1.5; }
+.lesson p { margin: 0 0 10px; }
+.lesson .lesson-label { margin-bottom: 4px; color: var(--accent); font-size: .78rem; }
+.lesson h2 { margin: 0 0 8px; color: var(--text-strong); font-size: 1.15rem; font-weight: 600; line-height: 1.25; }
+.lesson h2:focus { outline: none; }
+.lesson code, .lesson pre { font-family: var(--mono); font-size: .8rem; color: var(--text-strong); }
+.lesson pre { margin: 0 0 4px; padding: 8px 10px; overflow-x: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; line-height: 1.5; }
+.lesson-goals { list-style: none; margin: 0 0 10px; padding: 0; }
+.lesson-goals:empty, .lesson-done:empty { display: none; }
+.lesson-goals li { padding: 3px 0; color: var(--text-strong); }
+.lesson-goals .goal-state { color: var(--text-dim); font-size: .8rem; }
+.lesson-goals .goal-note:not(:empty) { display: block; padding-left: 1.4em; color: var(--text); font-size: .82rem; }
+.lesson-goals .met .goal-mark, .lesson-goals .met .goal-state { color: var(--arrived); }
+.lesson-done { color: var(--text-strong); }
+.lesson-after { display: flex; flex-wrap: wrap; gap: 8px; }
+.lesson-after[hidden] { display: none; }
+.lesson-hint { margin: 0 0 10px; }
+.lesson-hint summary { cursor: pointer; color: var(--accent); }
+/* the buttons stay in view while the words scroll behind them */
+.lesson-buttons { position: sticky; bottom: -14px; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 -16px -14px; padding: 8px 16px 14px; background: var(--surface); }
+.lesson-buttons button { border: 1px solid var(--line-strong); background: none; color: var(--text); cursor: pointer; font: inherit; font-size: .84rem; padding: 5px 12px; border-radius: 8px; }
+.lesson-buttons button:hover { background: var(--raised); color: var(--text-strong); }
+.lesson-buttons .lesson-next { margin-left: auto; background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); font-weight: 600; }
+.lesson-buttons .lesson-next:hover { background: var(--accent); color: var(--on-accent); }
+.lesson-buttons button:disabled { background: none; border-color: var(--line); color: var(--text-dim); font-weight: 400; cursor: default; }
+.lesson-buttons button:focus-visible, .lesson-hint summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* hiding the code would hide the lesson too */
+body[data-page="learn"] #toggle-code { display: none; }
+@media (min-width: 1101px) {
+  body[data-page="learn"] main { grid-template-columns: clamp(320px, 26vw, 400px) minmax(0, 1fr) minmax(280px, 330px); }
+}
+
 /* --- centre: status, toolbar, the map, then its connections; scrolls as one --- */
 .map { position: relative; display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; overflow-y: auto; }
 .status { padding: 8px 12px; background: var(--raised); color: var(--text); border-radius: 8px; font-size: .9rem; }
@@ -522,6 +555,9 @@ footer { padding: 4px 22px 10px; font-size: .75rem; color: var(--text-dim); }
   body { height: auto; }
   main, main.code-hidden { grid-template-columns: 1fr; }
   .editor { height: 45vh; }
+  body[data-page="learn"] .editor { height: auto; }
+  body[data-page="learn"] .editor-body { flex: none; height: 45vh; }
+  .lesson { max-height: none; }
   .map { overflow: visible; }
   .map-scroll { max-height: none; }
 }
@@ -695,8 +731,9 @@ svg.home-map { pointer-events: none; }
 /* the hero's own button sits right below, so the header's makes room for the nav */
 @media (max-width: 480px) { header .button { display: none; } }
 @media (max-width: 600px) {
-  body.home-body header { gap: 19px; padding-left: 19px; padding-right: 19px; }
-  body.home-body header nav { gap: 12px; }
+  /* on every page: the links go under the logo when they don't fit beside it */
+  header { flex-wrap: wrap; gap: 19px; padding-left: 19px; padding-right: 19px; }
+  header nav { flex-wrap: wrap; gap: 8px 14px; }
   main.home { padding: 32px 16px 40px; gap: 40px; }
   .home-footer { width: calc(100% - 32px); }
   .home-band { padding: 22px 20px; }

@@ -1,14 +1,15 @@
-// Page wiring for both explorer pages, told apart by <body data-page>.
+// Page wiring for the three pages with a map, told apart by <body data-page>.
 // "yours" (Your Terraform): an editable editor holding a draft kept in this
 // tab; the engine re-runs 300 ms after the last keystroke, and while the
 // text is blank a starting card shows instead of a map. "examples": one of
 // the built-in examples, read-only, picked from the header or the address's
-// #<name>, with "Copy to edit" making it the draft on Your Terraform. On an
+// #<name>, with "Copy to edit" making it the draft on Your Terraform. "learn": a lesson above
+// the code (lesson.ts), with its own saved progress, never the draft. On an
 // error the last good map stays on screen with a banner saying what's wrong.
 
 import { changeLine, nextFlips, type Flip } from "./changes.js";
 import { renderConnections } from "./connections.js";
-import { byId } from "./dom.js";
+import { byId, local } from "./dom.js";
 import { createEditor } from "./editor.js";
 import { highlightFor, sameProject } from "./highlight.js";
 import { errorMessage } from "./errors.js";
@@ -18,6 +19,8 @@ import { addFile, deleteFile, filesIn, moduleDirs } from "./project.js";
 import { portColours } from "./colours.js";
 import { loadEngine, type Engine } from "./engine.js";
 import { copyNeedsConfirm, exampleFromHash, hashFor, legacyExampleRedirect, loadProject, saveProject, showStartCard, type Example, type Page } from "./sources.js";
+import { codeOf, edit, go, loadLesson, loadProgress, record, saveProgress, showMe, startAgain, wouldLoseEdits, type Lesson, type Progress } from "./lesson.js";
+import { renderGoals, renderStep } from "./lessonPane.js";
 import { gateDetails, renderPanel } from "./panel.js";
 import { createStage } from "./stage.js";
 import type { Car, Probe, Project, Scene } from "./types.js";
@@ -79,6 +82,8 @@ let importNote: string | null = null; // "Skipped N files..." after an import
 // A pick waits for its text to arrive; a later pick wins over an earlier one.
 let openToken = 0;
 let textReady = false; // the editor holds the text to show, so the engine can run it
+// Learn: the lesson and how far this visitor has got (null on other pages, and until it loads).
+let learning: { lesson: Lesson; progress: Progress } | null = null;
 // The Terraform editor (editor.ts). On Your Terraform, typing keeps the draft
 // and re-runs the engine after a pause. Examples are read-only.
 const editor = createEditor(byId("editor"), {
@@ -90,6 +95,7 @@ const editor = createEditor(byId("editor"), {
       saveProject(session(), project);
       if (startCard) startCard.hidden = !showStartCard(project);
     }
+    if (learning) keepProgress(edit(learning.lesson, learning.progress, text));
     schedule();
   },
 });
@@ -182,7 +188,7 @@ function renderBar(): void {
   const marked = selectedCar()?.blocked?.lines?.file ?? null;
   renderFileBar(
     filebar,
-    { project, dir, file: openPath, marked, readOnly: page === "examples", trailing: toggleCode },
+    { project, dir, file: openPath, marked, readOnly: page !== "yours", trailing: toggleCode },
     {
       pickDir(d) {
         const name = filesIn(project, d)[0];
@@ -360,7 +366,7 @@ function runNow(): void {
     }
   }
   if (!engine) return;
-  const result = engine.run(project, extraProbes);
+  const result = engine.run(project, extraProbes, learning ? learning.lesson.steps[learning.progress.step].goals : []);
   if (result.ok) {
     showFlips(nextFlips(flips, scene, result.scene));
     scene = result.scene;
@@ -376,6 +382,13 @@ function runNow(): void {
     // An import's skipped count still belongs on screen when the folder has no servers yet.
     notes.textContent = importNote ?? "";
     notes.hidden = !importNote;
+  }
+  if (learning) {
+    const results = (result.ok && result.goals) || null;
+    const before = learning.progress;
+    keepProgress(record(learning.lesson, before, results));
+    renderGoals(byId("lesson"), learning.lesson, learning.progress, results);
+    if (learning.progress !== before) showLessonEnd();
   }
   draw();
 }
@@ -438,6 +451,81 @@ function openYours(): void {
   openFile(firstPath(project));
   textReady = true;
   runNow();
+}
+
+// Learn: loads the lesson and opens it where this visitor left off.
+async function openLesson(): Promise<void> {
+  const lesson = await loadLesson(async (path) => {
+    const response = await fetch(versioned(`lessons/first-lesson/${path}`));
+    if (!response.ok) throw new Error(`${path}: ${response.status}`);
+    return response.text();
+  });
+  learning = { lesson, progress: loadProgress(local(), lesson) };
+  textReady = true;
+  openStep(false);
+}
+
+function keepProgress(progress: Progress): void {
+  if (!learning || progress === learning.progress) return;
+  learning.progress = progress;
+  saveProgress(local(), progress);
+}
+
+// A step was just solved: brings what it says into view, if the lesson is too long to show it all.
+function showLessonEnd(): void {
+  const pane = byId("lesson");
+  pane.scrollTop = pane.scrollHeight;
+}
+
+// Puts the lesson's code in the editor and runs it at once.
+function runLessonCode(): void {
+  if (!learning) return;
+  window.clearTimeout(timer); // a run typing scheduled is for the old text
+  project = { "main.tf": codeOf(learning.lesson, learning.progress) };
+  openFile("main.tf");
+  extraProbes = [];
+  renderGoals(byId("lesson"), learning.lesson, learning.progress, null); // until the run below, if the engine is in
+  runNow();
+}
+
+// Shows the step the progress is on. Different code (the challenge's, or
+// Start again) is a different town: nothing is selected and the map fits.
+function openStep(moveFocus: boolean): void {
+  if (!learning) return;
+  const { lesson, progress } = learning;
+  const pane = byId("lesson");
+  const step = lesson.steps[progress.step];
+  renderStep(pane, lesson, progress, {
+    next: () => moveTo(go(lesson, learning?.progress ?? progress, 1)),
+    back: () => moveTo(go(lesson, learning?.progress ?? progress, -1)),
+    startAgain: () => {
+      if (!window.confirm("Start again? Your code here goes back to the beginning.")) return;
+      moveTo(startAgain(lesson, learning?.progress ?? progress));
+    },
+    showMe: () => {
+      const now = learning?.progress ?? progress;
+      if (wouldLoseEdits(lesson, now) && !window.confirm("Replace your code with the answer?")) return;
+      keepProgress(showMe(lesson, now));
+      runLessonCode();
+      showLessonEnd();
+    },
+  });
+  if (moveFocus) pane.querySelector("h2")?.focus();
+  editor.setReadOnly(step.goals.length === 0);
+  if (codeOf(lesson, progress) !== project["main.tf"]) {
+    scene = null;
+    sceneProject = {};
+    view = { selected: null, filter: null, inspect: null, room: null, leftRoomFor: null };
+    hovered = null;
+    stage.fitNext();
+  }
+  if (step.select) view = pickTrip(view, step.select);
+  runLessonCode();
+}
+
+function moveTo(progress: Progress): void {
+  keepProgress(progress);
+  openStep(true);
 }
 
 // The shown example becomes your Terraform. It asks first before replacing
@@ -565,6 +653,11 @@ function init(): void {
     // An unknown hash shows the default example; make the address say so.
     if (location.hash !== hashFor(shown)) history.replaceState(null, "", hashFor(shown));
     openExampleOrSay(shown);
+  } else if (page === "learn") {
+    editor.setReadOnly(true); // until the lesson is in
+    openLesson().catch((err: unknown) => {
+      setBanner(`Couldn't load the lesson: ${err instanceof Error ? err.message : String(err)}`);
+    });
   } else {
     initImport();
     openYours();

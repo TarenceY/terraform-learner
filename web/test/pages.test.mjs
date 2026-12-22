@@ -18,15 +18,16 @@ const template = readFileSync(join(here, "..", "page.html"), "utf8");
 const pages = explorerPages(template, "abc1234567", EXAMPLES);
 const page = pages["explore.html"];
 const examplesPage = pages["examples.html"];
+const learnPage = pages["learn.html"];
 const BRAND = '<h1><a href="index.html" class="brand"><img src="brand/cloudvane-logo.svg" alt="CloudVane" height="32"></a></h1>';
 const FOOTER = "CloudVane shows only what your Terraform can prove: whether traffic is allowed, and where it stops. It doesn't measure load, speed or cost.";
 
-test("each page marks itself in the nav: Home · Examples · Your Terraform", () => {
+test("each page marks itself in the nav: Home · Learn · Examples · Your Terraform", () => {
   const links = (html) => [...html.match(/<nav aria-label="Sections">([\s\S]*?)<\/nav>/)[1].matchAll(/<a href="([^"]+)"([^>]*)>([^<]+)<\/a>/g)].map((m) => [m[1], m[3], m[2]]);
-  for (const [html, here] of [[page, "Your Terraform"], [examplesPage, "Examples"]]) {
+  for (const [html, here] of [[page, "Your Terraform"], [examplesPage, "Examples"], [learnPage, "Learn"]]) {
     const nav = links(html);
-    assert.deepEqual(nav.map((l) => l[1]), ["Home", "Examples", "Your Terraform"]);
-    assert.deepEqual(nav.map((l) => l[0]), ["index.html", "examples.html", "explore.html"]);
+    assert.deepEqual(nav.map((l) => l[1]), ["Home", "Learn", "Examples", "Your Terraform"]);
+    assert.deepEqual(nav.map((l) => l[0]), ["index.html", "learn.html", "examples.html", "explore.html"]);
     for (const [, label, attrs] of nav) {
       assert.equal(attrs.includes('class="here"') && attrs.includes('aria-current="page"'), label === here, label);
     }
@@ -107,6 +108,16 @@ test("the build copies each example as a folder with files.json", () => {
   assert.deepEqual(JSON.parse(readFileSync(join(dir, "files.json"), "utf8")), ["main.tf"]); // the lock file is not kept
   assert.ok(!existsSync(join(dir, ".terraform.lock.hcl")));
   for (const name of ["guarded-db", "nacl-trap", "broken-net", "three-tier-modules"]) assert.ok(existsSync(join(dist, "examples", name, "files.json")));
+});
+
+test("Learn has the lesson above its code, and nothing of the other pages'", () => {
+  assert.match(learnPage, /<body data-page="learn">/);
+  assert.match(learnPage, /<title>Learn · CloudVane: see where your traffic stops<\/title>/);
+  const lesson = learnPage.indexOf('id="lesson"');
+  assert.ok(lesson > learnPage.indexOf('class="editor"') && lesson < learnPage.indexOf('class="editor-head"'));
+  assert.doesNotMatch(learnPage, /source-pick|start-card|import-folder|add-file-bar|\{\{/);
+  for (const html of [page, examplesPage]) assert.ok(!html.includes('id="lesson"'));
+  assert.ok(existsSync(join(dist, "learn.html")));
 });
 
 test("each page sets its body's data-page", () => {
@@ -372,9 +383,9 @@ test("the home page keeps the site's name and footer", () => {
   assert.ok(!home.includes("{{"));
 });
 
-test("every page links to the other two", () => {
-  const all = { Home: "index.html", Examples: "examples.html", "Your Terraform": "explore.html" };
-  for (const [html, here] of [[home, "Home"], [examplesPage, "Examples"], [page, "Your Terraform"]]) {
+test("every page links to the others", () => {
+  const all = { Home: "index.html", Learn: "learn.html", Examples: "examples.html", "Your Terraform": "explore.html" };
+  for (const [html, here] of [[home, "Home"], [learnPage, "Learn"], [examplesPage, "Examples"], [page, "Your Terraform"]]) {
     for (const [label, href] of Object.entries(all)) {
       assert.ok(html.includes(`<a href="${href}"`) && html.includes(`>${label}</a>`), `${here} links to ${label}`);
     }

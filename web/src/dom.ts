@@ -4,3 +4,12 @@ export function byId<T extends HTMLElement>(id: string): T {
   if (!found) throw new Error(`missing #${id}`);
   return found as T;
 }
+
+// The browser's storage, or null where it's blocked.
+export function local(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}

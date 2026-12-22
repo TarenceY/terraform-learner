@@ -7,7 +7,7 @@ import { BUTTON_STEP, attachCamera, refitAfterRedraw, type Box, type Camera } fr
 import { attachHoverCard } from "./card.js";
 import { TRAIN_HALT as CITY_HALT, cityBuildingBox, cityPoint, cityTrain, renderCity } from "./city.js";
 import { FIXED_COLOURS, portColours } from "./colours.js";
-import { byId } from "./dom.js";
+import { byId, local } from "./dom.js";
 import { layout, routeFor } from "./layout.js";
 import { tripEnd, type TripEnd } from "./look.js";
 import { TRAIN_HALT as PLAIN_HALT, plainBuildingBox, plainTrain, renderPlain } from "./plain.js";
@@ -98,15 +98,6 @@ export function createStage(host: StageHost): Stage {
   const SVG_NS = "http://www.w3.org/2000/svg";
 
   const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  // The browser's storage, or null where it's blocked.
-  function local(): Storage | null {
-    try {
-      return window.localStorage;
-    } catch {
-      return null;
-    }
-  }
 
   // Whether this draw builds the city: only when the network is new, in City,
   // with motion allowed. The key is recorded whatever the mode, so switching
