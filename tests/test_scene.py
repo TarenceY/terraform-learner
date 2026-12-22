@@ -116,12 +116,12 @@ def test_internet_gate_subjects():
     assert to_internet(m, "aws_instance.app", 443).blocked_at.subject == "aws_route_table.private"
     assert to_internet(m, "aws_instance.batch", 443).blocked_at.subject == "aws_security_group.locked_down"
     v = to_internet(m, "aws_instance.web", 443)
-    assert [g.subject for g in v.gates[:5]] == [
+    assert [g.subject for g in v.gates[:6]] == [
         "aws_instance.web", "aws_route_table.public", "aws_route_table.public",
-        "aws_route_table.public", "aws_security_group.open_egress"]
+        "aws_route_table.public", "aws_subnet.public", "aws_security_group.open_egress"]
 
 
-GATES = {"Subnet", "Destination subnet", "Route table", "Default route", "Gateway",
+GATES = {"Subnet", "Destination subnet", "Route table", "Default route", "Gateway", "Public IP address",
          "Same VPC", "Security group", "Security group (destination)", "NACL",
          "NACL (destination)", "NAT subnet route", "NAT subnet NACL"}
 STALE = re.compile(r"\b(metros?|ticket gates?|zone barriers?|line map|mainline interchange|"
@@ -132,6 +132,7 @@ AWS_THEN_ANALOGY = {
     "Route table": ("route table", "road signs"),
     "Default route": ("0.0.0.0/0 route", "road out of town"),
     "Gateway": ("internet gateway", "town gate"),
+    "Public IP address": ("public IPv4 address", "return address"),
     "NAT subnet route": ("NAT gateway", "exit booth"),
     "NAT subnet NACL": ("network ACL", "fence"),
     "Same VPC": ("VPC", "town"),

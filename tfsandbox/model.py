@@ -199,6 +199,32 @@ def _refuse_unsupported(module: dict[str, Any], prefix: str) -> None:
         _refuse_unsupported(call.get("module", {}), f"{prefix}module.{name}.")
 
 
+def _read_address_setting(address: str, type_: str, values: dict[str, Any], written: dict[str, Any]) -> dict[str, Any]:
+    """`values` with the public address setting as written. For a server that
+    already exists, the plan also reports whether it has an address now, which
+    isn't what the config asks for, so an unwritten setting is dropped."""
+    attr = {"aws_instance": "associate_public_ip_address", "aws_subnet": "map_public_ip_on_launch"}.get(type_)
+    if attr is None:
+        return values
+    refs: list[str] = []
+    _collect_references(written.get(attr), refs)
+    if refs and not isinstance(values.get(attr), bool):
+        raise PlanRefused(
+            f'"{attr}" on {address} has no value in the plan yet, so CloudVane can\'t tell whether '
+            "there's a public IP address. Write true or false.",
+            address,
+        )
+    if type_ == "aws_instance" and attr not in written:
+        values = {k: v for k, v in values.items() if k != attr}
+    if type_ == "aws_instance" and values.get(attr) is None and "launch_template" in written:
+        raise PlanRefused(
+            f"{address} uses a launch template, which may decide whether it gets a public IP address, and "
+            f"CloudVane can't read it. Set {attr} to true or false on {address}.",
+            address,
+        )
+    return values
+
+
 def from_plan_dict(plan: dict[str, Any]) -> Model:
     """Build a Model from an already-parsed `terraform show -json` dict.
 
@@ -229,6 +255,9 @@ def from_plan_dict(plan: dict[str, Any]) -> Model:
             if cleaned:
                 attr_refs[attr] = cleaned
         refs_by_address[address] = attr_refs
+        values_by_address[address] = _read_address_setting(
+            address, r["type"], values_by_address.get(address, {}), r.get("expressions", {})
+        )
 
     resources = {
         address: Resource(

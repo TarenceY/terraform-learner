@@ -1,7 +1,7 @@
 """The gate chain: can this EC2 instance reach the internet?
 
 AWS answers that question by checking a chain of gates, and every gate must
-say yes. `reach.to_internet()` walks gates 1-6 in order and stops at the
+say yes. `reach.to_internet()` walks the gates in order and stops at the
 first failure -- a Verdict holds only the gates actually reached. Each gate
 function here returns a `Gate` (the pass/fail verdict for that one hop) plus
 whatever downstream data the next gate needs, so `reach.py` can thread the
@@ -276,6 +276,64 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
         ),
         None,
     )
+
+
+# ---------------------------------------------------------------------------
+# PUBLIC IP ADDRESS gate -- only for a trip through an internet gateway.
+#
+# An internet gateway swaps the instance's private address for its public one
+# on the way out. With no public IPv4 address there's nothing to swap in, so
+# no reply can find its way back. A NAT gateway uses its own address instead,
+# so its trips never meet this gate.
+# ---------------------------------------------------------------------------
+def gate_public_address(model: Model, instance: Resource, subnet: Resource) -> Gate:
+    """Does the instance get a public IPv4 address? An Elastic IP gives it
+    one. Otherwise its own associate_public_ip_address decides, and when that
+    isn't set, the subnet's map_public_ip_on_launch."""
+    name = "Public IP address"
+    eip = _elastic_ip(model, instance)
+    if eip is not None:
+        return Gate(name, True, f"{eip.address} gives it an Elastic IP", subject=eip.address)
+
+    own = instance.values.get("associate_public_ip_address")
+    if own is not None:
+        setting = f"associate_public_ip_address = {str(own).lower()} on {instance.address}"
+        if own:
+            return Gate(name, True, setting, subject=instance.address)
+        return Gate(
+            name,
+            False,
+            f"No public IP address: {setting}",
+            fix=f"Set associate_public_ip_address = true on {instance.address}, or give it an aws_eip.",
+            subject=instance.address,
+        )
+
+    if subnet.values.get("map_public_ip_on_launch"):
+        return Gate(name, True, f"{subnet.address} gives its servers a public IP address", subject=subnet.address)
+    return Gate(
+        name,
+        False,
+        f"No public IP address: {subnet.address} doesn't give one out, and {instance.address} doesn't ask for one",
+        fix=(
+            f"Set map_public_ip_on_launch = true on {subnet.address}, or "
+            f"associate_public_ip_address = true on {instance.address}."
+        ),
+        subject=subnet.address,
+    )
+
+
+def _elastic_ip(model: Model, instance: Resource) -> Resource | None:
+    """The aws_eip or aws_eip_association that points at this instance, by
+    itself or through its primary network interface."""
+    for type_, attrs in (
+        ("aws_eip", ("instance", "network_interface")),
+        ("aws_eip_association", ("instance_id", "network_interface_id")),
+    ):
+        for attr in attrs:
+            found = model.referrers(instance.address, of_type=type_, via=attr)
+            if found:
+                return found[0]
+    return None
 
 
 # ---------------------------------------------------------------------------

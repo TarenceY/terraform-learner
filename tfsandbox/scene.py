@@ -107,6 +107,13 @@ _EXPLANATIONS: dict[str, tuple[str, str]] = {
         "in the town's wall. The road out of town has to end at a working gate, and "
         "this one doesn't.",
     ),
+    "Public IP address": (
+        "This server has no public IPv4 address. An internet gateway only carries "
+        "traffic for servers that have one, because replies from the internet need "
+        "a public address to come back to.",
+        "A public IPv4 address is like the return address on a letter. Without one, "
+        "nobody outside town knows where to send the reply.",
+    ),
     "NAT subnet route": (
         "The NAT gateway sits inside another subnet. That subnet needs its own "
         "0.0.0.0/0 route to an internet gateway, or the NAT gateway leads nowhere.",

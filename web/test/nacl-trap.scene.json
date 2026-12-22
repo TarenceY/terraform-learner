@@ -347,6 +347,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.correct gives its servers a public IP address",
+     "subject": "aws_subnet.correct",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0",
@@ -397,6 +404,13 @@
      "passed": true,
      "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
+     "rule": null
+    },
+    {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.correct gives its servers a public IP address",
+     "subject": "aws_subnet.correct",
      "rule": null
     },
     {
@@ -465,6 +479,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.correct gives its servers a public IP address",
+     "subject": "aws_subnet.correct",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0",
@@ -527,6 +548,13 @@
      "passed": true,
      "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
+     "rule": null
+    },
+    {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.egress_blocked gives its servers a public IP address",
+     "subject": "aws_subnet.egress_blocked",
      "rule": null
     },
     {
@@ -595,6 +623,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.egress_blocked gives its servers a public IP address",
+     "subject": "aws_subnet.egress_blocked",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0",
@@ -645,6 +680,13 @@
      "passed": true,
      "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
+     "rule": null
+    },
+    {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.egress_blocked gives its servers a public IP address",
+     "subject": "aws_subnet.egress_blocked",
      "rule": null
     },
     {
@@ -713,6 +755,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.precedence gives its servers a public IP address",
+     "subject": "aws_subnet.precedence",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0",
@@ -763,6 +812,13 @@
      "passed": true,
      "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
+     "rule": null
+    },
+    {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.precedence gives its servers a public IP address",
+     "subject": "aws_subnet.precedence",
      "rule": null
     },
     {
@@ -831,6 +887,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.precedence gives its servers a public IP address",
+     "subject": "aws_subnet.precedence",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0",
@@ -893,6 +956,13 @@
      "passed": true,
      "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
+     "rule": null
+    },
+    {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.shadowed gives its servers a public IP address",
+     "subject": "aws_subnet.shadowed",
      "rule": null
     },
     {
@@ -961,6 +1031,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.shadowed gives its servers a public IP address",
+     "subject": "aws_subnet.shadowed",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0",
@@ -1023,6 +1100,13 @@
      "passed": true,
      "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
+     "rule": null
+    },
+    {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.shadowed gives its servers a public IP address",
+     "subject": "aws_subnet.shadowed",
      "rule": null
     },
     {
@@ -1091,6 +1175,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.trapped gives its servers a public IP address",
+     "subject": "aws_subnet.trapped",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0",
@@ -1156,6 +1247,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.trapped gives its servers a public IP address",
+     "subject": "aws_subnet.trapped",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0",
@@ -1218,6 +1316,13 @@
      "passed": true,
      "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
+     "rule": null
+    },
+    {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.trapped gives its servers a public IP address",
+     "subject": "aws_subnet.trapped",
      "rule": null
     },
     {

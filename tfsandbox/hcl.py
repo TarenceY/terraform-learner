@@ -39,6 +39,7 @@ SUPPORTED_TYPES = frozenset({
     "aws_internet_gateway",
     "aws_nat_gateway",
     "aws_eip",
+    "aws_eip_association",
     "aws_route_table",
     "aws_route",
     "aws_route_table_association",
@@ -276,6 +277,30 @@ def screen_resource(type_: str, body: dict[str, Any], address: str, where: Where
             f"{type_} ({address}) changes how traffic flows, but it isn't supported yet.", where, address
         )
     return type_ in SUPPORTED_TYPES
+
+
+# Whether AWS hands a new server a public IPv4 address.
+_ADDRESS_SETTINGS = {"aws_instance": "associate_public_ip_address", "aws_subnet": "map_public_ip_on_launch"}
+
+
+def read_address_setting(type_: str, address: str, values: dict[str, Any], where: Where) -> None:
+    """Make the resource's public address setting True, False or None (not
+    set), or refuse: a wrong guess here would change where traffic stops."""
+    attr = _ADDRESS_SETTINGS.get(type_)
+    if attr is None:
+        return
+    value = values.get(attr)
+    if value in ("true", "false"):  # Terraform reads these strings as booleans
+        value = value == "true"
+    if value is not None and not isinstance(value, bool):
+        raise refused_mistake(attr, address, "the value isn't true or false", where)
+    values[attr] = value
+    if type_ == "aws_instance" and value is None and "launch_template" in values:
+        raise unsupported(
+            f"{address} uses a launch template, which may decide whether it gets a public IP address, and "
+            f"CloudVane can't read it. Set {attr} to true or false on {address}.",
+            where, address,
+        )
 
 
 def refused_mistake(attr: str, address: str, what: str, where: Where) -> HclError:

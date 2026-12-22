@@ -293,6 +293,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.public gives its servers a public IP address",
+     "subject": "aws_subnet.public",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": false,
      "detail": "No egress rule allows tcp port 443 to 0.0.0.0/0",
@@ -348,6 +355,13 @@
      "passed": true,
      "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
+     "rule": null
+    },
+    {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.public gives its servers a public IP address",
+     "subject": "aws_subnet.public",
      "rule": null
     },
     {
@@ -409,6 +423,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.public gives its servers a public IP address",
+     "subject": "aws_subnet.public",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": false,
      "detail": "No egress rule allows tcp port 22 to 0.0.0.0/0",
@@ -467,6 +488,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.public gives its servers a public IP address",
+     "subject": "aws_subnet.public",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0",
@@ -520,6 +548,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.public gives its servers a public IP address",
+     "subject": "aws_subnet.public",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0",
@@ -570,6 +605,13 @@
      "passed": true,
      "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
+     "rule": null
+    },
+    {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.public gives its servers a public IP address",
+     "subject": "aws_subnet.public",
      "rule": null
     },
     {

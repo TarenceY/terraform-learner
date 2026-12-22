@@ -54,6 +54,12 @@ def to_internet(
     if not gate.passed:
         return verdict
 
+    if gateway_kind == "two-way":
+        gate = gates.gate_public_address(model, resolved, subnet)
+        verdict.gates.append(gate)
+        if not gate.passed:
+            return verdict
+
     if gateway_kind == "outbound-only":
         # The NAT gateway is a booth inside another subnet: that subnet needs
         # its own road out and a NACL that lets the trip through.
