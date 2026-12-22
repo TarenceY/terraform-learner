@@ -147,6 +147,9 @@ class _Instance:
     def __init__(self, dir_: str, project: Project, caller: _Instance | None, name: str | None,
                  call_body: dict | None, call_file: str, tfvars: dict[str, Any],
                  files: dict[str, str]):
+        misplaced = project.modules[dir_].misplaced
+        if misplaced:
+            raise misplaced
         self.dir = dir_
         self.docs = project.modules[dir_].docs
         self.caller = caller
