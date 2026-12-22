@@ -36,7 +36,8 @@ The site opens on a short **home page** (`index.html`): what CloudVane does,
 a picture of the three-tier example drawn by the real 3D map (made when the
 site is built, so the page runs no script and loads no engine), four steps
 (the last: bring a whole project with your own modules),
-and two ways in: **Open the explorer** and **Try the three-tier example**.
+and two ways in: **Start the first lesson** and **Open the explorer**. The
+picture links to the three-tier example.
 Home is laid out as a hero, the steps, the AWS terms, and a closing band.
 
 The whole site is dark. It uses the CloudVane logo from `docs/brand/`. The
@@ -44,9 +45,16 @@ fonts are Outfit and JetBrains Mono, served by the site itself from the
 `@fontsource-variable/outfit` and `@fontsource/jetbrains-mono` packages
 (SIL Open Font License), so no page asks another site for a font.
 
-The work happens on two pages, linked in the header as Home · Examples ·
-Your Terraform. Both have the same three columns: the Terraform on the left,
-the map and a connections table in the middle, and a panel on the right.
+The work happens on three pages, linked in the header as Home · Learn ·
+Examples · Your Terraform. All have the same three columns: the Terraform on
+the left, the map and a connections table in the middle, and a panel on the
+right.
+
+- **Learn** (`learn.html`) is for someone new to Terraform: a five-step
+  lesson that gets a server online, then a challenge. The words sit above the
+  code. The engine checks each step's goals on every run, and Next opens once
+  they're met. A hint and **Show me** are always there. Progress is kept in
+  this browser, apart from your draft.
 
 - **Examples** (`examples.html`) shows one of five examples (three-tier,
   guarded-db, nacl-trap, broken-net, three-tier-modules), read-only. The last
@@ -159,6 +167,15 @@ Run the tests:
 ```bash
 cd web && npm test
 ```
+
+### Lessons
+
+A lesson is a folder in `lessons/`: `lesson.json` holds the words, goals and
+hints, and `.tf` files hold the code each part starts from and each answer.
+`tests/test_lessons.py` runs every lesson through the engine: the code before
+a step must miss its goals, and its answer must meet them. Goals are checked
+by `tfsandbox/challenge.py`. Learn opens `first-lesson`; there's no way to pick
+another one yet.
 
 ### What it understands
 

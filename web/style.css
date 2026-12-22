@@ -45,7 +45,7 @@ body { margin: 0; height: 100vh; display: flex; flex-direction: column; }
 
 /* --- header: the logo, sections, and the picker on the right --- */
 header {
-  display: flex; align-items: center; gap: 28px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 28px;
   padding: 19px 22px; min-height: 70px;
   background: var(--bg); border-bottom: 1px solid var(--line);
 }
@@ -720,8 +720,8 @@ svg.home-map { pointer-events: none; }
 .home-footer { display: flex; align-items: flex-start; gap: 14px; width: calc(100% - 44px); max-width: 1076px; margin: 0 auto; padding: 24px 0 40px; border-top: 1px solid var(--line); }
 .home-footer img { flex: none; height: 28px; width: auto; margin-top: 2px; }
 .home-footer p { margin: 0 0 6px; color: var(--text-dim); font-size: .8rem; line-height: 1.5; max-width: 46em; }
-.home-footer a { color: var(--accent); }
-.home-footer a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.home-footer a, .home-window figcaption a { color: var(--accent); }
+.home-footer a:focus-visible, .home-window figcaption a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (min-width: 960px) {
   .home-hero { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
   .home-steps { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
@@ -732,7 +732,7 @@ svg.home-map { pointer-events: none; }
 @media (max-width: 480px) { header .button { display: none; } }
 @media (max-width: 600px) {
   /* on every page: the links go under the logo when they don't fit beside it */
-  header { flex-wrap: wrap; gap: 19px; padding-left: 19px; padding-right: 19px; }
+  header { gap: 19px; padding-left: 19px; padding-right: 19px; }
   header nav { flex-wrap: wrap; gap: 8px 14px; }
   main.home { padding: 32px 16px 40px; gap: 40px; }
   .home-footer { width: calc(100% - 32px); }

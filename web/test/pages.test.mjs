@@ -302,11 +302,11 @@ test("the home page says what the spec says, in order", () => {
     "Learn AWS networking with Terraform",
     "See where your AWS traffic stops, and why.",
     "Paste or import your Terraform. CloudVane draws your network as a small town, follows every connection the way AWS checks it, and points to the line that blocks one.",
+    "Start the first lesson",
     "Open the explorer",
-    "Try the three-tier example",
     "No AWS account · nothing is deployed · runs in your browser",
     "Examples · three-tier",
-    "The three-tier example, drawn by CloudVane.",
+    "The three-tier example", "drawn by CloudVane.",
     "01", "Paste your Terraform", "02", "See every connection", "03", "Find the line", "04", "Bring the whole project",
     "Every AWS term has a place in town.",
     "The AWS name always comes first; the town name helps it stick.",
@@ -325,14 +325,14 @@ test("the home page says what the spec says, in order", () => {
   }
 });
 
-test("the header has the explorer button", () => {
+test("the header sends beginners to the first lesson", () => {
   const header = home.match(/<header>([\s\S]*?)<\/header>/)[1];
-  assert.ok(header.includes('<a class="button primary" href="explore.html">Open the explorer</a>'));
+  assert.ok(header.includes('<a class="button primary" href="learn.html">Start the first lesson</a>'));
 });
 
-test("the home buttons go to Your Terraform, and to three-tier on Examples", () => {
-  assert.match(home, /<a class="button primary" href="explore.html">Open the explorer<\/a>/);
-  assert.match(home, /<a class="button" href="examples.html#three-tier">Try the three-tier example<\/a>/);
+test("Home offers the first lesson, then the explorer; the picture links to its example", () => {
+  assert.match(home, /<p class="home-actions">\s*<a class="button primary" href="learn.html">Start the first lesson<\/a>\s*<a class="button" href="explore.html">Open the explorer<\/a>\s*<\/p>/);
+  assert.ok(home.includes('<figcaption><a href="examples.html#three-tier">The three-tier example</a>, drawn by CloudVane.</figcaption>'));
 });
 
 test("the footer has the symbol and the source link", () => {
