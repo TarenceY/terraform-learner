@@ -76,6 +76,11 @@ def test_a_launch_template_is_fine_when_the_server_sets_its_own_address():
     (net(extra=ASSOCIATION), True),
     (net(extra=eip("domain", '"vpc"')), False),  # an address nobody uses
     (net(extra=eip("instance", '"aws_instance.i.id"')), False),  # text, not a reference
+    (net(extra=eip("network_interface", "aws_instance.i.id")), False),  # a server isn't an interface
+    (net(extra=ASSOCIATION.replace("instance_id  ", "network_interface_id")), False),
+    (net(extra=ASSOCIATION.replace("  allocation_id = aws_eip.e.id\n", "")), False),  # no address to give
+    (net(extra=ASSOCIATION.replace("aws_eip.e.id", "aws_security_group.g.id")), False),
+    (net(extra=ASSOCIATION.replace("aws_eip.e.id", '"eipalloc-1"')), True),
 ])
 def test_an_internet_gateway_needs_a_public_address(text, arrives):
     verdict = to_internet(model_from_hcl(text).model, "aws_instance.i")
@@ -98,6 +103,22 @@ def test_one_copys_elastic_ip_doesnt_help_the_others():
     text = net(server="count = 2", extra=eip("instance", "aws_instance.i[0].id"))
     model = model_from_hcl(text).model
     assert [to_internet(model, f"aws_instance.i[{n}]").reachable for n in (0, 1)] == [True, False]
+
+
+SECOND = 'resource "aws_instance" "j" {\n  subnet_id = aws_subnet.s.id\n}\n'
+
+
+@pytest.mark.parametrize("extra, address", [
+    (SECOND + ASSOCIATION + ASSOCIATION.split("\n", 1)[1].replace('"a"', '"b"').replace("instance.i.", "instance.j."),
+     "aws_eip_association.b"),
+    ('resource "aws_eip" "e" {\n  instance = aws_instance.i.id\n}\n'
+     'resource "aws_nat_gateway" "n" {\n  allocation_id = aws_eip.e.id\n  subnet_id = aws_subnet.s.id\n}\n', "aws_nat_gateway.n"),
+])
+def test_one_elastic_ip_given_out_twice_is_refused(extra, address):
+    with pytest.raises(HclError) as e:
+        model_from_hcl(net(extra=extra))
+    assert (e.value.kind, e.value.address) == ("unsupported", address)
+    assert e.value.line
 
 
 # ---- the command line ----
@@ -125,6 +146,7 @@ def plan(server_values=None, server_config=None, subnet_values=None, extra=()):
 OWN = "associate_public_ip_address"
 MAPS = {"map_public_ip_on_launch": True}
 INSTANCE = {"references": ["aws_instance.i.id", "aws_instance.i"]}
+EIP = {"references": ["aws_eip.e.id", "aws_eip.e"]}
 ENI = {"references": ["aws_instance.i.primary_network_interface_id", "aws_instance.i"]}
 
 
@@ -139,8 +161,13 @@ ENI = {"references": ["aws_instance.i.primary_network_interface_id", "aws_instan
     ({"server_config": {OWN: {"constant_value": None}}, "subnet_values": MAPS}, True),
     ({"extra": [("aws_eip.e", {}, {"instance": INSTANCE})]}, True),
     ({"extra": [("aws_eip.e", {}, {"network_interface": ENI})]}, True),
-    ({"extra": [("aws_eip_association.x", {}, {"instance_id": INSTANCE})]}, True),
-    ({"extra": [("aws_eip_association.x", {}, {"network_interface_id": ENI})]}, True),
+    ({"extra": [("aws_eip.e", {}, {"network_interface": INSTANCE})]}, False),
+    ({"extra": [("aws_eip.e", {}, {}), ("aws_eip_association.x", {}, {"instance_id": INSTANCE, "allocation_id": EIP})]}, True),
+    ({"extra": [("aws_eip.e", {}, {}), ("aws_eip_association.x", {}, {"network_interface_id": ENI, "allocation_id": EIP})]}, True),
+    ({"extra": [("aws_eip_association.x", {}, {"instance_id": INSTANCE})]}, False),
+    # null is "not set", whatever state says
+    ({"server_values": {OWN: True}, "server_config": {OWN: {"constant_value": None}}}, False),
+    ({"server_values": {OWN: False}, "server_config": {OWN: {}}, "subnet_values": MAPS}, True),
 ])
 def test_plan_path_checks_the_address_too(args, arrives):
     verdict = to_internet(from_plan_dict(plan(**args)), "aws_instance.i")
@@ -152,6 +179,11 @@ def test_plan_path_checks_the_address_too(args, arrives):
     ({"server_config": {OWN: {"references": ["var.on"]}}}, "aws_instance.i"),
     ({"server_config": {"launch_template": [{"id": {"constant_value": "lt-1"}}]}}, "aws_instance.i"),
     ({"subnet_values": {}}, "aws_subnet.s"),
+    # an existing server: the value may be the variable's, or read back from state
+    ({"server_values": {"id": "i-1", OWN: True}, "server_config": {OWN: {"references": ["var.on"]}}}, "aws_instance.i"),
+    ({"server_values": {OWN: True}, "server_config": {OWN: {"constant_value": None}, "launch_template": [{}]}}, "aws_instance.i"),
+    ({"extra": [("aws_instance.j", {}, {}), ("aws_eip.e", {}, {"instance": {
+        "references": ["var.x", "aws_instance.j.id", "aws_instance.j", "aws_instance.i.id", "aws_instance.i"]}})]}, "aws_eip.e"),
 ])
 def test_plan_path_refuses_what_it_cant_know(args, address):
     if address == "aws_subnet.s":

@@ -21,7 +21,8 @@ _NON_RESOURCE_PREFIXES = ("var.", "count.", "local.", "each.", "data.", "module.
 
 
 class PlanRefused(ValueError):
-    """A plan uses something the command line doesn't read yet."""
+    """The config or plan doesn't settle something the engine needs to know,
+    or uses something it doesn't read yet. `address` is the resource to blame."""
 
     def __init__(self, message: str, address: str) -> None:
         super().__init__(message)
@@ -208,13 +209,14 @@ def _read_address_setting(address: str, type_: str, values: dict[str, Any], writ
         return values
     refs: list[str] = []
     _collect_references(written.get(attr), refs)
-    if refs and not isinstance(values.get(attr), bool):
+    exists = isinstance(values.get("id"), str)  # then a null setting shows state's value instead
+    if refs and (not isinstance(values.get(attr), bool) or (exists and type_ == "aws_instance")):
         raise PlanRefused(
-            f'"{attr}" on {address} has no value in the plan yet, so CloudVane can\'t tell whether '
+            f'The plan doesn\'t say what "{attr}" on {address} is set to, so CloudVane can\'t tell whether '
             "there's a public IP address. Write true or false.",
             address,
         )
-    if type_ == "aws_instance" and attr not in written:
+    if type_ == "aws_instance" and not refs and not isinstance((written.get(attr) or {}).get("constant_value"), bool):
         values = {k: v for k, v in values.items() if k != attr}
     if type_ == "aws_instance" and values.get(attr) is None and "launch_template" in written:
         raise PlanRefused(
@@ -223,6 +225,12 @@ def _read_address_setting(address: str, type_: str, values: dict[str, Any], writ
             address,
         )
     return values
+
+
+def _primary_interface_owner(found: list[str]) -> list[str]:
+    """The instances whose primary network interface an expression mentions."""
+    suffix = ".primary_network_interface_id"
+    return [a[: -len(suffix)] for a in found if a.startswith("aws_instance.") and a.endswith(suffix)]
 
 
 def from_plan_dict(plan: dict[str, Any]) -> Model:
@@ -242,6 +250,7 @@ def from_plan_dict(plan: dict[str, Any]) -> Model:
         type_and_name[r["address"]] = (r["type"], r["name"])
 
     refs_by_address: dict[str, dict[str, list[str]]] = {}
+    inline_tables: dict[str, list[str]] = {}  # route tables with route blocks -> all they mention
     configuration = plan.get("configuration", {}).get("root_module", {})
     for r in configuration.get("resources", []):
         address = r["address"]
@@ -252,8 +261,14 @@ def from_plan_dict(plan: dict[str, Any]) -> Model:
             found: list[str] = []
             _collect_references(expr, found)
             cleaned = _clean_addresses(found)
+            if r["type"] in ("aws_eip", "aws_eip_association") and attr in ("network_interface", "network_interface_id"):
+                # An Elastic IP on a server's primary interface is on the server.
+                attr = attr.replace("network_interface", "instance")
+                cleaned = _primary_interface_owner(found)
             if cleaned:
                 attr_refs[attr] = cleaned
+            if r["type"] == "aws_route_table" and attr == "route":
+                inline_tables[address] = cleaned + [a for a in found if a.startswith(("local.", "module.", "data."))]
         refs_by_address[address] = attr_refs
         values_by_address[address] = _read_address_setting(
             address, r["type"], values_by_address.get(address, {}), r.get("expressions", {})
@@ -269,13 +284,12 @@ def from_plan_dict(plan: dict[str, Any]) -> Model:
         )
         for address, (type_, name) in type_and_name.items()
     }
-    from .routes import fold_routes, name_inline_targets  # routes imports this module
+    from .gates import elastic_ips  # these import this module
+    from .routes import fold_routes, name_inline_targets
 
-    inline_tables = {
-        r["address"] for r in configuration.get("resources", [])
-        if r.get("type") == "aws_route_table" and "route" in r.get("expressions", {})
-    }
-    return name_inline_targets(fold_routes(Model(resources), inline_tables), inline_tables)
+    model = name_inline_targets(fold_routes(Model(resources), inline_tables), inline_tables)
+    elastic_ips(model)  # refuses an address given out twice
+    return model
 
 
 def load_plan(path: str | Path) -> Model:

@@ -189,7 +189,8 @@ with `aws_network_acl_rule` and `aws_network_acl_association`, and
 table can't use both styles.
 
 A server that goes out through an internet gateway needs a public IPv4
-address. An `aws_eip` gives it one. Otherwise its own
+address. An `aws_eip` gives it one, on its own or through an
+`aws_eip_association`. One Elastic IP given to two things is refused. Otherwise its own
 `associate_public_ip_address` decides, and if that isn't set, the subnet's
 `map_public_ip_on_launch`. A server with a `launch_template` is refused unless
 it sets `associate_public_ip_address` itself, because the template may decide

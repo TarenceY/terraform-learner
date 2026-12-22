@@ -10,6 +10,7 @@ back on the 0.0.0.0/0 route that uses it.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import replace
 
 from .model import Model, PlanRefused, Resource, is_type
@@ -24,10 +25,11 @@ class RouteError(ValueError):
         self.address = address
 
 
+_GATEWAY_ATTRS = ("gateway_id", "nat_gateway_id")
 _RENAMED = {"destination_cidr_block": "cidr_block", "destination_ipv6_cidr_block": "ipv6_cidr_block"}
 
 
-def fold_routes(model: Model, inline_tables: set[str] | None = None) -> Model:
+def fold_routes(model: Model, inline_tables: Collection[str] | None = None) -> Model:
     """`inline_tables` (plan path): the route tables whose configuration has a
     `route` expression. Planned values can hold routes read back from state,
     so they say nothing about what was written. None (HCL path): judge by the
@@ -59,6 +61,13 @@ def fold_routes(model: Model, inline_tables: set[str] | None = None) -> Model:
                 f"Terraform says not to mix the two styles: use one or the other.",
                 route.address,
             )
+        for attr in _GATEWAY_ATTRS:
+            if inline_tables is not None and len(route.refs.get(attr, ())) > 1:
+                raise PlanRefused(
+                    f"The plan doesn't say which gateway {route.address} uses: {attr} mentions "
+                    f"{', '.join(route.refs[attr])}. Name one directly.",
+                    route.address,
+                )
         entry: dict = {}
         for attr, value in route.values.items():
             if attr == "route_table_id":
@@ -97,54 +106,45 @@ def fold_routes(model: Model, inline_tables: set[str] | None = None) -> Model:
 _GATEWAY_ATTRS = ("gateway_id", "nat_gateway_id")
 
 
-def name_inline_targets(model: Model, inline_tables: set[str]) -> Model:
+def name_inline_targets(model: Model, inline_tables: dict[str, list[str]]) -> Model:
     """Write the gateway's address into each inline table's 0.0.0.0/0 route.
 
-    A plan lists the resources a table's `route` blocks mention, but not which
-    route mentions which. The routes' values narrow it down: an id read back
-    from state matches one resource, and an id that isn't known yet is left out
-    of the values. Raises PlanRefused when that still leaves a choice."""
+    A plan lists what a table's `route` blocks mention (`inline_tables` holds
+    that, locals and modules included), but not which route mentions which. An
+    id read back from state matches one resource, and an id that isn't known
+    yet is left out of the values. If more than one mention could be that
+    missing id, raises PlanRefused."""
     resources = dict(model.resources)
-    for address in inline_tables:
+    for address, mentions in inline_tables.items():
         table = model.get(address)
-        routes = [r for r in table.values.get("route") or [] if isinstance(r, dict)]
-        named = {
-            i: found for i, r in enumerate(routes)
-            if r.get("cidr_block") == "0.0.0.0/0" and (found := _inline_target(model, table, r, routes))
-        }
-        if named:
-            routes = [{**r, named[i][0]: named[i][1]} if i in named else r for i, r in enumerate(routes)]
-            resources[address] = replace(table, values={**table.values, "route": routes})
+        routes = []
+        for route in table.values.get("route") or []:
+            if isinstance(route, dict) and route.get("cidr_block") == "0.0.0.0/0":
+                route = {**route, **_inline_target(model, address, route, mentions)}
+            routes.append(route)
+        resources[address] = replace(table, values={**table.values, "route": routes})
     return Model(resources)
 
 
-def _inline_target(model: Model, table: Resource, default: dict, routes: list[dict]) -> tuple[str, str] | None:
-    """(attribute, gateway address) for one 0.0.0.0/0 route, or None when it
-    uses none of the table's gateways."""
-    refs = table.refs.get("route", [])
-    for attr in _GATEWAY_ATTRS:
-        value = default.get(attr)
-        if value:
-            match = [a for a in refs if (r := model.get(a)) and r.values.get("id") == value]
-            return (attr, match[0]) if match else None
-    unknown = [attr for attr in _GATEWAY_ATTRS if attr not in default]
-    if len(unknown) != 1:
-        return None
-    attr = unknown[0]
-    if len(refs) == 1:
-        return attr, refs[0]
+def _inline_target(model: Model, table: str, default: dict, mentions: list[str]) -> dict[str, str]:
+    """{attribute: address} for one 0.0.0.0/0 route's gateway; empty when the
+    route's values already say it uses none of the resources in the plan."""
 
-    # Each kind of gateway belongs in its own attribute. If no route could
-    # hold it there, it was written in the other one, maybe on this route.
-    other = _GATEWAY_ATTRS[attr == "gateway_id"]
-    own, stray = ("aws_internet_gateway", "aws_nat_gateway") if attr == "gateway_id" else ("aws_nat_gateway", "aws_internet_gateway")
-    could_be = [a for a in refs if is_type(a, own)]
-    if all(other in r for r in routes):
-        could_be += [a for a in refs if is_type(a, stray)]
-    if len(could_be) > 1:
+    def known_id(address: str) -> str | None:
+        resource = model.get(address)
+        return resource.values.get("id") if resource else None
+
+    for attr in _GATEWAY_ATTRS:
+        if default.get(attr):
+            return {attr: a for a in mentions if known_id(a) == default[attr]}
+    unknown = [attr for attr in _GATEWAY_ATTRS if attr not in default]
+    could_be = [a for a in mentions if not known_id(a)]
+    if not unknown or not could_be:
+        return {}
+    if len(unknown) > 1 or len(could_be) > 1 or model.get(could_be[0]) is None:
         raise PlanRefused(
-            f"{table.address} mentions {' and '.join(could_be)}, and the plan doesn't say which one its "
-            "0.0.0.0/0 route uses. Write each route as its own aws_route.",
-            table.address,
+            f"The plan doesn't say which gateway the 0.0.0.0/0 route on {table} uses: its routes mention "
+            f"{', '.join(could_be)}. Write each route as its own aws_route, naming the gateway directly.",
+            table,
         )
-    return (attr, could_be[0]) if could_be else None
+    return {unknown[0]: could_be[0]}

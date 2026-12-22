@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .describe import sg_rule_line
-from .model import Model, Resource, is_type
+from .model import Model, PlanRefused, Resource, is_type
 from .rules import find_nacl, nacl_rules, normalize_protocol, sg_rules
 
 INTERNET = "0.0.0.0/0"
@@ -291,7 +291,7 @@ def gate_public_address(model: Model, instance: Resource, subnet: Resource) -> G
     one. Otherwise its own associate_public_ip_address decides, and when that
     isn't set, the subnet's map_public_ip_on_launch."""
     name = "Public IP address"
-    eip = _elastic_ip(model, instance)
+    eip = elastic_ips(model).get(instance.address)
     if eip is not None:
         return Gate(name, True, f"{eip.address} gives it an Elastic IP", subject=eip.address)
 
@@ -322,18 +322,55 @@ def gate_public_address(model: Model, instance: Resource, subnet: Resource) -> G
     )
 
 
-def _elastic_ip(model: Model, instance: Resource) -> Resource | None:
-    """The aws_eip or aws_eip_association that points at this instance, by
-    itself or through its primary network interface."""
-    for type_, attrs in (
-        ("aws_eip", ("instance", "network_interface")),
-        ("aws_eip_association", ("instance_id", "network_interface_id")),
-    ):
-        for attr in attrs:
-            found = model.referrers(instance.address, of_type=type_, via=attr)
-            if found:
-                return found[0]
-    return None
+def elastic_ips(model: Model) -> dict[str, Resource]:
+    """Instance address -> the aws_eip or aws_eip_association that gives it an
+    Elastic IP. One address belongs to one thing at a time, so an address an
+    instance shares with anything else raises PlanRefused: the text doesn't
+    say which of them ends up with it."""
+    claims: list[tuple[str | None, str, Resource]] = []  # (which address, who gets it, by what)
+    for eip in model.of_type("aws_eip"):
+        claims += [(eip.address, holder, eip) for holder in _one_instance(eip, "instance")]
+    for link in model.of_type("aws_eip_association"):
+        claims += [(_allocation(link), holder, link) for holder in _one_instance(link, "instance_id")]
+    for nat in model.of_type("aws_nat_gateway"):
+        claims.append((_allocation(nat), nat.address, nat))
+
+    given: dict[str, Resource] = {}
+    first: dict[str, str] = {}
+    for allocation, holder, by in claims:
+        if allocation is None:
+            continue  # it names no Elastic IP, so there's no address to give
+        other = first.setdefault(allocation, holder)
+        if other != holder and (is_type(other, "aws_instance") or is_type(holder, "aws_instance")):
+            raise PlanRefused(
+                f"{allocation} goes to both {other} and {holder}, but an Elastic IP can only be in one "
+                "place at a time. Give each its own aws_eip.",
+                by.address,
+            )
+        if is_type(holder, "aws_instance"):
+            given.setdefault(holder, by)
+    return given
+
+
+def _one_instance(resource: Resource, attr: str) -> list[str]:
+    found = [a for a in resource.refs.get(attr, ()) if is_type(a, "aws_instance")]
+    if len(found) > 1:  # a plan lists both sides of a conditional
+        raise PlanRefused(
+            f'"{attr}" on {resource.address} could be {" or ".join(found)}, and the plan doesn\'t say which. '
+            "Name one directly.",
+            resource.address,
+        )
+    return found
+
+
+def _allocation(resource: Resource) -> str | None:
+    """The Elastic IP a resource's allocation_id names: an aws_eip in the
+    config, or the id of one that already exists."""
+    for address in resource.refs.get("allocation_id", ()):
+        if is_type(address, "aws_eip"):
+            return address
+    value = resource.values.get("allocation_id")
+    return value if isinstance(value, str) and value.startswith("eipalloc-") else None
 
 
 # ---------------------------------------------------------------------------

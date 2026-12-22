@@ -82,8 +82,9 @@ def route(cidr, unknown=None, **known):
     ([route("0.0.0.0/0", "gateway_id")], [IGW], {}, "two-way"),
     ([route("0.0.0.0/0", "nat_gateway_id")], [NAT], {}, "outbound-only"),
     ([route("0.0.0.0/0", "gateway_id")], [NAT], {}, "outbound-only"),
-    ([route("10.1.0.0/16", "nat_gateway_id"), route("0.0.0.0/0", "gateway_id")], [NAT, IGW], {}, "two-way"),
-    ([route("10.1.0.0/16", "gateway_id"), route("0.0.0.0/0", "nat_gateway_id")], [NAT, IGW], {}, "outbound-only"),
+    # the NAT gateway already exists, so the id not known yet is the other one
+    ([route("10.1.0.0/16", nat_gateway_id="nat-1"), route("0.0.0.0/0", "gateway_id")], [NAT, IGW], {NAT: "nat-1"}, "two-way"),
+    ([route("0.0.0.0/0", "gateway_id")], ["var.cidr", IGW], {}, "two-way"),
     ([route("0.0.0.0/0", gateway_id="igw-1")], [IGW], {IGW: "igw-1"}, "two-way"),
     ([route("0.0.0.0/0", "nat_gateway_id")], [IGW], {}, None),
     ([route("0.0.0.0/0", nat_gateway_id="igw-1")], [IGW], {IGW: "igw-1"}, None),
@@ -98,8 +99,26 @@ def test_plan_reads_the_default_routes_own_target(routes, refs, ids, kind):
 @pytest.mark.parametrize("routes, refs", [
     ([route("0.0.0.0/0", "nat_gateway_id"), route("10.1.0.0/16", "nat_gateway_id")], [NAT, "aws_nat_gateway.other"]),
     ([route("0.0.0.0/0", "nat_gateway_id"), route("10.1.0.0/16", "nat_gateway_id")], [NAT, IGW]),
+    ([route("0.0.0.0/0", "gateway_id"), route("10.1.0.0/16", "nat_gateway_id")], [NAT, IGW]),
+    ([route("0.0.0.0/0", "gateway_id"), route("8.8.8.0/24", "gateway_id")], ["aws_vpn_gateway.v", IGW]),
+    ([route("0.0.0.0/0", "gateway_id"), route("8.8.8.0/24", "gateway_id")], ["module.x", IGW]),
+    ([route("0.0.0.0/0", "gateway_id")], ["local.gateway"]),
 ])
 def test_plan_that_cant_say_which_gateway_is_refused(routes, refs):
     with pytest.raises(PlanRefused) as e:
         from_plan_dict(plan(routes, refs))
     assert e.value.address == "aws_route_table.rt"
+
+
+def test_plan_aws_route_that_could_use_either_gateway_is_refused():
+    spec = plan([], [])
+    spec["planned_values"]["root_module"]["resources"].append(
+        {"address": "aws_route.r", "type": "aws_route", "name": "r", "values": {"destination_cidr_block": "0.0.0.0/0"}})
+    rows = spec["configuration"]["root_module"]["resources"]
+    rows[0]["expressions"] = {}
+    rows.append({"address": "aws_route.r", "type": "aws_route", "name": "r", "expressions": {
+        "route_table_id": {"references": ["aws_route_table.rt.id", "aws_route_table.rt"]},
+        "gateway_id": {"references": ["var.x", f"{IGW}.id", IGW, f"{NAT}.id", NAT]}}})
+    with pytest.raises(PlanRefused) as e:
+        from_plan_dict(spec)
+    assert e.value.address == "aws_route.r"
