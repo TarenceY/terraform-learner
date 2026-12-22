@@ -231,8 +231,8 @@
    ],
    "lines": {
     "file": "main.tf",
-    "first": 66,
-    "last": 88
+    "first": 69,
+    "last": 91
    }
   },
   {
@@ -249,8 +249,8 @@
    ],
    "lines": {
     "file": "main.tf",
-    "first": 112,
-    "last": 142
+    "first": 118,
+    "last": 148
    }
   },
   {
@@ -268,8 +268,8 @@
    ],
    "lines": {
     "file": "main.tf",
-    "first": 169,
-    "last": 207
+    "first": 178,
+    "last": 216
    }
   },
   {
@@ -286,8 +286,8 @@
    ],
    "lines": {
     "file": "main.tf",
-    "first": 237,
-    "last": 267
+    "first": 249,
+    "last": 279
    }
   },
   {
@@ -304,8 +304,8 @@
    ],
    "lines": {
     "file": "main.tf",
-    "first": 298,
-    "last": 328
+    "first": 313,
+    "last": 343
    }
   }
  ],
@@ -423,8 +423,8 @@
     "fix": "Add an egress rule to aws_network_acl.correct allowing tcp port 80 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 112,
-     "last": 142
+     "first": 118,
+     "last": 148
     }
    }
   },
@@ -488,8 +488,8 @@
     "fix": "Add an egress rule to aws_network_acl.correct allowing tcp port 22 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 112,
-     "last": 142
+     "first": 118,
+     "last": 148
     }
    }
   },
@@ -553,8 +553,8 @@
     "fix": "Add an egress rule to aws_network_acl.egress_blocked allowing tcp port 443 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 298,
-     "last": 328
+     "first": 313,
+     "last": 343
     }
    }
   },
@@ -671,8 +671,8 @@
     "fix": "Add an egress rule to aws_network_acl.egress_blocked allowing tcp port 22 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 298,
-     "last": 328
+     "first": 313,
+     "last": 343
     }
    }
   },
@@ -789,8 +789,8 @@
     "fix": "Add an egress rule to aws_network_acl.precedence allowing tcp port 80 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 237,
-     "last": 267
+     "first": 249,
+     "last": 279
     }
    }
   },
@@ -854,8 +854,8 @@
     "fix": "Add an egress rule to aws_network_acl.precedence allowing tcp port 22 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 237,
-     "last": 267
+     "first": 249,
+     "last": 279
     }
    }
   },
@@ -919,8 +919,8 @@
     "fix": "Add an ingress rule to aws_network_acl.shadowed allowing tcp ports 1024–65535 from the internet, numbered below any deny that matches. Network ACLs are stateless, so the reply needs its own rule; AWS recommends the whole 1024–65535 range because the reply port depends on the client's operating system.",
     "lines": {
      "file": "main.tf",
-     "first": 169,
-     "last": 207
+     "first": 178,
+     "last": 216
     }
    }
   },
@@ -984,8 +984,8 @@
     "fix": "Add an egress rule to aws_network_acl.shadowed allowing tcp port 80 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 169,
-     "last": 207
+     "first": 178,
+     "last": 216
     }
    }
   },
@@ -1049,8 +1049,8 @@
     "fix": "Add an egress rule to aws_network_acl.shadowed allowing tcp port 22 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 169,
-     "last": 207
+     "first": 178,
+     "last": 216
     }
    }
   },
@@ -1114,8 +1114,8 @@
     "fix": "Add an ingress rule to aws_network_acl.trapped allowing tcp ports 1024–65535 from the internet, numbered below any deny that matches. Network ACLs are stateless, so the reply needs its own rule; AWS recommends the whole 1024–65535 range because the reply port depends on the client's operating system.",
     "lines": {
      "file": "main.tf",
-     "first": 66,
-     "last": 88
+     "first": 69,
+     "last": 91
     }
    }
   },
@@ -1179,8 +1179,8 @@
     "fix": "Add an egress rule to aws_network_acl.trapped allowing tcp port 80 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 66,
-     "last": 88
+     "first": 69,
+     "last": 91
     }
    }
   },
@@ -1244,8 +1244,8 @@
     "fix": "Add an egress rule to aws_network_acl.trapped allowing tcp port 22 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 66,
-     "last": 88
+     "first": 69,
+     "last": 91
     }
    }
   }

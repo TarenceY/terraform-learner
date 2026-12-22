@@ -26,14 +26,14 @@ test("a turnstile's details: its groups' rules and the two lights", () => {
   assert.equal(d.subtitle, "In: some. Out: nothing.");
   assert.ok(d.sections.some((s) => s.lines.includes("tcp 5432 from app_sg")));
   assert.ok(d.sections.some((s) => s.lines.includes("nothing")));
-  assert.deepEqual(d.codeLines, { file: "main.tf", first: 124, last: 133 });
+  assert.deepEqual(d.codeLines, { file: "main.tf", first: 127, last: 136 });
 });
 
 test("a custom fence's details: the network ACL's rules", () => {
   const d = gateDetails(guardedDb, { kind: "fence", districtId: "aws_subnet.db" });
   assert.equal(d.title, "aws_network_acl.db");
   assert.ok(d.sections.some((s) => s.lines.includes("105 deny tcp 5432 from 10.0.0.0/16")));
-  assert.deepEqual(d.codeLines, { file: "main.tf", first: 168, last: 203 });
+  assert.deepEqual(d.codeLines, { file: "main.tf", first: 171, last: 206 });
 });
 
 test("the default fence says it lets everything through", () => {
@@ -58,7 +58,7 @@ test("a server with two groups gets each group's own Terraform lines, never the 
   web.gate.groups = [web.gate.groups[0], db.gate.groups[0]];
   const d = gateDetails(scene, { kind: "turnstile", buildingId: "aws_instance.web" });
   assert.equal(d.codeLines, null);
-  assert.deepEqual(d.sections.map((s) => s.codeLines), [{ file: "main.tf", first: 91, last: 100 }, { file: "main.tf", first: 124, last: 133 }]);
+  assert.deepEqual(d.sections.map((s) => s.codeLines), [{ file: "main.tf", first: 94, last: 103 }, { file: "main.tf", first: 127, last: 136 }]);
 });
 
 test("verdictLine: one line per verdict-table row the fixtures cover", () => {
@@ -104,7 +104,7 @@ test("every verdict leads with the AWS term and brackets the analogy", () => {
 
 test("codePointer names the highlighted block, or what is missing", () => {
   const n = scenes["nacl-trap"], t = scenes["twovpc"];
-  assert.equal(codePointer(car(n, "aws_instance.trapped>internet:443")), "Highlighted in the editor (main.tf): aws_network_acl.trapped, lines 66–88.");
+  assert.equal(codePointer(car(n, "aws_instance.trapped>internet:443")), "Highlighted in the editor (main.tf): aws_network_acl.trapped, lines 69–91.");
   assert.equal(codePointer(car(n, "aws_instance.correct>internet:443")), null);
   const same = structuredClone(car(t, "aws_instance.edge>aws_instance.app:8080"));
   same.blocked.lines = null;

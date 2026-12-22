@@ -57,8 +57,8 @@
       ],
       "lines": {
        "file": "main.tf",
-       "first": 59,
-       "last": 68
+       "first": 62,
+       "last": 71
       }
      }
     ]
@@ -85,8 +85,8 @@
       ],
       "lines": {
        "file": "main.tf",
-       "first": 59,
-       "last": 68
+       "first": 62,
+       "last": 71
       }
      }
     ]
@@ -113,8 +113,8 @@
       ],
       "lines": {
        "file": "main.tf",
-       "first": 69,
-       "last": 78
+       "first": 72,
+       "last": 81
       }
      }
     ]
@@ -163,8 +163,8 @@
     "fix": "Add a 0.0.0.0/0 route to aws_route_table.private (a route {} block or an aws_route) pointing at an internet gateway or NAT gateway.",
     "lines": {
      "file": "main.tf",
-     "first": 49,
-     "last": 52
+     "first": 52,
+     "last": 55
     }
    }
   },
@@ -207,8 +207,8 @@
     "fix": "Add a 0.0.0.0/0 route to aws_route_table.private (a route {} block or an aws_route) pointing at an internet gateway or NAT gateway.",
     "lines": {
      "file": "main.tf",
-     "first": 49,
-     "last": 52
+     "first": 52,
+     "last": 55
     }
    }
   },
@@ -251,8 +251,8 @@
     "fix": "Add a 0.0.0.0/0 route to aws_route_table.private (a route {} block or an aws_route) pointing at an internet gateway or NAT gateway.",
     "lines": {
      "file": "main.tf",
-     "first": 49,
-     "last": 52
+     "first": 52,
+     "last": 55
     }
    }
   },
@@ -309,8 +309,8 @@
     "fix": "Add an egress rule on aws_security_group.locked_down allowing tcp port 443 to 0.0.0.0/0.",
     "lines": {
      "file": "main.tf",
-     "first": 69,
-     "last": 78
+     "first": 72,
+     "last": 81
     }
    }
   },
@@ -367,8 +367,8 @@
     "fix": "Add an egress rule on aws_security_group.locked_down allowing tcp port 80 to 0.0.0.0/0.",
     "lines": {
      "file": "main.tf",
-     "first": 69,
-     "last": 78
+     "first": 72,
+     "last": 81
     }
    }
   },
@@ -425,8 +425,8 @@
     "fix": "Add an egress rule on aws_security_group.locked_down allowing tcp port 22 to 0.0.0.0/0.",
     "lines": {
      "file": "main.tf",
-     "first": 69,
-     "last": 78
+     "first": 72,
+     "last": 81
     }
    }
   },

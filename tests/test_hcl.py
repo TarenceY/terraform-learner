@@ -50,7 +50,7 @@ def test_block_markers_stripped():
 
 
 def test_spans_cover_resource_blocks():
-    assert three_tier().spans["aws_instance.web"] == ("main.tf", 130, 136)
+    assert three_tier().spans["aws_instance.web"] == ("main.tf", 133, 139)
     assert three_tier().spans["aws_security_group.db_sg"] == ("main.tf", 118, 127)
 
 

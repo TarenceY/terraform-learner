@@ -379,7 +379,7 @@
             "ipv6_cidr_block": null,
             "ipv6_native": false,
             "map_customer_owned_ip_on_launch": null,
-            "map_public_ip_on_launch": false,
+            "map_public_ip_on_launch": true,
             "outpost_arn": null,
             "tags": {
               "Name": "public-subnet"
@@ -1121,7 +1121,7 @@
           "ipv6_cidr_block": null,
           "ipv6_native": false,
           "map_customer_owned_ip_on_launch": null,
-          "map_public_ip_on_launch": false,
+          "map_public_ip_on_launch": true,
           "outpost_arn": null,
           "tags": {
             "Name": "public-subnet"
@@ -1542,6 +1542,9 @@
             },
             "cidr_block": {
               "constant_value": "10.0.1.0/24"
+            },
+            "map_public_ip_on_launch": {
+              "constant_value": true
             },
             "tags": {
               "constant_value": {

@@ -69,7 +69,7 @@ def test_blocked_pair_car(cars):
     car = cars["aws_instance.web>aws_instance.db:5432"]
     assert car["reachable"] is False
     assert car["blocked"]["gate"] == "Security group (destination)"
-    assert car["blocked"]["subject"] == "aws_security_group.db_sg" and car["blocked"]["lines"] == {"file": "main.tf", "first": 118, "last": 127}
+    assert car["blocked"]["subject"] == "aws_security_group.db_sg" and car["blocked"]["lines"] == {"file": "main.tf", "first": 121, "last": 130}
 
 
 def test_reachable_car_not_blocked(cars):

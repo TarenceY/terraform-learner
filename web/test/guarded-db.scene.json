@@ -70,8 +70,8 @@
       ],
       "lines": {
        "file": "main.tf",
-       "first": 91,
-       "last": 100
+       "first": 94,
+       "last": 103
       }
      }
     ]
@@ -100,8 +100,8 @@
       ],
       "lines": {
        "file": "main.tf",
-       "first": 105,
-       "last": 120
+       "first": 108,
+       "last": 123
       }
      }
     ]
@@ -128,8 +128,8 @@
       "rules_out": [],
       "lines": {
        "file": "main.tf",
-       "first": 124,
-       "last": 133
+       "first": 127,
+       "last": 136
       }
      }
     ]
@@ -159,8 +159,8 @@
    ],
    "lines": {
     "file": "main.tf",
-    "first": 168,
-    "last": 203
+    "first": 171,
+    "last": 206
    }
   }
  ],
@@ -472,8 +472,8 @@
     "fix": "Add an egress rule on aws_security_group.db_sg allowing tcp port 8080 to aws_instance.app's security group or its subnet CIDR 10.0.2.0/24.",
     "lines": {
      "file": "main.tf",
-     "first": 124,
-     "last": 133
+     "first": 127,
+     "last": 136
     }
    }
   },
@@ -516,8 +516,8 @@
     "fix": "Add a 0.0.0.0/0 route to aws_route_table.private (a route {} block or an aws_route) pointing at an internet gateway or NAT gateway.",
     "lines": {
      "file": "main.tf",
-     "first": 68,
-     "last": 71
+     "first": 71,
+     "last": 74
     }
    }
   },
@@ -560,8 +560,8 @@
     "fix": "Add a 0.0.0.0/0 route to aws_route_table.private (a route {} block or an aws_route) pointing at an internet gateway or NAT gateway.",
     "lines": {
      "file": "main.tf",
-     "first": 68,
-     "last": 71
+     "first": 71,
+     "last": 74
     }
    }
   },
@@ -604,8 +604,8 @@
     "fix": "Add a 0.0.0.0/0 route to aws_route_table.private (a route {} block or an aws_route) pointing at an internet gateway or NAT gateway.",
     "lines": {
      "file": "main.tf",
-     "first": 68,
-     "last": 71
+     "first": 71,
+     "last": 74
     }
    }
   },
@@ -729,8 +729,8 @@
     "fix": "Add an ingress rule to aws_network_acl.db allowing tcp port 5432 from 10.0.1.0/24, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 168,
-     "last": 203
+     "first": 171,
+     "last": 206
     }
    }
   },

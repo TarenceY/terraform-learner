@@ -70,8 +70,8 @@
       ],
       "lines": {
        "file": "main.tf",
-       "first": 85,
-       "last": 94
+       "first": 88,
+       "last": 97
       }
      }
     ]
@@ -100,8 +100,8 @@
       ],
       "lines": {
        "file": "main.tf",
-       "first": 99,
-       "last": 114
+       "first": 102,
+       "last": 117
       }
      }
     ]
@@ -128,8 +128,8 @@
       "rules_out": [],
       "lines": {
        "file": "main.tf",
-       "first": 118,
-       "last": 127
+       "first": 121,
+       "last": 130
       }
      }
     ]
@@ -238,8 +238,8 @@
     "fix": "Add a 0.0.0.0/0 route to aws_route_table.private (a route {} block or an aws_route) pointing at an internet gateway or NAT gateway.",
     "lines": {
      "file": "main.tf",
-     "first": 69,
-     "last": 72
+     "first": 72,
+     "last": 75
     }
    }
   },
@@ -282,8 +282,8 @@
     "fix": "Add a 0.0.0.0/0 route to aws_route_table.private (a route {} block or an aws_route) pointing at an internet gateway or NAT gateway.",
     "lines": {
      "file": "main.tf",
-     "first": 69,
-     "last": 72
+     "first": 72,
+     "last": 75
     }
    }
   },
@@ -326,8 +326,8 @@
     "fix": "Add a 0.0.0.0/0 route to aws_route_table.private (a route {} block or an aws_route) pointing at an internet gateway or NAT gateway.",
     "lines": {
      "file": "main.tf",
-     "first": 69,
-     "last": 72
+     "first": 72,
+     "last": 75
     }
    }
   },
@@ -377,8 +377,8 @@
     "fix": "Add an egress rule on aws_security_group.db_sg allowing tcp port 8080 to aws_instance.app's security group or its subnet CIDR 10.0.2.0/24.",
     "lines": {
      "file": "main.tf",
-     "first": 118,
-     "last": 127
+     "first": 121,
+     "last": 130
     }
    }
   },
@@ -421,8 +421,8 @@
     "fix": "Add a 0.0.0.0/0 route to aws_route_table.private (a route {} block or an aws_route) pointing at an internet gateway or NAT gateway.",
     "lines": {
      "file": "main.tf",
-     "first": 69,
-     "last": 72
+     "first": 72,
+     "last": 75
     }
    }
   },
@@ -465,8 +465,8 @@
     "fix": "Add a 0.0.0.0/0 route to aws_route_table.private (a route {} block or an aws_route) pointing at an internet gateway or NAT gateway.",
     "lines": {
      "file": "main.tf",
-     "first": 69,
-     "last": 72
+     "first": 72,
+     "last": 75
     }
    }
   },
@@ -509,8 +509,8 @@
     "fix": "Add a 0.0.0.0/0 route to aws_route_table.private (a route {} block or an aws_route) pointing at an internet gateway or NAT gateway.",
     "lines": {
      "file": "main.tf",
-     "first": 69,
-     "last": 72
+     "first": 72,
+     "last": 75
     }
    }
   },
@@ -641,8 +641,8 @@
     "fix": "Add an ingress rule on aws_security_group.db_sg allowing tcp port 5432 from aws_instance.web's security group or its subnet CIDR 10.0.1.0/24.",
     "lines": {
      "file": "main.tf",
-     "first": 118,
-     "last": 127
+     "first": 121,
+     "last": 130
     }
    }
   },
