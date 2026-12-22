@@ -179,3 +179,20 @@ for (const name of FIXTURES) {
     }
   });
 }
+
+test("the lessons' words follow house style and never say \"tfsandbox\"", () => {
+  const dir = join(web, "dist", "lessons");
+  const strings = (v) => (typeof v === "string" ? [v] : v && typeof v === "object" ? Object.values(v).flatMap(strings) : []);
+  const folders = readdirSync(dir);
+  assert.ok(folders.includes("first-lesson"));
+  for (const folder of folders) {
+    const lesson = JSON.parse(readFileSync(join(dir, folder, "lesson.json"), "utf8"));
+    for (const s of strings(lesson)) {
+      assert.deepEqual(problems(s), [], JSON.stringify(s));
+      assert.ok(!INTERNAL.test(s), JSON.stringify(s));
+    }
+    for (const step of lesson.steps) for (const file of [step.start, step.solution]) {
+      if (file) assert.ok(readFileSync(join(dir, folder, file), "utf8").length > 0, file);
+    }
+  }
+});

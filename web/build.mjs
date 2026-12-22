@@ -41,6 +41,9 @@ for (const ex of EXAMPLES) {
   writeFileSync(join(dist, "examples", ex, "files.json"), JSON.stringify(files) + "\n");
 }
 
+// The lessons: words and goals in lesson.json, code in .tf files.
+for (const file of relativeFiles(join(repo, "lessons"))) copy(join(repo, "lessons", file), join(dist, "lessons", file));
+
 copy(join(web, "style.css"), join(dist, "style.css"));
 
 // Fonts (Outfit, JetBrains Mono: OFL) and the owner's logo files, copied unchanged.
