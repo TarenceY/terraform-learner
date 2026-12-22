@@ -139,6 +139,14 @@ test("connections sit under the map and hold Add a connection", () => {
   assert.match(page, /<button type="submit">Add connection<\/button>/);
 });
 
+test("the What changed line sits above the connections, outside the part each redraw rebuilds", () => {
+  for (const html of [page, examplesPage]) {
+    const line = html.indexOf('<p id="changes" class="changes" role="status"></p>');
+    assert.ok(line > html.indexOf('id="connections"'), "inside #connections");
+    assert.ok(line < html.indexOf('class="connections-body"'), "before the table");
+  }
+});
+
 test("the panel is the selected connection", () => {
   assert.match(page, /<aside id="panel"[^>]*aria-label="Selected connection"/);
 });

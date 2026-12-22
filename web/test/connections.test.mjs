@@ -107,3 +107,11 @@ test("a row's swatch colour is --port, not the border role --line", () => {
   assert.ok(button.style.getPropertyValue("--port"), "--port is set on the row button");
   assert.equal(button.style.getPropertyValue("--line"), "");
 });
+
+test("only the rows that just flipped are highlighted", () => {
+  const el = document.createElement("div");
+  const id = scene.cars[1].id;
+  renderConnections(el, scene, {}, null, null, noop, noop, noop, new Set([id]));
+  assert.deepEqual([...el.querySelectorAll("tr.flipped button")].map((b) => b.dataset.trip), [id]);
+  assert.equal(draw().querySelectorAll("tr.flipped").length, 0);
+});
