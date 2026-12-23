@@ -2,7 +2,8 @@
 line, instead of being ignored: a `resource` inside another block, a
 top-level block Terraform doesn't have, or a network rule inside a resource
 that doesn't take one. So is an attribute outside every block, and a block or
-a setting a drawn resource doesn't have, which is usually a misspelt one."""
+a setting a drawn resource doesn't have, which is usually a misspelt one, and
+a rule list that isn't a list, usually one rule without its square brackets."""
 
 import json
 from pathlib import Path
@@ -345,7 +346,67 @@ def test_misspelt_setting_in_a_called_module_names_its_file():
     assert (e.file, e.line, e.module) == ("m/net.tf", 2, "m")
 
 
+# ---- rules that aren't in a list ----
+
+RULE_LISTS = sorted(TAKES)
+
+
+@pytest.mark.parametrize("type_, rule", RULE_LISTS)
+@pytest.mark.parametrize("value", ["{}", "{\n    description = null\n  }", "{ nonsense = 1 }"])
+def test_one_rule_without_its_square_brackets_is_refused_with_its_own_line(type_, rule, value):
+    e = _refusal({"main.tf": WHOLE + _resource(type_, f"  tags = {{}}\n  {rule} = {value}")})
+    assert f"`{rule}`" in e.message and f'resource "{type_}" "r"' in e.message
+    assert (e.file, e.line, e.module) == ("main.tf", 7, "")
+
+
+@pytest.mark.parametrize("type_, rule", RULE_LISTS)
+@pytest.mark.parametrize("value", [
+    "local.rule", "var.rule", "merge(local.rule, {})",  # one rule, written elsewhere
+    '"x"', "80", "true", "aws_vpc.v.id",
+    '["x"]', "[null]", "[[local.rule]]", "[aws_vpc.v.id]",  # a list, but not of rules
+])
+def test_anything_else_that_is_not_a_list_of_rules_is_refused(type_, rule, value):
+    text = ('locals {\n  rule = { description = null }\n}\n'
+            'variable "rule" {\n  default = { description = null }\n}\n'
+            'resource "aws_vpc" "v" {\n  cidr_block = "10.0.0.0/16"\n}\n')
+    e = _refusal({"main.tf": text + _resource(type_, f"  {rule} = {value}")})
+    assert f"`{rule}`" in e.message
+    # The rule can come from anywhere, so it points at the resource using it.
+    assert (e.file, e.line, e.address) == ("main.tf", 10, f"{type_}.r")
+
+
+@pytest.mark.parametrize("value", [
+    "aws_vpc.v.cidr_block", "[aws_vpc.v.cidr_block]",
+    "aws_security_group.other.ingress",  # Terraform takes this one, but CloudVane can't follow it
+])
+def test_rules_read_from_another_resource_are_refused(value):
+    text = ('resource "aws_vpc" "v" {\n  cidr_block = "10.0.0.0/16"\n}\n'
+            'resource "aws_security_group" "other" {\n  ingress = []\n}\n')
+    e = _refusal({"main.tf": text + _resource("aws_security_group", f"  ingress = {value}")})
+    assert "ingress" in e.message
+    assert (e.file, e.line, e.address) == ("main.tf", 7, "aws_security_group.r")
+
+
+def test_the_page_gets_the_missing_brackets_refusal():
+    text = WHOLE + _resource("aws_security_group", "  ingress = { from_port = 80 }")
+    out = json.loads(web.run(json.dumps({"main.tf": text})))
+    assert out["ok"] is False
+    assert (out["error"]["kind"], out["error"]["file"], out["error"]["line"]) == ("unsupported", "main.tf", 6)
+
+
+def test_missing_brackets_in_a_called_module_name_its_file():
+    e = _refusal({"main.tf": 'module "m" {\n  source = "./m"\n}\n', "m/net.tf": _resource("aws_route_table", "  route = {}")})
+    assert (e.file, e.line, e.module) == ("m/net.tf", 2, "m")
+
+
 # ---- what must keep going through ----
+
+@pytest.mark.parametrize("type_, rule", RULE_LISTS)
+@pytest.mark.parametrize("value", ["null", "[local.rule]", "[{}, {}]", "concat([local.rule], [])"])
+def test_a_list_of_rules_or_none_goes_through(type_, rule, value):
+    text = "locals {\n  rule = {}\n}\n"
+    model_from_files({"main.tf": text + _resource(type_, f"  {rule} = {value}")})
+
 
 @pytest.mark.parametrize("type_, setting", [
     ("aws_instance", "monitoring"), ("aws_instance", "ebs_optimized"),  # real, but the map doesn't use them
