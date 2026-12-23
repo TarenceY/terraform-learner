@@ -24,6 +24,7 @@ from .hcl import (
     Where,
     _convert_resource,
     _unquote,
+    check_shapes,
     read_address_setting,
     refused_mistake,
     refused_value,
@@ -410,6 +411,7 @@ def model_from_files(files: dict[str, str]) -> HclResult:
                 if isinstance(e, Mistake):
                     raise refused_mistake(attr, address, e.what, where) from None
                 raise refused_value(attr, address, e.what, where) from None
+        check_shapes(type_, address, resolved, where, files.get(where.file, ""))
         read_address_setting(type_, address, resolved, where)
         resources[address] = Resource(address=address, type=type_, name=name, values=resolved, refs=refs)
 

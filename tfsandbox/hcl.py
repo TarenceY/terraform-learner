@@ -27,12 +27,12 @@ What `python-hcl2` 8.2.0 returns, and how each shape is handled:
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Literal
 
 from .expr import DataSource, Mistake, Ref, Undeclared, Unsupported
 from .model import Model, is_type
-from .settings import SETTINGS
+from .settings import SETTINGS, SHAPES
 
 SUPPORTED_TYPES = frozenset({
     "aws_vpc",
@@ -223,33 +223,50 @@ def _block_header(block: Any) -> list[str]:
     ]
 
 
-def _rule_keys(attribute: Any) -> list[tuple[str, int]]:
-    """The settings, each with its line, of the rules written out in a list:
-    `ingress = [{ from_port = 80 }]`. Rules that come from somewhere else (a
-    local, say) are checked once they're worked out, in `_convert_resource`."""
-    def inner(node: Any, kind: str) -> list[Any]:
-        return [c for c in node.children if getattr(c, "data", None) == kind]
+def _inner(node: Any, kind: str) -> list[Any]:
+    return [c for c in node.children if getattr(c, "data", None) == kind]
 
+
+def _written_rules(attribute: Any) -> list[list[tuple[str, int]]]:
+    """The settings, each with its line, of each rule in a list:
+    `ingress = [{ from_port = 80 }]`. One that isn't written out there (a
+    local, say) has none: those are checked once they're worked out, in
+    `_convert_resource`."""
     return [
-        (_unquote("".join(str(token) for token in key.scan_values(lambda _: True))), key.meta.line)
-        for value in inner(attribute, "expr_term")
-        for list_ in inner(value, "tuple")
-        for item in inner(list_, "expr_term")
-        for rule in inner(item, "object")
-        for element in inner(rule, "object_elem")
-        for key in inner(element, "object_elem_key")
+        [
+            (_unquote("".join(str(token) for token in key.scan_values(lambda _: True))), key.meta.line)
+            for rule in _inner(item, "object")
+            for element in _inner(rule, "object_elem")
+            for key in _inner(element, "object_elem_key")
+        ]
+        for value in _inner(attribute, "expr_term")
+        for list_ in _inner(value, "tuple")
+        for item in list_.children if getattr(item, "data", None) is not None
     ]
+
+
+def _lacks_brackets(attribute: Any) -> bool:
+    """Whether the value is written out as one rule: `ingress = { … }`."""
+    return any(_inner(value, "object") for value in _inner(attribute, "expr_term"))
 
 
 def _not_a_setting(name: str, inside: str) -> str:
     return f"`{name}` is set inside `{inside}`, but it isn't a setting you can write there. Check the spelling."
 
 
+def _not_a_rule_list(name: str, inside: str) -> str:
+    return (
+        f"`{name}` inside `{inside}` has to be a list of rules. Write each rule as a block, `{name} {{ … }}`, "
+        f"or put them in square brackets, `{name} = [{{ … }}]`."
+    )
+
+
 def _misplaced_block(tree: Any, file: str | None) -> HclError | None:
     """The refusal for the first thing that Terraform wouldn't accept where it
     is written: an attribute outside every block, an unknown top-level block,
     a top-level block inside another one, or, inside a drawn resource, a
-    network rule it doesn't take, or a block or a setting it doesn't have.
+    network rule it doesn't take, a block or a setting it doesn't have, or one
+    rule without the square brackets that make it a list.
 
     For a top-level block inside another one, only a header with labels counts. Providers can't define
     nested blocks with labels, but they can use the bare names: a Kubernetes
@@ -314,8 +331,13 @@ def _misplaced_block(tree: Any, file: str | None) -> HclError | None:
                         f"`{name}` inside `{written}` is a block, not a setting. Write it without the = sign.",
                         line=child.meta.line, file=file,
                     )
+                if name in settings and path in takes and _lacks_brackets(child):
+                    return HclError(
+                        "unsupported", _not_a_rule_list(name, written), line=child.meta.line, file=file
+                    )
                 wrong = [(name, child.meta.line)] if name not in settings else [
-                    (key, line) for key, line in _rule_keys(child) if path in takes and key not in takes[path]
+                    (key, line) for rule in _written_rules(child) for key, line in rule
+                    if path in takes and key not in takes[path]
                 ]
                 if wrong:
                     return HclError("unsupported", _not_a_setting(wrong[0][0], written), line=wrong[0][1], file=file)
@@ -409,18 +431,89 @@ def refused_value(attr: str, address: str, what: str, where: Where) -> HclError:
     )
 
 
-def _check_rule_keys(type_: str, attr: str, raw: Any, value: Any, address: str, where: Where) -> None:
-    """Refuse a misspelt setting in a list of rules that `_misplaced_block`
-    couldn't read, because the rules come from a local, a variable or a
-    function. It points at the resource, since they can be written anywhere."""
+def _check_rules(type_: str, attr: str, raw: Any, value: Any, address: str, where: Where) -> None:
+    """Refuse a list of rules that isn't one, or a misspelt setting in it,
+    where `_misplaced_block` couldn't tell because the rules come from a local,
+    a variable or a function. It points at the resource, since they can be
+    written anywhere."""
     takes = SETTINGS[type_]
-    as_blocks = isinstance(raw, list) and any(isinstance(r, dict) and "__is_block__" in r for r in raw)
-    if attr not in takes[""] or attr not in takes or as_blocks or not isinstance(value, list):
+    if attr not in takes[""] or attr not in takes or value is None:
         return
+    for part in (value, *(value if isinstance(value, list) else ())):
+        if isinstance(part, Ref):  # another resource's setting, which is never read as rules
+            raise Unsupported(f"{part.address}.{part.attr}")
+    if not isinstance(value, list) or not all(isinstance(rule, dict) for rule in value):
+        raise unsupported(_not_a_rule_list(attr, address), where, address)
+    if isinstance(raw, list) and any(isinstance(r, dict) and "__is_block__" in r for r in raw):
+        return  # written as blocks, which `_misplaced_block` has checked
     for rule in value:
-        for key in rule if isinstance(rule, dict) else ():
+        for key in rule:
             if key not in takes[attr]:
                 raise unsupported(_not_a_setting(key, f"{attr} on {address}"), where, address)
+
+
+_Path = tuple[str | int, ...]  # ("ingress", 0, "cidr_blocks"): in the first `ingress`
+
+
+def check_shapes(type_: str, address: str, values: dict[str, Any], where: Where, text: str) -> None:
+    """Refuse a list setting that isn't given a list, and any other setting
+    that is given one. `values` are worked out, so this also covers what comes
+    from a local, a variable or another resource. It points at the setting."""
+    wrong = _wrong_shape(type_, values, "", ())
+    if wrong is None:
+        return
+    path, problem = wrong
+    line = _setting_line(text, where.line, path) or where.line
+    raise unsupported(f"`{path[-1]}` on {address} {problem}", replace(where, line=line), address)
+
+
+def _wrong_shape(type_: str, values: dict[str, Any], within: str, at: _Path) -> tuple[_Path, str] | None:
+    """The first setting with the wrong shape: where it is, and what's wrong."""
+    known = SETTINGS[type_][within.rstrip(".")]
+    for name, value in values.items():
+        full, here = within + name, (*at, name)
+        if full in SETTINGS[type_]:  # blocks or rules, which are a list of objects by now
+            for i, part in enumerate(value or ()):
+                wrong = _wrong_shape(type_, part, f"{full}.", (*here, i))
+                if wrong:
+                    return wrong
+        elif value is None or name not in known or full in SHAPES[type_]["map"]:
+            continue  # the parser also puts comments in here
+        elif full not in SHAPES[type_]["list"]:
+            if isinstance(value, list):
+                return here, f"takes one value, not a list. Take off the square brackets: `{name} = …`."
+            if isinstance(value, dict):
+                return here, f"takes one value, not a group of settings in {{ }}. Write `{name} = …`."
+        elif not isinstance(value, list):
+            return here, f"has to be a list, even with one item in it. Put square brackets around it: `{name} = [ … ]`."
+        elif any(item is None or isinstance(item, (list, dict)) for item in value):
+            return here, "has to be a plain list. Each item in it has to be one value, not null or another list."
+    return None
+
+
+def _setting_line(text: str, resource_line: int | None, path: _Path) -> int | None:
+    """The line a setting is written on in the resource that starts on
+    `resource_line`. For a rule that is written somewhere else, it's the line
+    of the list that uses it. This reads the text again, which only a refusal
+    has to pay for."""
+    import hcl2
+
+    tree = hcl2.parses_to_tree(text)
+    node = next((b for b in _children(tree, "block") if b.meta.line == resource_line), None)
+    line = None
+    while node is not None and path:
+        name, *rest = path
+        named = [c for c in _children(node, "block", "attribute") if _block_header(c)[0] == name]
+        index = rest[0] if rest else 0
+        if named and named[-1].data == "attribute":
+            line = named[-1].meta.line
+            rules = _written_rules(named[-1])
+            if rest and index < len(rules):
+                line = dict(rules[index]).get(rest[1], line)
+            return line
+        node = named[index] if index < len(named) else None
+        path = tuple(rest[1:])
+    return line
 
 
 def _convert_resource(
@@ -445,7 +538,7 @@ def _convert_resource(
         found: list[str] = []
         try:
             values[attr] = _identities(evaluate_value(raw), found)
-            _check_rule_keys(type_, attr, raw, values[attr], address, where)
+            _check_rules(type_, attr, raw, values[attr], address, where)
         except Unsupported as e:
             if isinstance(e, Mistake):
                 raise refused_mistake(attr, address, e.what, where) from None
