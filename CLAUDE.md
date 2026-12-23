@@ -38,14 +38,13 @@ reasoning are in
 2. One lesson and one challenge on a single Learn page: thin versions of #19,
    #25, #20 and #26. Design:
    `docs/superpowers/specs/2026-12-23-first-lesson-design.md`.
-3. Watch one friend use it. What trips them up decides what comes next.
+3. #63 Watch one friend use it. What trips them up decides what comes next.
 4. Then the rest: more lessons (#26), the challenges page (#20) and first
    challenge pack (#21), and whatever is left of #19 and #25.
-5. #31 Header navigation, as each section lands.
-6. #22 "Fix the AI's Terraform" pack.
+5. #22 "Fix the AI's Terraform" pack.
 
 **Lane B, Terraform support (second):** follow the order in issue #52
-(#45 conditionals is next). Friends won't bring their own Terraform, so
+(#62 misspelt blocks is next). Friends won't bring their own Terraform, so
 this lane matters less until the share. Keep it running only when Lane A
 isn't blocked on it.
 
