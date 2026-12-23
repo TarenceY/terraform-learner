@@ -22,7 +22,7 @@ export interface District {
 export interface Exit {
   kind: "two-way" | "outbound-only" | null;
   via: string | null;
-  route_table: string | null;
+  route_table: string | null; // null for a main route table with no block of its own
 }
 
 export interface Gateway {

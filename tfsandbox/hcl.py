@@ -31,7 +31,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Literal
 
 from .expr import DataSource, Mistake, Ref, Undeclared, Unsupported
-from .model import Model, is_type
+from .model import TABLE_SETTINGS, Model, is_type, vpc_of_table
 from .settings import SETTINGS, SHAPES
 
 SUPPORTED_TYPES = frozenset({
@@ -43,8 +43,10 @@ SUPPORTED_TYPES = frozenset({
     "aws_eip",
     "aws_eip_association",
     "aws_route_table",
+    "aws_default_route_table",
     "aws_route",
     "aws_route_table_association",
+    "aws_main_route_table_association",
     "aws_security_group",
     "aws_security_group_rule",
     "aws_vpc_security_group_ingress_rule",
@@ -58,8 +60,6 @@ SUPPORTED_TYPES = frozenset({
 # These change reachability, but the engine doesn't model them yet, so a
 # config that uses them can't be drawn truthfully.
 UNSUPPORTED_TYPES = frozenset({
-    "aws_default_route_table",
-    "aws_main_route_table_association",
     "aws_default_network_acl",
     "aws_default_security_group",
     "aws_network_interface",
@@ -537,7 +537,10 @@ def _convert_resource(
             continue
         found: list[str] = []
         try:
-            values[attr] = _identities(evaluate_value(raw), found)
+            value = evaluate_value(raw)
+            if attr in TABLE_SETTINGS and isinstance(value, Ref) and vpc_of_table(f"{value.address}.{value.attr}"):
+                value = Ref(f"{value.address}.{value.attr}", "")  # a VPC's own table: routes.py finds it
+            values[attr] = _identities(value, found)
             _check_rules(type_, attr, raw, values[attr], address, where)
         except Unsupported as e:
             if isinstance(e, Mistake):
@@ -609,9 +612,9 @@ def _fill_defaults(address: str, values: dict[str, Any]) -> None:
 
     Deliberately NOT filled in: a default egress rule. AWS adds allow-all
     egress to a new group, but the Terraform AWS provider deletes it, so a
-    group with no `egress` block allows no outbound traffic. Everything
-    else (the VPC's main route table, default NACL) is handled by the gates
-    themselves when the association is absent.
+    group with no `egress` block allows no outbound traffic. The VPC's main
+    route table (gates.main_route_table) and default NACL are handled by the
+    gates when the association is absent.
     """
     if is_type(address, "aws_security_group"):
         for direction in ("ingress", "egress"):

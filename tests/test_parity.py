@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 
 from _build import example_tf
-from tfsandbox.hcl import model_from_hcl
+from test_corpus import CORPUS, snippet_files
+from tfsandbox.hcl import model_from_files, model_from_hcl
 from tfsandbox.model import load_plan
 from tfsandbox.reach import between, to_internet
 
@@ -39,6 +40,16 @@ def models():
 def test_to_internet_parity(models, ex, inst, port):
     hcl_model, plan_model = models[ex]
     assert _summary(to_internet(hcl_model, inst, port)) == _summary(to_internet(plan_model, inst, port))
+
+
+@pytest.mark.parametrize("port", [443, 80, 22])
+def test_to_internet_parity_on_the_main_route_table(port):
+    # The corpus's two-tier example, planned with AWS provider 3.76.1.
+    hcl_model = model_from_files(snippet_files(CORPUS / "provider-aws-two-tier")).model
+    plan_model = load_plan(FIXTURES / "two-tier.plan.json")
+    verdict = _summary(to_internet(hcl_model, "aws_instance.web", port))
+    assert verdict == _summary(to_internet(plan_model, "aws_instance.web", port))
+    assert verdict[0]
 
 
 def _pairs():

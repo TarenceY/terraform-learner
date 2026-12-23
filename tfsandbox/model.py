@@ -77,6 +77,23 @@ def is_type(address: str, type_: str) -> bool:
     return split_address(address)[1] == type_
 
 
+# Every type that is a route table.
+ROUTE_TABLES = ("aws_route_table", "aws_default_route_table")
+
+# A VPC's own route table, as the settings of an aws_vpc that hold its id. AWS
+# makes the default table with the VPC. The main one is what a subnet with no
+# association uses: the default table, until something makes another one main.
+_VPC_TABLES = (".main_route_table_id", ".default_route_table_id")
+# The settings that take a route table's id.
+TABLE_SETTINGS = frozenset({"route_table_id", "default_route_table_id"})
+
+
+def vpc_of_table(address: str) -> str | None:
+    """'aws_vpc.v.main_route_table_id' -> 'aws_vpc.v'. None for anything else."""
+    vpc = next((address.removesuffix(end) for end in _VPC_TABLES if address.endswith(end)), "")
+    return vpc if is_type(vpc, "aws_vpc") else None
+
+
 @dataclass(frozen=True)
 class Resource:
     address: str  # "aws_subnet.private"
@@ -183,6 +200,14 @@ def _clean_addresses(raw: list[str]) -> list[str]:
     return cleaned
 
 
+def _table_references(raw: list[str]) -> list[str]:
+    """Like `_clean_addresses`, for a setting that takes a route table's id: a
+    VPC's own table is kept as written instead of as its VPC."""
+    own = [a for a in dict.fromkeys(raw) if vpc_of_table(a)]
+    vpcs = {vpc_of_table(a) for a in own}
+    return own + [a for a in _clean_addresses(raw) if a not in vpcs]
+
+
 def _refuse_unsupported(module: dict[str, Any], prefix: str) -> None:
     for r in module.get("resources", []):
         address = r.get("address", "")
@@ -230,6 +255,7 @@ def _read_address_setting(address: str, type_: str, values: dict[str, Any], writ
 # What decides which VPC an internet gateway works for, and what each names.
 _GATEWAY_LINKS = {
     "aws_route_table": {"vpc_id": "aws_vpc"},
+    "aws_main_route_table_association": {"vpc_id": "aws_vpc"},
     "aws_internet_gateway": {"vpc_id": "aws_vpc"},
     "aws_internet_gateway_attachment": {"vpc_id": "aws_vpc", "internet_gateway_id": "aws_internet_gateway"},
 }
@@ -275,7 +301,7 @@ def from_plan_dict(plan: dict[str, Any]) -> Model:
         for attr, expr in r.get("expressions", {}).items():
             found: list[str] = []
             _collect_references(expr, found)
-            cleaned = _clean_addresses(found)
+            cleaned = _table_references(found) if attr in TABLE_SETTINGS else _clean_addresses(found)
             if r["type"] in ("aws_eip", "aws_eip_association") and attr in ("network_interface", "network_interface_id"):
                 # An Elastic IP on a server's primary interface is on the server.
                 attr = attr.replace("network_interface", "instance")
@@ -285,7 +311,7 @@ def from_plan_dict(plan: dict[str, Any]) -> Model:
             wanted = _GATEWAY_LINKS.get(r["type"], {}).get(attr)
             if wanted and found and not values_by_address.get(address, {}).get(attr) and not _names_one(found, wanted):
                 unsettled.add((address, attr))
-            if r["type"] == "aws_route_table" and attr == "route":
+            if r["type"] in ROUTE_TABLES and attr == "route":
                 inline_tables[address] = cleaned + [a for a in found if a.startswith(("local.", "module.", "data."))]
         refs_by_address[address] = attr_refs
         values_by_address[address] = _read_address_setting(
@@ -305,6 +331,13 @@ def from_plan_dict(plan: dict[str, Any]) -> Model:
     from .gates import check_gateway_vpcs, elastic_ips  # these import this module
     from .routes import fold_routes, name_inline_targets
 
+    for address, attr in sorted(unsettled):
+        if is_type(address, "aws_main_route_table_association"):
+            raise PlanRefused(
+                f'The plan doesn\'t say what "{attr}" on {address} is, so CloudVane can\'t tell which VPC\'s main '
+                "route table it sets. Name the resource directly.",
+                address,
+            )
     model = name_inline_targets(fold_routes(Model(resources), inline_tables), inline_tables)
     elastic_ips(model)  # refuses an address given out twice
     check_gateway_vpcs(model, unsettled)

@@ -7,3 +7,4 @@ learn-terraform-functions
 learn-terraform-resources
 provider-aws-eip
 provider-aws-elb
+provider-aws-two-tier

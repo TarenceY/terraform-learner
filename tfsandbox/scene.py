@@ -299,7 +299,8 @@ def _exit(model: Model, subnet: Resource) -> dict[str, Any]:
     gate, route_table = gates.gate_route_table(model, subnet)
     if not gate.passed or route_table is None:
         return none
-    none["route_table"] = route_table.address
+    # None for the main table that has no block of its own: the card names it.
+    shown = none["route_table"] = None if gates.has_no_block(route_table) else route_table.address
     gate, _ = gates.gate_default_route(model, route_table)
     if not gate.passed:
         return none
@@ -309,7 +310,7 @@ def _exit(model: Model, subnet: Resource) -> dict[str, Any]:
         return none
     if kind == "outbound-only" and model.get(via) is None:
         return none  # a NAT gateway missing from the plan: no road to draw
-    return {"kind": kind, "via": via, "route_table": route_table.address}
+    return {"kind": kind, "via": via, "route_table": shown}
 
 
 def _gateways(model: Model, districts: list[dict[str, Any]]) -> list[dict[str, Any]]:

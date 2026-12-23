@@ -254,3 +254,13 @@ module "web_b" {
     "modules/network/main.tf": _NETWORK_TF,
     "modules/web/main.tf": _WEB_TF,
 }
+
+
+def in_a_vpc(text: str) -> str:
+    """`text`, with each aws_default_route_table in it given the VPC it can't
+    do without. For tests that write one bare resource of every type."""
+    header = 'resource "aws_default_route_table" "r" {\n'
+    if header not in text:
+        return text
+    own = "  default_route_table_id = aws_vpc.own.default_route_table_id\n"
+    return text.replace(header, header + own) + 'resource "aws_vpc" "own" {\n}\n'
