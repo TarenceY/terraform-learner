@@ -40,6 +40,9 @@ resource "aws_subnet" "public" {
   cidr_block        = "10.0.1.0/24"
   availability_zone = "eu-west-2a"
   tags = { Name = "three-tier-public-subnet" }
+
+  # Servers here get a public address; AWS needs one to reach the internet
+  map_public_ip_on_launch = true
 }
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.main.id
@@ -169,6 +172,9 @@ resource "aws_subnet" "edge" {
   vpc_id     = aws_vpc.other.id
   cidr_block = "10.1.1.0/24"
   tags = { Name = "other-edge-subnet" }
+
+  # Servers here get a public address; AWS needs one to reach the internet
+  map_public_ip_on_launch = true
 }
 resource "aws_route_table" "edge" {
   vpc_id = aws_vpc.other.id

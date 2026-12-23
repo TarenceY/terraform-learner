@@ -57,6 +57,7 @@ resource "aws_internet_gateway" "igw" {{
 resource "aws_subnet" "s" {{
   vpc_id     = aws_vpc.v.id
   cidr_block = "10.0.1.0/24"
+  map_public_ip_on_launch = true
 }}
 resource "aws_route_table" "rt" {{
   vpc_id = aws_vpc.v.id
@@ -170,6 +171,7 @@ resource "aws_internet_gateway" "igw" {
 resource "aws_subnet" "public" {
   vpc_id     = aws_vpc.main.id
   cidr_block = cidrsubnet(var.vpc_cidr, 8, 1)
+  map_public_ip_on_launch = true
 }
 resource "aws_route_table" "rt" {
   vpc_id = aws_vpc.main.id

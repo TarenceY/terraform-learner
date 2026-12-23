@@ -76,7 +76,4 @@ def _gateways(model: Model, vpc: str) -> set[str]:
 
 
 def _leads_out(model: Model, table, gateways: set[str]) -> bool:
-    # default_route_target falls back to any gateway the table mentions, so
-    # check first that the table really has a 0.0.0.0/0 route.
-    gate, _ = gates.gate_default_route(model, table)
-    return gate.passed and gates.default_route_target(model, table) in gateways
+    return gates.default_route_target(model, table) in gateways

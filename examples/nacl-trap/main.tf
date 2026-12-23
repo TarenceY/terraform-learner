@@ -58,6 +58,9 @@ resource "aws_subnet" "trapped" {
   cidr_block        = "10.0.1.0/24"
   availability_zone = "eu-west-2a"
   tags = { Name = "nacl-trap-trapped-subnet" }
+
+  # Servers here get a public address; AWS needs one to reach the internet
+  map_public_ip_on_launch = true
 }
 resource "aws_route_table_association" "trapped" {
   subnet_id      = aws_subnet.trapped.id
@@ -104,6 +107,9 @@ resource "aws_subnet" "correct" {
   cidr_block        = "10.0.2.0/24"
   availability_zone = "eu-west-2b"
   tags = { Name = "nacl-trap-correct-subnet" }
+
+  # Servers here get a public address; AWS needs one to reach the internet
+  map_public_ip_on_launch = true
 }
 resource "aws_route_table_association" "correct" {
   subnet_id      = aws_subnet.correct.id
@@ -161,6 +167,9 @@ resource "aws_subnet" "shadowed" {
   cidr_block        = "10.0.3.0/24"
   availability_zone = "eu-west-2c"
   tags = { Name = "nacl-trap-shadowed-subnet" }
+
+  # Servers here get a public address; AWS needs one to reach the internet
+  map_public_ip_on_launch = true
 }
 resource "aws_route_table_association" "shadowed" {
   subnet_id      = aws_subnet.shadowed.id
@@ -229,6 +238,9 @@ resource "aws_subnet" "precedence" {
   cidr_block        = "10.0.4.0/24"
   availability_zone = "eu-west-2a"
   tags = { Name = "nacl-trap-precedence-subnet" }
+
+  # Servers here get a public address; AWS needs one to reach the internet
+  map_public_ip_on_launch = true
 }
 resource "aws_route_table_association" "precedence" {
   subnet_id      = aws_subnet.precedence.id
@@ -290,6 +302,9 @@ resource "aws_subnet" "egress_blocked" {
   cidr_block        = "10.0.5.0/24"
   availability_zone = "eu-west-2b"
   tags = { Name = "nacl-trap-egress-blocked-subnet" }
+
+  # Servers here get a public address; AWS needs one to reach the internet
+  map_public_ip_on_launch = true
 }
 resource "aws_route_table_association" "egress_blocked" {
   subnet_id      = aws_subnet.egress_blocked.id

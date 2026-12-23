@@ -21,7 +21,8 @@ _NON_RESOURCE_PREFIXES = ("var.", "count.", "local.", "each.", "data.", "module.
 
 
 class PlanRefused(ValueError):
-    """A plan uses something the command line doesn't read yet."""
+    """The config or plan doesn't settle something the engine needs to know,
+    or uses something it doesn't read yet. `address` is the resource to blame."""
 
     def __init__(self, message: str, address: str) -> None:
         super().__init__(message)
@@ -90,7 +91,6 @@ class Model:
 
     def __init__(self, resources: dict[str, Resource]) -> None:
         self.resources = resources
-        self.plan_inline_tables: frozenset[str] = frozenset()
 
     def get(self, address: str) -> Resource | None:
         return self.resources.get(address)
@@ -200,6 +200,39 @@ def _refuse_unsupported(module: dict[str, Any], prefix: str) -> None:
         _refuse_unsupported(call.get("module", {}), f"{prefix}module.{name}.")
 
 
+def _read_address_setting(address: str, type_: str, values: dict[str, Any], written: dict[str, Any]) -> dict[str, Any]:
+    """`values` with the public address setting as written. For a server that
+    already exists, the plan also reports whether it has an address now, which
+    isn't what the config asks for, so an unwritten setting is dropped."""
+    attr = {"aws_instance": "associate_public_ip_address", "aws_subnet": "map_public_ip_on_launch"}.get(type_)
+    if attr is None:
+        return values
+    refs: list[str] = []
+    _collect_references(written.get(attr), refs)
+    exists = isinstance(values.get("id"), str)  # then a null setting shows state's value instead
+    if refs and (not isinstance(values.get(attr), bool) or (exists and type_ == "aws_instance")):
+        raise PlanRefused(
+            f'The plan doesn\'t say what "{attr}" on {address} is set to, so CloudVane can\'t tell whether '
+            "there's a public IP address. Write true or false.",
+            address,
+        )
+    if type_ == "aws_instance" and not refs and not isinstance((written.get(attr) or {}).get("constant_value"), bool):
+        values = {k: v for k, v in values.items() if k != attr}
+    if type_ == "aws_instance" and values.get(attr) is None and "launch_template" in written:
+        raise PlanRefused(
+            f"{address} uses a launch template, which may decide whether it gets a public IP address, and "
+            f"CloudVane can't read it. Set {attr} to true or false on {address}.",
+            address,
+        )
+    return values
+
+
+def _primary_interface_owner(found: list[str]) -> list[str]:
+    """The instances whose primary network interface an expression mentions."""
+    suffix = ".primary_network_interface_id"
+    return [a[: -len(suffix)] for a in found if a.startswith("aws_instance.") and a.endswith(suffix)]
+
+
 def from_plan_dict(plan: dict[str, Any]) -> Model:
     """Build a Model from an already-parsed `terraform show -json` dict.
 
@@ -217,6 +250,7 @@ def from_plan_dict(plan: dict[str, Any]) -> Model:
         type_and_name[r["address"]] = (r["type"], r["name"])
 
     refs_by_address: dict[str, dict[str, list[str]]] = {}
+    inline_tables: dict[str, list[str]] = {}  # route tables with route blocks -> all they mention
     configuration = plan.get("configuration", {}).get("root_module", {})
     for r in configuration.get("resources", []):
         address = r["address"]
@@ -227,9 +261,18 @@ def from_plan_dict(plan: dict[str, Any]) -> Model:
             found: list[str] = []
             _collect_references(expr, found)
             cleaned = _clean_addresses(found)
+            if r["type"] in ("aws_eip", "aws_eip_association") and attr in ("network_interface", "network_interface_id"):
+                # An Elastic IP on a server's primary interface is on the server.
+                attr = attr.replace("network_interface", "instance")
+                cleaned = _primary_interface_owner(found)
             if cleaned:
                 attr_refs[attr] = cleaned
+            if r["type"] == "aws_route_table" and attr == "route":
+                inline_tables[address] = cleaned + [a for a in found if a.startswith(("local.", "module.", "data."))]
         refs_by_address[address] = attr_refs
+        values_by_address[address] = _read_address_setting(
+            address, r["type"], values_by_address.get(address, {}), r.get("expressions", {})
+        )
 
     resources = {
         address: Resource(
@@ -241,14 +284,11 @@ def from_plan_dict(plan: dict[str, Any]) -> Model:
         )
         for address, (type_, name) in type_and_name.items()
     }
-    from .routes import fold_routes  # routes imports this module
+    from .gates import elastic_ips  # these import this module
+    from .routes import fold_routes, name_inline_targets
 
-    inline_tables = {
-        r["address"] for r in configuration.get("resources", [])
-        if r.get("type") == "aws_route_table" and "route" in r.get("expressions", {})
-    }
-    model = fold_routes(Model(resources), inline_tables)
-    model.plan_inline_tables = frozenset(inline_tables)  # their values are read back from state
+    model = name_inline_targets(fold_routes(Model(resources), inline_tables), inline_tables)
+    elastic_ips(model)  # refuses an address given out twice
     return model
 
 

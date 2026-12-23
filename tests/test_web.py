@@ -90,7 +90,7 @@ def test_unclashing_labels_stay_plain():
 def test_lines_carry_file_first_last():
     cars = {c["id"]: c for c in json.loads(run_text(three_tier_text))["scene"]["cars"]}
     car = cars["aws_instance.web>aws_instance.db:5432"]
-    assert car["blocked"]["lines"] == {"file": "main.tf", "first": 118, "last": 127}
+    assert car["blocked"]["lines"] == {"file": "main.tf", "first": 121, "last": 130}
 
 
 def test_stop_lines_name_the_file():

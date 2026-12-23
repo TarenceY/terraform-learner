@@ -78,6 +78,7 @@ export function verdictLine(car: Car, scene: Scene): string {
     case "Route table": return `✕ Blocked at ${srcSubnet}'s route table (road signs)`;
     case "Default route": return `✕ Blocked at ${srcSubnet}'s 0.0.0.0/0 route (road out of town)`;
     case "Gateway": return "✕ Blocked at the internet gateway (town gate)";
+    case "Public IP address": return `✕ Blocked: ${src} has no public IP address (return address)`;
     case "NAT subnet route": return "✕ Blocked at the NAT gateway (exit booth): its subnet has no route out";
     case "NAT subnet NACL": return "✕ Blocked at the NAT gateway's network ACL (fence)";
     case "Same VPC": return "✕ Blocked: the two servers are in different VPCs (towns)";

@@ -787,7 +787,7 @@
             "ipv6_cidr_block": null,
             "ipv6_native": false,
             "map_customer_owned_ip_on_launch": null,
-            "map_public_ip_on_launch": false,
+            "map_public_ip_on_launch": true,
             "outpost_arn": null,
             "tags": {
               "Name": "nacl-trap-correct-subnet"
@@ -821,7 +821,7 @@
             "ipv6_cidr_block": null,
             "ipv6_native": false,
             "map_customer_owned_ip_on_launch": null,
-            "map_public_ip_on_launch": false,
+            "map_public_ip_on_launch": true,
             "outpost_arn": null,
             "tags": {
               "Name": "nacl-trap-egress-blocked-subnet"
@@ -855,7 +855,7 @@
             "ipv6_cidr_block": null,
             "ipv6_native": false,
             "map_customer_owned_ip_on_launch": null,
-            "map_public_ip_on_launch": false,
+            "map_public_ip_on_launch": true,
             "outpost_arn": null,
             "tags": {
               "Name": "nacl-trap-precedence-subnet"
@@ -889,7 +889,7 @@
             "ipv6_cidr_block": null,
             "ipv6_native": false,
             "map_customer_owned_ip_on_launch": null,
-            "map_public_ip_on_launch": false,
+            "map_public_ip_on_launch": true,
             "outpost_arn": null,
             "tags": {
               "Name": "nacl-trap-shadowed-subnet"
@@ -923,7 +923,7 @@
             "ipv6_cidr_block": null,
             "ipv6_native": false,
             "map_customer_owned_ip_on_launch": null,
-            "map_public_ip_on_launch": false,
+            "map_public_ip_on_launch": true,
             "outpost_arn": null,
             "tags": {
               "Name": "nacl-trap-trapped-subnet"
@@ -2339,7 +2339,7 @@
           "ipv6_cidr_block": null,
           "ipv6_native": false,
           "map_customer_owned_ip_on_launch": null,
-          "map_public_ip_on_launch": false,
+          "map_public_ip_on_launch": true,
           "outpost_arn": null,
           "tags": {
             "Name": "nacl-trap-correct-subnet"
@@ -2390,7 +2390,7 @@
           "ipv6_cidr_block": null,
           "ipv6_native": false,
           "map_customer_owned_ip_on_launch": null,
-          "map_public_ip_on_launch": false,
+          "map_public_ip_on_launch": true,
           "outpost_arn": null,
           "tags": {
             "Name": "nacl-trap-egress-blocked-subnet"
@@ -2441,7 +2441,7 @@
           "ipv6_cidr_block": null,
           "ipv6_native": false,
           "map_customer_owned_ip_on_launch": null,
-          "map_public_ip_on_launch": false,
+          "map_public_ip_on_launch": true,
           "outpost_arn": null,
           "tags": {
             "Name": "nacl-trap-precedence-subnet"
@@ -2492,7 +2492,7 @@
           "ipv6_cidr_block": null,
           "ipv6_native": false,
           "map_customer_owned_ip_on_launch": null,
-          "map_public_ip_on_launch": false,
+          "map_public_ip_on_launch": true,
           "outpost_arn": null,
           "tags": {
             "Name": "nacl-trap-shadowed-subnet"
@@ -2543,7 +2543,7 @@
           "ipv6_cidr_block": null,
           "ipv6_native": false,
           "map_customer_owned_ip_on_launch": null,
-          "map_public_ip_on_launch": false,
+          "map_public_ip_on_launch": true,
           "outpost_arn": null,
           "tags": {
             "Name": "nacl-trap-trapped-subnet"
@@ -3438,6 +3438,9 @@
             "cidr_block": {
               "constant_value": "10.0.2.0/24"
             },
+            "map_public_ip_on_launch": {
+              "constant_value": true
+            },
             "tags": {
               "constant_value": {
                 "Name": "nacl-trap-correct-subnet"
@@ -3464,6 +3467,9 @@
             },
             "cidr_block": {
               "constant_value": "10.0.5.0/24"
+            },
+            "map_public_ip_on_launch": {
+              "constant_value": true
             },
             "tags": {
               "constant_value": {
@@ -3492,6 +3498,9 @@
             "cidr_block": {
               "constant_value": "10.0.4.0/24"
             },
+            "map_public_ip_on_launch": {
+              "constant_value": true
+            },
             "tags": {
               "constant_value": {
                 "Name": "nacl-trap-precedence-subnet"
@@ -3519,6 +3528,9 @@
             "cidr_block": {
               "constant_value": "10.0.3.0/24"
             },
+            "map_public_ip_on_launch": {
+              "constant_value": true
+            },
             "tags": {
               "constant_value": {
                 "Name": "nacl-trap-shadowed-subnet"
@@ -3545,6 +3557,9 @@
             },
             "cidr_block": {
               "constant_value": "10.0.1.0/24"
+            },
+            "map_public_ip_on_launch": {
+              "constant_value": true
             },
             "tags": {
               "constant_value": {

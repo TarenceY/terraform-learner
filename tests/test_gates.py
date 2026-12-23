@@ -105,7 +105,7 @@ def test_gate_gateway_fails_private_nat(model):
         address="aws_route_table.via_private_nat",
         type="aws_route_table",
         name="via_private_nat",
-        values={"route": [{"cidr_block": "0.0.0.0/0"}]},
+        values={"route": [{"cidr_block": "0.0.0.0/0", "nat_gateway_id": "aws_nat_gateway.private_only"}]},
         refs={"route": ["aws_nat_gateway.private_only"]},
     )
     model.resources[route_table_with_private_nat.address] = route_table_with_private_nat
@@ -130,7 +130,7 @@ def test_gate_gateway_accepts_public_nat(model):
         address="aws_route_table.via_public_nat",
         type="aws_route_table",
         name="via_public_nat",
-        values={"route": [{"cidr_block": "0.0.0.0/0"}]},
+        values={"route": [{"cidr_block": "0.0.0.0/0", "nat_gateway_id": "aws_nat_gateway.public_one"}]},
         refs={"route": ["aws_nat_gateway.public_one"]},
     )
     model.resources[route_table.address] = route_table
@@ -209,7 +209,10 @@ def test_gateway_seen_through_a_module_name():
 
     m = model_of(
         {
-            "module.net.aws_route_table.rt": ({}, {"route": ["module.net.aws_internet_gateway.igw"]}),
+            "module.net.aws_route_table.rt": (
+                {"route": [{"cidr_block": "0.0.0.0/0", "gateway_id": "module.net.aws_internet_gateway.igw"}]},
+                {"route": ["module.net.aws_internet_gateway.igw"]},
+            ),
             "module.net.aws_internet_gateway.igw": ({}, {}),
         }
     )

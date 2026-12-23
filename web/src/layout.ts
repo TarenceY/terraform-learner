@@ -93,6 +93,7 @@ export const GATE_STOP: Record<string, Role> = {
   "Destination subnet": "junction",
   "Same VPC": "junction",
   Gateway: "cityGate",
+  "Public IP address": "cityGate",
   "NAT subnet route": "natBooth",
   "NAT subnet NACL": "natBooth",
   "NACL (destination)": "destGuard",

@@ -231,8 +231,8 @@
    ],
    "lines": {
     "file": "main.tf",
-    "first": 66,
-    "last": 88
+    "first": 69,
+    "last": 91
    }
   },
   {
@@ -249,8 +249,8 @@
    ],
    "lines": {
     "file": "main.tf",
-    "first": 112,
-    "last": 142
+    "first": 118,
+    "last": 148
    }
   },
   {
@@ -268,8 +268,8 @@
    ],
    "lines": {
     "file": "main.tf",
-    "first": 169,
-    "last": 207
+    "first": 178,
+    "last": 216
    }
   },
   {
@@ -286,8 +286,8 @@
    ],
    "lines": {
     "file": "main.tf",
-    "first": 237,
-    "last": 267
+    "first": 249,
+    "last": 279
    }
   },
   {
@@ -304,8 +304,8 @@
    ],
    "lines": {
     "file": "main.tf",
-    "first": 298,
-    "last": 328
+    "first": 313,
+    "last": 343
    }
   }
  ],
@@ -344,6 +344,13 @@
      "passed": true,
      "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
+     "rule": null
+    },
+    {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.correct gives its servers a public IP address",
+     "subject": "aws_subnet.correct",
      "rule": null
     },
     {
@@ -400,6 +407,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.correct gives its servers a public IP address",
+     "subject": "aws_subnet.correct",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0",
@@ -423,8 +437,8 @@
     "fix": "Add an egress rule to aws_network_acl.correct allowing tcp port 80 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 112,
-     "last": 142
+     "first": 118,
+     "last": 148
     }
    }
   },
@@ -465,6 +479,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.correct gives its servers a public IP address",
+     "subject": "aws_subnet.correct",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0",
@@ -488,8 +509,8 @@
     "fix": "Add an egress rule to aws_network_acl.correct allowing tcp port 22 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 112,
-     "last": 142
+     "first": 118,
+     "last": 148
     }
    }
   },
@@ -530,6 +551,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.egress_blocked gives its servers a public IP address",
+     "subject": "aws_subnet.egress_blocked",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0",
@@ -553,8 +581,8 @@
     "fix": "Add an egress rule to aws_network_acl.egress_blocked allowing tcp port 443 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 298,
-     "last": 328
+     "first": 313,
+     "last": 343
     }
    }
   },
@@ -592,6 +620,13 @@
      "passed": true,
      "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
+     "rule": null
+    },
+    {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.egress_blocked gives its servers a public IP address",
+     "subject": "aws_subnet.egress_blocked",
      "rule": null
     },
     {
@@ -648,6 +683,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.egress_blocked gives its servers a public IP address",
+     "subject": "aws_subnet.egress_blocked",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0",
@@ -671,8 +713,8 @@
     "fix": "Add an egress rule to aws_network_acl.egress_blocked allowing tcp port 22 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 298,
-     "last": 328
+     "first": 313,
+     "last": 343
     }
    }
   },
@@ -710,6 +752,13 @@
      "passed": true,
      "detail": "Routes to aws_internet_gateway.igw, an internet gateway (two-way)",
      "subject": "aws_route_table.public",
+     "rule": null
+    },
+    {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.precedence gives its servers a public IP address",
+     "subject": "aws_subnet.precedence",
      "rule": null
     },
     {
@@ -766,6 +815,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.precedence gives its servers a public IP address",
+     "subject": "aws_subnet.precedence",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0",
@@ -789,8 +845,8 @@
     "fix": "Add an egress rule to aws_network_acl.precedence allowing tcp port 80 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 237,
-     "last": 267
+     "first": 249,
+     "last": 279
     }
    }
   },
@@ -831,6 +887,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.precedence gives its servers a public IP address",
+     "subject": "aws_subnet.precedence",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0",
@@ -854,8 +917,8 @@
     "fix": "Add an egress rule to aws_network_acl.precedence allowing tcp port 22 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 237,
-     "last": 267
+     "first": 249,
+     "last": 279
     }
    }
   },
@@ -896,6 +959,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.shadowed gives its servers a public IP address",
+     "subject": "aws_subnet.shadowed",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0",
@@ -919,8 +989,8 @@
     "fix": "Add an ingress rule to aws_network_acl.shadowed allowing tcp ports 1024–65535 from the internet, numbered below any deny that matches. Network ACLs are stateless, so the reply needs its own rule; AWS recommends the whole 1024–65535 range because the reply port depends on the client's operating system.",
     "lines": {
      "file": "main.tf",
-     "first": 169,
-     "last": 207
+     "first": 178,
+     "last": 216
     }
    }
   },
@@ -961,6 +1031,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.shadowed gives its servers a public IP address",
+     "subject": "aws_subnet.shadowed",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0",
@@ -984,8 +1061,8 @@
     "fix": "Add an egress rule to aws_network_acl.shadowed allowing tcp port 80 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 169,
-     "last": 207
+     "first": 178,
+     "last": 216
     }
    }
   },
@@ -1026,6 +1103,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.shadowed gives its servers a public IP address",
+     "subject": "aws_subnet.shadowed",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0",
@@ -1049,8 +1133,8 @@
     "fix": "Add an egress rule to aws_network_acl.shadowed allowing tcp port 22 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 169,
-     "last": 207
+     "first": 178,
+     "last": 216
     }
    }
   },
@@ -1091,6 +1175,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.trapped gives its servers a public IP address",
+     "subject": "aws_subnet.trapped",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 443 to 0.0.0.0/0",
@@ -1114,8 +1205,8 @@
     "fix": "Add an ingress rule to aws_network_acl.trapped allowing tcp ports 1024–65535 from the internet, numbered below any deny that matches. Network ACLs are stateless, so the reply needs its own rule; AWS recommends the whole 1024–65535 range because the reply port depends on the client's operating system.",
     "lines": {
      "file": "main.tf",
-     "first": 66,
-     "last": 88
+     "first": 69,
+     "last": 91
     }
    }
   },
@@ -1156,6 +1247,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.trapped gives its servers a public IP address",
+     "subject": "aws_subnet.trapped",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 80 to 0.0.0.0/0",
@@ -1179,8 +1277,8 @@
     "fix": "Add an egress rule to aws_network_acl.trapped allowing tcp port 80 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 66,
-     "last": 88
+     "first": 69,
+     "last": 91
     }
    }
   },
@@ -1221,6 +1319,13 @@
      "rule": null
     },
     {
+     "gate": "Public IP address",
+     "passed": true,
+     "detail": "aws_subnet.trapped gives its servers a public IP address",
+     "subject": "aws_subnet.trapped",
+     "rule": null
+    },
+    {
      "gate": "Security group",
      "passed": true,
      "detail": "aws_security_group.open_egress allows egress on port 22 to 0.0.0.0/0",
@@ -1244,8 +1349,8 @@
     "fix": "Add an egress rule to aws_network_acl.trapped allowing tcp port 22 to the internet, numbered below any deny that matches.",
     "lines": {
      "file": "main.tf",
-     "first": 66,
-     "last": 88
+     "first": 69,
+     "last": 91
     }
    }
   }

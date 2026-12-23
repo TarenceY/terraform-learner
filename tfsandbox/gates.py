@@ -1,7 +1,7 @@
 """The gate chain: can this EC2 instance reach the internet?
 
 AWS answers that question by checking a chain of gates, and every gate must
-say yes. `reach.to_internet()` walks gates 1-6 in order and stops at the
+say yes. `reach.to_internet()` walks the gates in order and stops at the
 first failure -- a Verdict holds only the gates actually reached. Each gate
 function here returns a `Gate` (the pass/fail verdict for that one hop) plus
 whatever downstream data the next gate needs, so `reach.py` can thread the
@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .describe import sg_rule_line
-from .model import Model, Resource, is_type
+from .model import Model, PlanRefused, Resource, is_type
 from .rules import find_nacl, nacl_rules, normalize_protocol, sg_rules
 
 INTERNET = "0.0.0.0/0"
@@ -197,28 +197,24 @@ def gate_default_route(model: Model, route_table: Resource) -> tuple[Gate, dict[
 # ---------------------------------------------------------------------------
 # GATE 4 -- what kind of door does that route lead to?
 #
-# The gateway's id is unknown pre-apply, so this reads the *reference* on
-# the route table's `route` attribute rather than any value.
+# The gateway's id is unknown pre-apply, so the route's own gateway_id /
+# nat_gateway_id holds the gateway's address instead: the HCL reader puts it
+# there, and for a plan, routes.py does.
 # ---------------------------------------------------------------------------
 def default_route_target(model: Model, route_table: Resource) -> str | None:
-    """Where the 0.0.0.0/0 route itself points. The route's own gateway_id /
-    nat_gateway_id is read when it names a gateway. A target that is a literal
-    id (not a modelled gateway) means no usable gateway: None, never another
-    route's gateway. Only when the route carries no target value at all (a
-    plan leaves unknowns out), or the table is a plan-path inline table whose
-    values are real ids read back from state, is the table's first reference
-    used."""
-    default = _default_route_dict(route_table)
-    if default is not None:
-        for key, value in default.items():
-            if key.endswith("_id") and isinstance(value, str) and (
-                is_type(value, "aws_internet_gateway") or is_type(value, "aws_nat_gateway")
-            ):
-                return value
-        from_state = route_table.address in model.plan_inline_tables
-        if not from_state and _literal_target(default):
-            return None
-    return model.ref(route_table.address, "route")
+    """The gateway the 0.0.0.0/0 route names itself, or None. A gateway that
+    another route in the table uses never counts, nor does an internet gateway
+    in nat_gateway_id. A NAT gateway in gateway_id does: AWS accepts it."""
+    default = _default_route_dict(route_table) or {}
+    targets = [(k, v) for k, v in default.items() if k.endswith("_id") and isinstance(v, str) and v]
+    if len(targets) != 1:
+        return None  # a route has exactly one target
+    attr, target = targets[0]
+    if target not in route_table.refs.get("route", ()):
+        return None  # an id or a name typed as text, not a reference
+    fits = is_type(target, "aws_nat_gateway") and attr in ("gateway_id", "nat_gateway_id")
+    fits = fits or (is_type(target, "aws_internet_gateway") and attr == "gateway_id")
+    return target if fits else None
 
 
 def _default_route_dict(route_table: Resource) -> dict[str, Any] | None:
@@ -226,15 +222,15 @@ def _default_route_dict(route_table: Resource) -> dict[str, Any] | None:
     return next((r for r in routes if isinstance(r, dict) and r.get("cidr_block") == INTERNET), None)
 
 
-def _literal_target(default: dict[str, Any]) -> str | None:
-    """The literal id a 0.0.0.0/0 route carries as its target, if any."""
+def _written_target(default: dict[str, Any]) -> str | None:
+    """What a 0.0.0.0/0 route carries as its target, usable or not."""
     return next((v for k, v in default.items() if k.endswith("_id") and isinstance(v, str) and v), None)
 
 
 def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]:
     target = default_route_target(model, route_table)
     default = _default_route_dict(route_table)
-    shown = target or (_literal_target(default) if default else None)
+    shown = target or (_written_target(default) if default else None)
 
     if target and is_type(target, "aws_internet_gateway"):
         return (
@@ -264,16 +260,117 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
             "outbound-only",
         )
 
+    fix = f"Point the 0.0.0.0/0 route on {route_table.address} at an aws_internet_gateway or aws_nat_gateway."
+    if default and is_type(default.get("nat_gateway_id") or "", "aws_internet_gateway"):
+        fix = (
+            f"An internet gateway goes in gateway_id, not nat_gateway_id. Change it in "
+            f"the 0.0.0.0/0 route on {route_table.address}."
+        )
     return (
         Gate(
             "Gateway",
             False,
             f"The 0.0.0.0/0 route doesn't point at a usable gateway ({shown or 'nothing'})",
-            fix=f"Point the 0.0.0.0/0 route on {route_table.address} at an aws_internet_gateway or aws_nat_gateway.",
+            fix=fix,
             subject=route_table.address,
         ),
         None,
     )
+
+
+# ---------------------------------------------------------------------------
+# PUBLIC IP ADDRESS gate -- only for a trip through an internet gateway.
+#
+# An internet gateway swaps the instance's private address for its public one
+# on the way out. With no public IPv4 address there's nothing to swap in, so
+# no reply can find its way back. A NAT gateway uses its own address instead,
+# so its trips never meet this gate.
+# ---------------------------------------------------------------------------
+def gate_public_address(model: Model, instance: Resource, subnet: Resource) -> Gate:
+    """Does the instance get a public IPv4 address? An Elastic IP gives it
+    one. Otherwise its own associate_public_ip_address decides, and when that
+    isn't set, the subnet's map_public_ip_on_launch."""
+    name = "Public IP address"
+    eip = elastic_ips(model).get(instance.address)
+    if eip is not None:
+        return Gate(name, True, f"{eip.address} gives it an Elastic IP", subject=eip.address)
+
+    own = instance.values.get("associate_public_ip_address")
+    if own is not None:
+        setting = f"associate_public_ip_address = {str(own).lower()} on {instance.address}"
+        if own:
+            return Gate(name, True, setting, subject=instance.address)
+        return Gate(
+            name,
+            False,
+            f"No public IP address: {setting}",
+            fix=f"Set associate_public_ip_address = true on {instance.address}, or give it an aws_eip.",
+            subject=instance.address,
+        )
+
+    if subnet.values.get("map_public_ip_on_launch"):
+        return Gate(name, True, f"{subnet.address} gives its servers a public IP address", subject=subnet.address)
+    return Gate(
+        name,
+        False,
+        f"No public IP address: {subnet.address} doesn't give one out, and {instance.address} doesn't ask for one",
+        fix=(
+            f"Set map_public_ip_on_launch = true on {subnet.address}, or "
+            f"associate_public_ip_address = true on {instance.address}."
+        ),
+        subject=subnet.address,
+    )
+
+
+def elastic_ips(model: Model) -> dict[str, Resource]:
+    """Instance address -> the aws_eip or aws_eip_association that gives it an
+    Elastic IP. One address belongs to one thing at a time, so an address an
+    instance shares with anything else raises PlanRefused: the text doesn't
+    say which of them ends up with it."""
+    claims: list[tuple[str | None, str, Resource]] = []  # (which address, who gets it, by what)
+    for eip in model.of_type("aws_eip"):
+        claims += [(eip.address, holder, eip) for holder in _one_instance(eip, "instance")]
+    for link in model.of_type("aws_eip_association"):
+        claims += [(_allocation(link), holder, link) for holder in _one_instance(link, "instance_id")]
+    for nat in model.of_type("aws_nat_gateway"):
+        claims.append((_allocation(nat), nat.address, nat))
+
+    given: dict[str, Resource] = {}
+    first: dict[str, str] = {}
+    for allocation, holder, by in claims:
+        if allocation is None:
+            continue  # it names no Elastic IP, so there's no address to give
+        other = first.setdefault(allocation, holder)
+        if other != holder and (is_type(other, "aws_instance") or is_type(holder, "aws_instance")):
+            raise PlanRefused(
+                f"{allocation} goes to both {other} and {holder}, but an Elastic IP can only be in one "
+                "place at a time. Give each its own aws_eip.",
+                by.address,
+            )
+        if is_type(holder, "aws_instance"):
+            given.setdefault(holder, by)
+    return given
+
+
+def _one_instance(resource: Resource, attr: str) -> list[str]:
+    found = [a for a in resource.refs.get(attr, ()) if is_type(a, "aws_instance")]
+    if len(found) > 1:  # a plan lists both sides of a conditional
+        raise PlanRefused(
+            f'"{attr}" on {resource.address} could be {" or ".join(found)}, and the plan doesn\'t say which. '
+            "Name one directly.",
+            resource.address,
+        )
+    return found
+
+
+def _allocation(resource: Resource) -> str | None:
+    """The Elastic IP a resource's allocation_id names: an aws_eip in the
+    config, or the id of one that already exists."""
+    for address in resource.refs.get("allocation_id", ()):
+        if is_type(address, "aws_eip"):
+            return address
+    value = resource.values.get("allocation_id")
+    return value if isinstance(value, str) and value.startswith("eipalloc-") else None
 
 
 # ---------------------------------------------------------------------------

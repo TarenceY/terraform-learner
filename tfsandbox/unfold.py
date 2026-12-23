@@ -24,6 +24,7 @@ from .hcl import (
     Where,
     _convert_resource,
     _unquote,
+    read_address_setting,
     refused_mistake,
     refused_value,
     resolve_attr_refs,
@@ -31,7 +32,8 @@ from .hcl import (
     screen_resource,
     unsupported,
 )
-from .model import Model, Resource
+from .gates import elastic_ips
+from .model import Model, PlanRefused, Resource
 from .routes import RouteError, fold_routes
 from .project import ModuleSource, Project, read_project, resolve_source
 
@@ -408,11 +410,13 @@ def model_from_files(files: dict[str, str]) -> HclResult:
                 if isinstance(e, Mistake):
                     raise refused_mistake(attr, address, e.what, where) from None
                 raise refused_value(attr, address, e.what, where) from None
+        read_address_setting(type_, address, resolved, where)
         resources[address] = Resource(address=address, type=type_, name=name, values=resolved, refs=refs)
 
     try:
         model = fold_routes(Model(resources))
-    except RouteError as e:
+        elastic_ips(model)  # refuses an address given out twice
+    except (RouteError, PlanRefused) as e:
         where = wheres[e.address]
         raise unsupported(e.message, where, e.address) from None
     return HclResult(

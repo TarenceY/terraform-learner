@@ -12,6 +12,7 @@ resource "aws_vpc" "main" { cidr_block = "10.0.0.0/16" }
 resource "aws_subnet" "pub" {
   vpc_id     = aws_vpc.main.id
   cidr_block = "10.0.1.0/24"
+  map_public_ip_on_launch = true
 }
 resource "aws_internet_gateway" "igw" { vpc_id = aws_vpc.main.id }
 resource "aws_route_table_association" "a" {
@@ -406,6 +407,8 @@ def test_plan_path_inline_replan_with_state_ids_still_passes():
                  table_exprs={"route": [{"cidr_block": {"constant_value": "0.0.0.0/0"},
                                           "gateway_id": {"references": ["aws_internet_gateway.igw.id",
                                                                         "aws_internet_gateway.igw"]}}]})
+    igw = next(r for r in plan["planned_values"]["root_module"]["resources"] if r["type"] == "aws_internet_gateway")
+    igw["values"]["id"] = "igw-0abc"  # already created, so state knows its id
     model = from_plan_dict(plan)
     gate, kind = gates.gate_gateway(model, model.get("aws_route_table.rt"))
     assert gate.passed and kind == "two-way"
