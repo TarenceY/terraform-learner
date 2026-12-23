@@ -44,7 +44,7 @@ reasoning are in
 5. #22 "Fix the AI's Terraform" pack.
 
 **Lane B, Terraform support (second):** follow the order in issue #52
-(#62 misspelt blocks is next). Friends won't bring their own Terraform, so
+(#46 drawing a network with no servers is next). Friends won't bring their own Terraform, so
 this lane matters less until the share. Keep it running only when Lane A
 isn't blocked on it.
 

@@ -1,14 +1,15 @@
 """A block written in the wrong place is refused, naming it, its file and its
 line, instead of being ignored: a `resource` inside another block, a
 top-level block Terraform doesn't have, or a network rule inside a resource
-that doesn't take one. So is an attribute outside every block."""
+that doesn't take one. So is an attribute outside every block, and a block a
+drawn resource doesn't have, which is usually a misspelt one."""
 
 import json
 
 import pytest
 
 from tfsandbox import web
-from tfsandbox.hcl import SUPPORTED_TYPES, HclError
+from tfsandbox.hcl import SUPPORTED_TYPES, HclError, parse_tf
 from tfsandbox.unfold import model_from_files
 
 SERVER = 'resource "aws_instance" "app" {\n  ami           = "ami-1"\n  instance_type = "t3.micro"\n'
@@ -103,6 +104,10 @@ def test_attribute_outside_every_block_is_refused(value):
     assert (e.file, e.line, e.module, e.address) == ("main.tf", 6, "", None)
 
 
+def test_for_each_outside_every_block_is_named():
+    assert "`for_each`" in _refusal({"main.tf": WHOLE + "for_each = []\n"}).message
+
+
 def test_the_page_gets_the_attribute_refusal():
     out = json.loads(web.run(json.dumps({"main.tf": 'subnet_id = "x"\n' + WHOLE})))
     assert out["ok"] is False
@@ -165,7 +170,125 @@ def test_network_rule_in_a_resource_with_bare_labels_is_refused():
     assert _refusal({"main.tf": "resource aws_instance i {\n  route {\n  }\n}\n"}).line == 2
 
 
+# ---- blocks a drawn resource doesn't have ----
+
+# Every block each drawn type takes, at any depth: the union of the AWS
+# provider's own schemas for 3.76.1, 4.67.0, 5.100.0 and 6.75.0, plus the
+# rules it takes as a list or as blocks. `timeouts` is left out: see below.
+SCHEMA_BLOCKS = {
+    "aws_security_group": ["ingress", "egress"],
+    "aws_network_acl": ["ingress", "egress"],
+    "aws_route_table": ["route"],
+    "aws_nat_gateway": ["availability_zone_address"],
+    "aws_instance": [
+        "capacity_reservation_specification", "capacity_reservation_specification.capacity_reservation_target",
+        "cpu_options", "credit_specification", "ebs_block_device", "enclave_options", "ephemeral_block_device",
+        "instance_market_options", "instance_market_options.spot_options", "launch_template",
+        "maintenance_options", "metadata_options", "network_interface", "primary_network_interface",
+        "private_dns_name_options", "root_block_device", "secondary_network_interface",
+    ],
+}
+
+
+def _with_block(type_, path):
+    names = path.split(".")
+    return (f'resource "{type_}" "r" {{\n' + "".join(f"{n} {{\n" for n in names) + "}\n" * len(names) + "}\n")
+
+
+@pytest.mark.parametrize("type_, block", [
+    ("aws_security_group", "ingres"),
+    ("aws_security_group", "egres"),
+    ("aws_security_group", "Ingress"),
+    ("aws_route_table", "rout"),
+    ("aws_network_acl", "ingres"),
+    ("aws_instance", "root_block_devise"),
+    ("aws_vpc", "tags"),  # a setting written as a block, as in old tutorials
+])
+def test_block_a_drawn_resource_does_not_have_is_refused(type_, block):
+    e = _refusal({"main.tf": WHOLE + _with_block(type_, block)})
+    assert f"`{block}`" in e.message and f'resource "{type_}" "r"' in e.message
+    assert (e.file, e.line, e.module) == ("main.tf", 6, "")
+
+
+@pytest.mark.parametrize("type_", sorted(SUPPORTED_TYPES))
+def test_every_drawn_type_refuses_a_block_it_does_not_have(type_):
+    assert _refusal({"main.tf": _with_block(type_, "nonsense")}).line == 2
+
+
+@pytest.mark.parametrize("type_, path", [
+    ("aws_security_group", "ingress.egres"),
+    ("aws_instance", "instance_market_options.spot_option"),
+    ("aws_instance", "spot_options"),  # real, but only inside instance_market_options
+])
+def test_block_in_the_wrong_depth_or_misspelt_inside_a_block_is_refused(type_, path):
+    assert _refusal({"main.tf": _with_block(type_, path)}).line == 1 + len(path.split("."))
+
+
+def test_the_page_gets_the_misspelt_block_refusal():
+    out = json.loads(web.run(json.dumps({"main.tf": _with_block("aws_security_group", "ingres")})))
+    assert out["ok"] is False
+    assert (out["error"]["kind"], out["error"]["file"], out["error"]["line"]) == ("unsupported", "main.tf", 2)
+
+
+def test_misspelt_block_in_a_called_module_names_its_file():
+    e = _refusal({"main.tf": 'module "m" {\n  source = "./m"\n}\n', "m/net.tf": _with_block("aws_route_table", "rout")})
+    assert (e.file, e.line, e.module) == ("m/net.tf", 2, "m")
+
+
+# aws_network_acl_rule has a true-or-false setting called `egress`.
+LIST_TAKES = TAKES | {("aws_network_acl_rule", "egress")}
+
+
+@pytest.mark.parametrize("type_, rule", [p for p in EVERY_PAIR if p not in LIST_TAKES])
+def test_network_rule_list_in_a_type_that_does_not_take_it_is_refused(type_, rule):
+    e = _refusal({"main.tf": f'resource "{type_}" "r" {{\n  {rule} = []\n}}\n'})
+    assert f"`{rule}`" in e.message and f'resource "{type_}" "r"' in e.message
+    assert (e.file, e.line) == ("main.tf", 2)
+
+
+def test_network_rule_list_inside_another_block_is_refused():
+    text = 'resource "aws_security_group" "g" {\n  ingress {\n    egress = []\n  }\n}\n'
+    assert _refusal({"main.tf": text}).line == 3
+
+
 # ---- what must keep going through ----
+
+@pytest.mark.parametrize("type_, path", [(t, p) for t, paths in SCHEMA_BLOCKS.items() for p in paths])
+def test_every_block_in_the_aws_schema_goes_through(type_, path):
+    # Only this check: an empty launch_template is refused later, for its own reason.
+    assert parse_tf(_with_block(type_, path))[1] is None
+
+
+@pytest.mark.parametrize("type_", sorted(SUPPORTED_TYPES))
+@pytest.mark.parametrize("block", [
+    "timeouts {\n  create = \"5m\"\n}",  # not on every type, but it can't change the map
+    "lifecycle {\n  ignore_changes = [tags]\n  postcondition {\n  }\n  action_trigger {\n  }\n}",
+    'connection {\n  host = "h"\n}',
+    'provisioner "remote-exec" {\n  connection {\n  }\n}',
+])
+def test_terraforms_own_blocks_go_through_in_every_drawn_type(type_, block):
+    # Only this check: an empty aws_route is refused later, for its own reason.
+    assert parse_tf(f'resource "{type_}" "r" {{\n{block}\n}}\n')[1] is None
+
+
+def test_dynamic_is_still_refused_as_dynamic():
+    e = _refusal({"main.tf": 'resource "aws_security_group" "g" {\n  dynamic "ingress" {\n    content {\n    }\n  }\n}\n'})
+    assert "dynamic" in e.message and e.address == "aws_security_group.g"
+
+
+@pytest.mark.parametrize("type_, rule", sorted(TAKES))
+def test_network_rule_list_where_it_belongs_goes_through(type_, rule):
+    model_from_files({"main.tf": f'{WHOLE}resource "{type_}" "r" {{\n  {rule} = []\n}}\n'})
+
+
+@pytest.mark.parametrize("text", [
+    'resource "aws_network_acl_rule" "r" {\n  egress = true\n}\n',
+    'resource "aws_vpc" "v" {\n  tags = {\n    ingress = "a"\n    route = "b"\n  }\n}\n',
+    'resource "aws_s3_bucket" "b" {\n  versionin {\n  }\n  ingress = []\n}\n',  # not drawn
+    'data "aws_vpc" "v" {\n  filtr {\n  }\n}\n',
+])
+def test_look_alikes_go_through(text):
+    model_from_files({"main.tf": WHOLE + text})
 
 @pytest.mark.parametrize("block", [
     'terraform {\n  required_providers {\n  }\n  backend "s3" {\n  }\n  provider_meta "aws" {\n  }\n}',

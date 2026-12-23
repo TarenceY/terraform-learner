@@ -105,14 +105,40 @@ TOP_LEVEL_BLOCKS = frozenset({
     "variable",
 })
 
-# Which drawn types take a network rule written as a block, and which rules:
-# from the AWS provider's own schema, the same from v3 to v6. No other type in
-# SUPPORTED_TYPES takes one, at any depth.
-NETWORK_RULE_BLOCKS = {
+# Every block each drawn type takes, with a dot for a block inside a block:
+# everything in the AWS provider's own schema from v3 to v6. A type that isn't
+# here takes none. A block that isn't here is refused as misspelt, so one a
+# newer provider adds has to be added.
+RESOURCE_BLOCKS = {
     "aws_security_group": frozenset({"ingress", "egress"}),
     "aws_network_acl": frozenset({"ingress", "egress"}),
     "aws_route_table": frozenset({"route"}),
+    "aws_nat_gateway": frozenset({"availability_zone_address"}),
+    "aws_instance": frozenset({
+        "capacity_reservation_specification",
+        "capacity_reservation_specification.capacity_reservation_target",
+        "cpu_options",
+        "credit_specification",
+        "ebs_block_device",
+        "enclave_options",
+        "ephemeral_block_device",
+        "instance_market_options",
+        "instance_market_options.spot_options",
+        "launch_template",
+        "maintenance_options",
+        "metadata_options",
+        "network_interface",
+        "primary_network_interface",
+        "private_dns_name_options",
+        "root_block_device",
+        "secondary_network_interface",
+    }),
 }
+# Blocks Terraform itself takes in any resource, whose insides aren't checked.
+# Not every type takes `timeouts`, but it can't change where traffic goes.
+_ANY_RESOURCE_BLOCKS = frozenset({"connection", "dynamic", "lifecycle", "provisioner", "timeouts"})
+
+# The network rules, and the drawn types that take them.
 _RULE_HOMES = {
     "ingress": "an aws_security_group or an aws_network_acl",
     "egress": "an aws_security_group or an aws_network_acl",
@@ -216,18 +242,18 @@ def _children(tree: Any, *kinds: str) -> list[Any]:
 
 def _block_header(block: Any) -> list[str]:
     """A block's type and labels as written: `['resource', '"aws_vpc"', '"v"']`.
-    For an attribute, just its name."""
+    For an attribute, just its name. A name such as `for_each` is a "keyword"."""
     return [
         "".join(str(token) for token in part.scan_values(lambda _: True))
-        for part in block.children if getattr(part, "data", None) in ("identifier", "string")
+        for part in block.children if getattr(part, "data", None) in ("identifier", "keyword", "string")
     ]
 
 
 def _misplaced_block(tree: Any, file: str | None) -> HclError | None:
     """The refusal for the first thing that Terraform wouldn't accept where it
     is written: an attribute outside every block, an unknown top-level block,
-    a top-level block inside another one, or a network rule inside a drawn
-    resource that doesn't take it.
+    a top-level block inside another one, or, inside a drawn resource, a
+    network rule it doesn't take or a block it doesn't have.
 
     For a top-level block inside another one, only a header with labels counts. Providers can't define
     nested blocks with labels, but they can use the bare names: a Kubernetes
@@ -250,27 +276,49 @@ def _misplaced_block(tree: Any, file: str | None) -> HclError | None:
                 line=top.meta.line, file=file,
             )
         type_ = _unquote(header[1]) if header[0] == "resource" and len(header) > 1 else None
-        takes = NETWORK_RULE_BLOCKS.get(type_, frozenset())
-        inside = [(block, True) for block in _children(top, "block")]
+        drawn = type_ in SUPPORTED_TYPES
+        takes = RESOURCE_BLOCKS.get(type_, frozenset())
+        # Each thing with the path of the block it is in: "" directly in the
+        # resource, None in a block whose insides aren't checked.
+        inside: list[tuple[Any, str | None]] = [(c, "") for c in _children(top, "block", "attribute")]
         while inside:
-            block, direct = inside.pop(0)
-            inner = _block_header(block)
-            scoped_data = header[0] == "check" and inner[0] == "data"  # the one that is allowed
-            if inner[0] in TOP_LEVEL_BLOCKS and len(inner) > 1 and not scoped_data:
+            child, within = inside.pop(0)
+            inner = _block_header(child)
+            name = inner[0]
+            path = None if within is None else within + name
+            is_rule = drawn and name in _RULE_HOMES and path not in takes
+            if child.data == "attribute":
+                # aws_network_acl_rule's `egress` is true or false, not a list of rules.
+                is_rule = is_rule and path is not None and (type_, path) != ("aws_network_acl_rule", "egress")
+            else:
+                scoped_data = header[0] == "check" and name == "data"  # the one that is allowed
+                if name in TOP_LEVEL_BLOCKS and len(inner) > 1 and not scoped_data:
+                    return HclError(
+                        "unsupported",
+                        f"`{' '.join(inner)}` is written inside `{written}`, but it has to stand on its own. "
+                        f"Move it below the closing }} of `{written}`.",
+                        line=child.meta.line, file=file,
+                    )
+            if is_rule:
                 return HclError(
                     "unsupported",
-                    f"`{' '.join(inner)}` is written inside `{written}`, but it has to stand on its own. "
-                    f"Move it below the closing }} of `{written}`.",
-                    line=block.meta.line, file=file,
+                    f"`{name}` is written inside `{written}`, but it can't go there. "
+                    f"It has to sit directly inside {_RULE_HOMES[name]}.",
+                    line=child.meta.line, file=file,
                 )
-            if type_ in SUPPORTED_TYPES and inner[0] in _RULE_HOMES and not (direct and inner[0] in takes):
+            if child.data == "attribute":
+                continue
+            if within == "" and name in _ANY_RESOURCE_BLOCKS:
+                path = None
+            elif drawn and path is not None and path not in takes:
                 return HclError(
                     "unsupported",
-                    f"`{inner[0]}` is written inside `{written}`, but it can't go there. "
-                    f"It has to sit directly inside {_RULE_HOMES[inner[0]]}.",
-                    line=block.meta.line, file=file,
+                    f"`{name}` is written as a block inside `{written}`, but there's no block called that here. "
+                    "Check the spelling. If it's a setting, write it with an = sign.",
+                    line=child.meta.line, file=file,
                 )
-            inside = [(b, False) for b in _children(block, "block")] + inside
+            deeper = None if path is None else path + "."
+            inside = [(c, deeper) for c in _children(child, "block", "attribute")] + inside
     return None
 
 
