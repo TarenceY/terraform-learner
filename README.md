@@ -235,6 +235,13 @@ and a top-level block Terraform doesn't have, such as a bare `ingress { }`.
 So is a block that a drawn resource doesn't have, such as a misspelt
 `ingres { }`, or a network rule in a resource that doesn't take one.
 
+A setting a drawn resource doesn't have, such as a misspelt `cidr_bloc`, is
+refused the same way, including inside its blocks and its lists of rules.
+Real settings the map doesn't use are fine. The list of real ones is
+`tfsandbox/settings.py`, taken from the AWS provider's own schema, v3 to v6.
+To add a newer provider's settings, follow the steps in
+`tools/aws_settings.py`.
+
 ## The terminal CLI
 
 The original command line tool still works. It runs real `terraform plan`

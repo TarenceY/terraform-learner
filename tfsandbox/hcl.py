@@ -32,6 +32,7 @@ from typing import Any, Callable, Literal
 
 from .expr import DataSource, Mistake, Ref, Undeclared, Unsupported
 from .model import Model, is_type
+from .settings import SETTINGS
 
 SUPPORTED_TYPES = frozenset({
     "aws_vpc",
@@ -105,38 +106,11 @@ TOP_LEVEL_BLOCKS = frozenset({
     "variable",
 })
 
-# Every block each drawn type takes, with a dot for a block inside a block:
-# everything in the AWS provider's own schema from v3 to v6. A type that isn't
-# here takes none. A block that isn't here is refused as misspelt, so one a
-# newer provider adds has to be added.
-RESOURCE_BLOCKS = {
-    "aws_security_group": frozenset({"ingress", "egress"}),
-    "aws_network_acl": frozenset({"ingress", "egress"}),
-    "aws_route_table": frozenset({"route"}),
-    "aws_nat_gateway": frozenset({"availability_zone_address"}),
-    "aws_instance": frozenset({
-        "capacity_reservation_specification",
-        "capacity_reservation_specification.capacity_reservation_target",
-        "cpu_options",
-        "credit_specification",
-        "ebs_block_device",
-        "enclave_options",
-        "ephemeral_block_device",
-        "instance_market_options",
-        "instance_market_options.spot_options",
-        "launch_template",
-        "maintenance_options",
-        "metadata_options",
-        "network_interface",
-        "primary_network_interface",
-        "private_dns_name_options",
-        "root_block_device",
-        "secondary_network_interface",
-    }),
-}
 # Blocks Terraform itself takes in any resource, whose insides aren't checked.
 # Not every type takes `timeouts`, but it can't change where traffic goes.
 _ANY_RESOURCE_BLOCKS = frozenset({"connection", "dynamic", "lifecycle", "provisioner", "timeouts"})
+# Settings Terraform itself takes directly in any resource.
+_ANY_RESOURCE_SETTINGS = frozenset({"count", "depends_on", "for_each", "provider"})
 
 # The network rules, and the drawn types that take them.
 _RULE_HOMES = {
@@ -249,11 +223,33 @@ def _block_header(block: Any) -> list[str]:
     ]
 
 
+def _rule_keys(attribute: Any) -> list[tuple[str, int]]:
+    """The settings, each with its line, of the rules written out in a list:
+    `ingress = [{ from_port = 80 }]`. Rules that come from somewhere else (a
+    local, say) are checked once they're worked out, in `_convert_resource`."""
+    def inner(node: Any, kind: str) -> list[Any]:
+        return [c for c in node.children if getattr(c, "data", None) == kind]
+
+    return [
+        (_unquote("".join(str(token) for token in key.scan_values(lambda _: True))), key.meta.line)
+        for value in inner(attribute, "expr_term")
+        for list_ in inner(value, "tuple")
+        for item in inner(list_, "expr_term")
+        for rule in inner(item, "object")
+        for element in inner(rule, "object_elem")
+        for key in inner(element, "object_elem_key")
+    ]
+
+
+def _not_a_setting(name: str, inside: str) -> str:
+    return f"`{name}` is set inside `{inside}`, but it isn't a setting you can write there. Check the spelling."
+
+
 def _misplaced_block(tree: Any, file: str | None) -> HclError | None:
     """The refusal for the first thing that Terraform wouldn't accept where it
     is written: an attribute outside every block, an unknown top-level block,
     a top-level block inside another one, or, inside a drawn resource, a
-    network rule it doesn't take or a block it doesn't have.
+    network rule it doesn't take, or a block or a setting it doesn't have.
 
     For a top-level block inside another one, only a header with labels counts. Providers can't define
     nested blocks with labels, but they can use the bare names: a Kubernetes
@@ -277,7 +273,9 @@ def _misplaced_block(tree: Any, file: str | None) -> HclError | None:
             )
         type_ = _unquote(header[1]) if header[0] == "resource" and len(header) > 1 else None
         drawn = type_ in SUPPORTED_TYPES
-        takes = RESOURCE_BLOCKS.get(type_, frozenset())
+        # The settings by the path of the block they go in. Every path but ""
+        # is a block, so this is also the list of blocks.
+        takes = SETTINGS[type_] if drawn else {}
         # Each thing with the path of the block it is in: "" directly in the
         # resource, None in a block whose insides aren't checked.
         inside: list[tuple[Any, str | None]] = [(c, "") for c in _children(top, "block", "attribute")]
@@ -307,6 +305,20 @@ def _misplaced_block(tree: Any, file: str | None) -> HclError | None:
                     line=child.meta.line, file=file,
                 )
             if child.data == "attribute":
+                if not drawn or path is None or (within == "" and name in _ANY_RESOURCE_SETTINGS):
+                    continue
+                settings = takes[within.rstrip(".")]
+                if name not in settings and (path in takes or (within == "" and name in _ANY_RESOURCE_BLOCKS)):
+                    return HclError(
+                        "unsupported",
+                        f"`{name}` inside `{written}` is a block, not a setting. Write it without the = sign.",
+                        line=child.meta.line, file=file,
+                    )
+                wrong = [(name, child.meta.line)] if name not in settings else [
+                    (key, line) for key, line in _rule_keys(child) if path in takes and key not in takes[path]
+                ]
+                if wrong:
+                    return HclError("unsupported", _not_a_setting(wrong[0][0], written), line=wrong[0][1], file=file)
                 continue
             if within == "" and name in _ANY_RESOURCE_BLOCKS:
                 path = None
@@ -397,7 +409,22 @@ def refused_value(attr: str, address: str, what: str, where: Where) -> HclError:
     )
 
 
+def _check_rule_keys(type_: str, attr: str, raw: Any, value: Any, address: str, where: Where) -> None:
+    """Refuse a misspelt setting in a list of rules that `_misplaced_block`
+    couldn't read, because the rules come from a local, a variable or a
+    function. It points at the resource, since they can be written anywhere."""
+    takes = SETTINGS[type_]
+    as_blocks = isinstance(raw, list) and any(isinstance(r, dict) and "__is_block__" in r for r in raw)
+    if attr not in takes[""] or attr not in takes or as_blocks or not isinstance(value, list):
+        return
+    for rule in value:
+        for key in rule if isinstance(rule, dict) else ():
+            if key not in takes[attr]:
+                raise unsupported(_not_a_setting(key, f"{attr} on {address}"), where, address)
+
+
 def _convert_resource(
+    type_: str,
     body: dict[str, Any],
     address: str,
     where: Where,
@@ -418,6 +445,7 @@ def _convert_resource(
         found: list[str] = []
         try:
             values[attr] = _identities(evaluate_value(raw), found)
+            _check_rule_keys(type_, attr, raw, values[attr], address, where)
         except Unsupported as e:
             if isinstance(e, Mistake):
                 raise refused_mistake(attr, address, e.what, where) from None
