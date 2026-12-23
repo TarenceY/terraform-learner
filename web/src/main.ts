@@ -5,14 +5,15 @@
 // the built-in examples, read-only, picked from the header or the address's
 // #<name>, with "Copy to edit" making it the draft on Your Terraform. "learn": a lesson above
 // the code (lesson.ts), with its own saved progress, never the draft. On an
-// error the last good map stays on screen with a banner saying what's wrong.
+// error the last good map stays on screen with a banner saying what's wrong,
+// unless the text has nothing to draw: then the map clears.
 
 import { changeLine, nextFlips, type Flip } from "./changes.js";
 import { renderConnections } from "./connections.js";
 import { byId, local } from "./dom.js";
 import { createEditor } from "./editor.js";
 import { highlightFor, sameProject } from "./highlight.js";
-import { errorMessage } from "./errors.js";
+import { errorMessage, keepsMap } from "./errors.js";
 import { renderFileBar } from "./filebar.js";
 import { fromEntries, fromFileList, importPicked, type EntryLike, type Imported } from "./importer.js";
 import { addFile, deleteFile, filesIn, moduleDirs } from "./project.js";
@@ -351,15 +352,23 @@ function showFlips(next: Flip[]): void {
   if (fresh || changes.textContent !== line) changes.textContent = line;
 }
 
+// Lets go of the last good map and all that hangs on it: the text has no
+// network any more.
+function dropScene(): void {
+  scene = null;
+  sceneProject = {};
+  view = { selected: null, filter: null, inspect: null, room: null, leftRoomFor: null };
+  hovered = null;
+  customSource.replaceChildren(); // its servers are gone
+  customDest.replaceChildren();
+}
+
 function runNow(): void {
   if (startCard) {
     startCard.hidden = !showStartCard(project);
     if (!startCard.hidden) {
       // Blank text: the card stands in for the map. No engine run, no banner, no notes.
-      scene = null;
-      sceneProject = {};
-      view = { selected: null, filter: null, inspect: null, room: null, leftRoomFor: null };
-      hovered = null;
+      dropScene();
       showFlips([]);
       setBanner(null);
       notes.hidden = true;
@@ -379,6 +388,7 @@ function runNow(): void {
     showNotes(scene);
     fillCustomForm(scene);
   } else {
+    if (!keepsMap(result.error)) dropScene();
     if (!scene) showFlips([]);
     setBanner(errorMessage(result.error, scene !== null));
     // An import's skipped count still belongs on screen when the folder has nothing to draw yet.
