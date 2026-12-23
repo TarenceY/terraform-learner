@@ -42,7 +42,7 @@ resource "aws_eip_association" "a" {
     (net('map_public_ip_on_launch = "yes"'), SUBNET),
     (net("map_public_ip_on_launch = 1"), SUBNET),
     (net('map_public_ip_on_launch = data.aws_x.y.z', extra='data "aws_x" "y" {}'), SUBNET),
-    (net(server="associate_public_ip_address = [true]"), SERVER),
+    (net(server="associate_public_ip_address = [true]"), "associate_public_ip_address = [true]"),
     (net(server='launch_template {\n    id = "lt-1"\n  }'), SERVER),
     (net(ON, 'launch_template {\n    id = "lt-1"\n  }'), SERVER),
 ])
@@ -50,7 +50,7 @@ def test_a_setting_that_cant_be_read_is_refused_where_it_is(text, place):
     with pytest.raises(HclError) as e:
         model_from_hcl(text)
     assert e.value.kind == "unsupported"
-    assert (e.value.file, e.value.line) == ("main.tf", text.splitlines().index(place.strip()) + 1)
+    assert (e.value.file, e.value.line) == ("main.tf", [line.strip() for line in text.splitlines()].index(place.strip()) + 1)
 
 
 def test_a_launch_template_is_fine_when_the_server_sets_its_own_address():

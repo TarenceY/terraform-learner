@@ -8,6 +8,9 @@ For each type, the settings by where they go: "" is directly in the resource,
 A rule such as `ingress` is in both, since it can be a block or a list. A
 setting that is valid in any provider version read is here. Left out:
 settings only AWS can fill in, and `timeouts`, which is never checked.
+
+SHAPES has the settings that take a list or a map, by their full path, such as
+"ingress.cidr_blocks". Every other setting takes one value.
 """
 
 PROVIDERS = ["3.0.0", "3.76.1", "4.0.0", "4.67.0", "5.0.0", "5.100.0", "6.0.0", "6.75.0"]
@@ -209,6 +212,119 @@ SETTINGS = {
         "": frozenset("""
             cidr_ipv4 cidr_ipv6 description from_port ip_protocol prefix_list_id
             referenced_security_group_id region security_group_id tags to_port
+        """.split()),
+    },
+}
+
+SHAPES = {
+    "aws_eip": {
+        "list": frozenset(),
+        "map": frozenset("""
+            tags tags_all
+        """.split()),
+    },
+    "aws_eip_association": {
+        "list": frozenset(),
+        "map": frozenset(),
+    },
+    "aws_instance": {
+        "list": frozenset("""
+            ipv6_addresses secondary_private_ips security_groups vpc_security_group_ids
+        """.split()),
+        "map": frozenset("""
+            ebs_block_device.tags ebs_block_device.tags_all root_block_device.tags
+            root_block_device.tags_all tags tags_all volume_tags
+        """.split()),
+    },
+    "aws_internet_gateway": {
+        "list": frozenset(),
+        "map": frozenset("""
+            tags tags_all
+        """.split()),
+    },
+    "aws_internet_gateway_attachment": {
+        "list": frozenset(),
+        "map": frozenset(),
+    },
+    "aws_nat_gateway": {
+        "list": frozenset("""
+            availability_zone_address.allocation_ids secondary_allocation_ids
+            secondary_private_ip_addresses
+        """.split()),
+        "map": frozenset("""
+            tags tags_all
+        """.split()),
+    },
+    "aws_network_acl": {
+        "list": frozenset("""
+            egress ingress subnet_ids
+        """.split()),
+        "map": frozenset("""
+            tags tags_all
+        """.split()),
+    },
+    "aws_network_acl_association": {
+        "list": frozenset(),
+        "map": frozenset(),
+    },
+    "aws_network_acl_rule": {
+        "list": frozenset(),
+        "map": frozenset(),
+    },
+    "aws_route": {
+        "list": frozenset(),
+        "map": frozenset(),
+    },
+    "aws_route_table": {
+        "list": frozenset("""
+            propagating_vgws route
+        """.split()),
+        "map": frozenset("""
+            tags tags_all
+        """.split()),
+    },
+    "aws_route_table_association": {
+        "list": frozenset(),
+        "map": frozenset(),
+    },
+    "aws_security_group": {
+        "list": frozenset("""
+            egress egress.cidr_blocks egress.ipv6_cidr_blocks egress.prefix_list_ids
+            egress.security_groups ingress ingress.cidr_blocks ingress.ipv6_cidr_blocks
+            ingress.prefix_list_ids ingress.security_groups
+        """.split()),
+        "map": frozenset("""
+            tags tags_all
+        """.split()),
+    },
+    "aws_security_group_rule": {
+        "list": frozenset("""
+            cidr_blocks ipv6_cidr_blocks prefix_list_ids
+        """.split()),
+        "map": frozenset(),
+    },
+    "aws_subnet": {
+        "list": frozenset(),
+        "map": frozenset("""
+            tags tags_all
+        """.split()),
+    },
+    "aws_vpc": {
+        "list": frozenset(),
+        "map": frozenset("""
+            tags tags_all
+        """.split()),
+    },
+    "aws_vpc_security_group_egress_rule": {
+        "list": frozenset(),
+        "map": frozenset("""
+            tags
+        """.split()),
+    },
+    "aws_vpc_security_group_ingress_rule": {
+        "list": frozenset(),
+        "map": frozenset("""
+            tags
         """.split()),
     },
 }
