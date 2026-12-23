@@ -183,12 +183,20 @@ another one yet.
 
 `aws_vpc`, `aws_subnet`, `aws_internet_gateway`,
 `aws_internet_gateway_attachment`, `aws_nat_gateway`,
-`aws_eip`, `aws_eip_association`, `aws_route_table`, `aws_route` and `aws_route_table_association`,
+`aws_eip`, `aws_eip_association`, `aws_route_table`, `aws_default_route_table`, `aws_route`,
+`aws_route_table_association` and `aws_main_route_table_association`,
 `aws_security_group` with `aws_security_group_rule` and
 `aws_vpc_security_group_ingress_rule` / `_egress_rule`, `aws_network_acl`
 with `aws_network_acl_rule` and `aws_network_acl_association`, and
 `aws_instance`. A separate `aws_route` is read as a route on its table; a
 table can't use both styles.
+
+A subnet with no route table association uses its VPC's main route table. AWS
+makes that table with the VPC, and it has no route to the internet until the
+code adds one: with an `aws_route` on `aws_vpc.main.main_route_table_id`, with
+an `aws_default_route_table`, or by making another table the main one with an
+`aws_main_route_table_association`. All three are read. If the code doesn't
+settle which table is meant, it's refused.
 
 A server that goes out through an internet gateway needs a public IPv4
 address. An `aws_eip` gives it one, on its own or through an

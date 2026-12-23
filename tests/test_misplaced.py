@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from _build import in_a_vpc
 from tfsandbox import web
 from tfsandbox.hcl import SUPPORTED_TYPES, HclError, parse_tf
 from tfsandbox.unfold import model_from_files
@@ -142,6 +143,7 @@ TAKES = {
     ("aws_security_group", "ingress"), ("aws_security_group", "egress"),
     ("aws_network_acl", "ingress"), ("aws_network_acl", "egress"),
     ("aws_route_table", "route"),
+    ("aws_default_route_table", "route"),
 }
 EVERY_PAIR = [(t, rule) for t in sorted(SUPPORTED_TYPES) for rule in ("ingress", "egress", "route")]
 
@@ -405,7 +407,7 @@ def test_missing_brackets_in_a_called_module_name_its_file():
 @pytest.mark.parametrize("value", ["null", "[local.rule]", "[{}, {}]", "concat([local.rule], [])"])
 def test_a_list_of_rules_or_none_goes_through(type_, rule, value):
     text = "locals {\n  rule = {}\n}\n"
-    model_from_files({"main.tf": text + _resource(type_, f"  {rule} = {value}")})
+    model_from_files({"main.tf": in_a_vpc(text + _resource(type_, f"  {rule} = {value}"))})
 
 
 @pytest.mark.parametrize("type_, setting", [
@@ -495,7 +497,7 @@ def test_dynamic_is_still_refused_as_dynamic():
 
 @pytest.mark.parametrize("type_, rule", sorted(TAKES))
 def test_network_rule_list_where_it_belongs_goes_through(type_, rule):
-    model_from_files({"main.tf": f'{WHOLE}resource "{type_}" "r" {{\n  {rule} = []\n}}\n'})
+    model_from_files({"main.tf": in_a_vpc(f'{WHOLE}resource "{type_}" "r" {{\n  {rule} = []\n}}\n')})
 
 
 @pytest.mark.parametrize("text", [
@@ -544,7 +546,7 @@ def test_a_providers_own_unlabelled_resource_block_goes_through():
 
 @pytest.mark.parametrize("type_, rule", sorted(TAKES))
 def test_network_rule_where_it_belongs_goes_through(type_, rule):
-    model_from_files({"main.tf": f'{WHOLE}resource "{type_}" "r" {{\n  {rule} {{\n  }}\n}}\n'})
+    model_from_files({"main.tf": in_a_vpc(f'{WHOLE}resource "{type_}" "r" {{\n  {rule} {{\n  }}\n}}\n')})
 
 
 @pytest.mark.parametrize("type_, rule", [

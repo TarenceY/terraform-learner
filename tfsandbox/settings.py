@@ -16,6 +16,16 @@ SHAPES has the settings that take a list or a map, by their full path, such as
 PROVIDERS = ["3.0.0", "3.76.1", "4.0.0", "4.67.0", "5.0.0", "5.100.0", "6.0.0", "6.75.0"]
 
 SETTINGS = {
+    "aws_default_route_table": {
+        "": frozenset("""
+            default_route_table_id id propagating_vgws region route tags tags_all
+        """.split()),
+        "route": frozenset("""
+            cidr_block core_network_arn destination_prefix_list_id egress_only_gateway_id gateway_id
+            instance_id ipv6_cidr_block nat_gateway_id network_interface_id transit_gateway_id
+            vpc_endpoint_id vpc_peering_connection_id
+        """.split()),
+    },
     "aws_eip": {
         "": frozenset("""
             address associate_with_private_ip customer_owned_ipv4_pool domain id instance
@@ -104,6 +114,11 @@ SETTINGS = {
     "aws_internet_gateway_attachment": {
         "": frozenset("""
             id internet_gateway_id region vpc_id
+        """.split()),
+    },
+    "aws_main_route_table_association": {
+        "": frozenset("""
+            id region route_table_id vpc_id
         """.split()),
     },
     "aws_nat_gateway": {
@@ -217,6 +232,14 @@ SETTINGS = {
 }
 
 SHAPES = {
+    "aws_default_route_table": {
+        "list": frozenset("""
+            propagating_vgws route
+        """.split()),
+        "map": frozenset("""
+            tags tags_all
+        """.split()),
+    },
     "aws_eip": {
         "list": frozenset(),
         "map": frozenset("""
@@ -243,6 +266,10 @@ SHAPES = {
         """.split()),
     },
     "aws_internet_gateway_attachment": {
+        "list": frozenset(),
+        "map": frozenset(),
+    },
+    "aws_main_route_table_association": {
         "list": frozenset(),
         "map": frozenset(),
     },

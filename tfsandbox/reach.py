@@ -71,8 +71,8 @@ def to_internet(
                     "NAT subnet route",
                     False,
                     f"{nat_address} isn't in this plan",
-                    fix=f"Fix the 0.0.0.0/0 route on {route_table.address}, or add {nat_address}.",
-                    subject=route_table.address,
+                    fix=f"Fix the 0.0.0.0/0 route on {gates.table_name(route_table)}, or add {nat_address}.",
+                    subject=gates.table_subject(route_table),
                 )
             )
             return verdict

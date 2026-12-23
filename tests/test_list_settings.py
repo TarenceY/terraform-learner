@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from _build import in_a_vpc
 from tfsandbox import web
 from tfsandbox.hcl import SUPPORTED_TYPES, HclError
 from tfsandbox.settings import SETTINGS
@@ -18,6 +19,7 @@ THREE_TIER = (Path(__file__).parent.parent / "examples" / "three-tier" / "main.t
 # From the AWS provider's own schemas, 3.0.0 to 6.75.0. A dot is a setting
 # inside a block or a rule.
 LISTS = [
+    ("aws_default_route_table", "propagating_vgws"),
     ("aws_instance", "ipv6_addresses"),
     ("aws_instance", "secondary_private_ips"),
     ("aws_instance", "security_groups"),
@@ -35,7 +37,8 @@ LISTS = [
 ]
 MAPS = {"tags", "tags_all", "volume_tags"}
 RULE_LISTS = {("aws_security_group", "ingress"), ("aws_security_group", "egress"),
-              ("aws_network_acl", "ingress"), ("aws_network_acl", "egress"), ("aws_route_table", "route")}
+              ("aws_network_acl", "ingress"), ("aws_network_acl", "egress"), ("aws_route_table", "route"),
+              ("aws_default_route_table", "route")}
 SINGLES = [
     (type_, f"{path}.{name}" if path else name)
     for type_ in sorted(SETTINGS) for path in sorted(SETTINGS[type_]) for name in sorted(SETTINGS[type_][path])
@@ -169,14 +172,14 @@ def test_the_page_gets_the_refusal():
 @pytest.mark.parametrize("value", ["null", "[]", '["10.0.0.0/8"]', "local.many", "var.many", "concat(local.many, [])",
                                    "[aws_vpc.v.id]", "[aws_vpc.v.cidr_block]", "aws_vpc.v[*].id"])
 def test_every_list_setting_goes_through_with_a_list(type_, path, value):
-    model_from_files({"main.tf": ABOVE + _write(type_, path, value)[0]})
+    model_from_files({"main.tf": in_a_vpc(ABOVE + _write(type_, path, value)[0])})
 
 
 @pytest.mark.parametrize("type_", sorted(SUPPORTED_TYPES))
 @pytest.mark.parametrize("value", ['{ Name = "a" }', "{}", "null"])
 def test_tags_go_through(type_, value):
     if "tags" in SETTINGS[type_][""]:
-        model_from_files({"main.tf": _write(type_, "tags", value)[0]})
+        model_from_files({"main.tf": in_a_vpc(_write(type_, "tags", value)[0])})
 
 
 def test_comments_are_not_settings():

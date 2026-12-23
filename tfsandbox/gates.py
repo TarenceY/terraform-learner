@@ -7,13 +7,8 @@ function here returns a `Gate` (the pass/fail verdict for that one hop) plus
 whatever downstream data the next gate needs, so `reach.py` can thread the
 chain together without re-deriving anything.
 
-Two accepted week-1 simplifications, recorded here rather than hidden:
+One accepted simplification, recorded here rather than hidden:
 
-* Gate 2 treats "no explicit route table association" as a hard failure.
-  Strictly, the subnet would fall back to the VPC's main route table, which
-  *could* carry an internet route via `aws_default_route_table` /
-  `aws_main_route_table_association`. That's rare in practice; this is
-  intentionally the conservative call for week 1 and can be tightened later.
 * Gate 5 decides "this CIDR reaches the internet" with a size heuristic
   (`/1` or larger, i.e. at least half of all IPv4 addresses). Crude, but
   adequate for "does this reach outward at all". `between()` uses real
@@ -29,7 +24,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .describe import sg_rule_line
-from .model import Model, PlanRefused, Resource, is_type
+from .model import ROUTE_TABLES, Model, PlanRefused, Resource, is_type
 from .rules import find_nacl, nacl_rules, normalize_protocol, sg_rules
 
 INTERNET = "0.0.0.0/0"
@@ -122,13 +117,57 @@ def gate_subnet(model: Model, instance: Resource) -> tuple[Gate, Resource | None
 # GATE 2 -- which route table governs that subnet?
 #
 # A route table is attached to a subnet by a separate association resource,
-# so this is the association pattern `referrers()` exists for.
+# so this is the association pattern `referrers()` exists for. A subnet with no
+# association uses its VPC's main route table.
 # ---------------------------------------------------------------------------
+def main_route_table(model: Model, vpc: str | None) -> Resource | None:
+    """The VPC's main route table, or None when the code says nothing about it:
+    then it only has the route inside the VPC that AWS gives every table."""
+    if vpc is None:
+        return None
+    for link in model.referrers(vpc, of_type="aws_main_route_table_association", via="vpc_id"):
+        return model.get(link.refs["route_table_id"][0])
+    return default_route_table(model, vpc)
+
+
+def default_route_table(model: Model, vpc: str) -> Resource | None:
+    """The route table AWS made with the VPC, or None when the code says
+    nothing about it."""
+    return next(iter(model.referrers(vpc, of_type="aws_default_route_table", via="vpc_id")), None)
+
+
+def has_no_block(table: Resource) -> bool:
+    """Is it a VPC's own table that the code only names through the VPC?
+    `routes.py` makes those up, with the aws_route behind each route."""
+    return "written_by" in table.values
+
+
+def table_name(table: Resource) -> str:
+    if not has_no_block(table):
+        return table.address
+    kind = "main" if table.name.startswith("main") else "default"
+    return f"{table.values['vpc_id']}'s {kind} route table"
+
+
+def table_subject(table: Resource) -> str:
+    """The resource whose lines show the table's 0.0.0.0/0 route, or where one
+    is missing."""
+    if not has_no_block(table):
+        return table.address
+    routes = zip(table.values["route"], table.values["written_by"])
+    return next((by for route, by in routes if route.get("cidr_block") == INTERNET), table.values["vpc_id"])
+
+
 def gate_route_table(model: Model, subnet: Resource) -> tuple[Gate, Resource | None]:
     associations = model.referrers(
         subnet.address, of_type="aws_route_table_association", via="subnet_id"
     )
     if not associations:
+        table = main_route_table(model, _names(model, subnet, "vpc_id"))
+        if table is not None:
+            what = table_name(table) if has_no_block(table) else f"the VPC's main route table, {table.address}"
+            detail = f"No route table associated, so it uses {what}"
+            return Gate("Route table", True, detail, subject=table_subject(table)), table
         return (
             Gate(
                 "Route table",
@@ -159,7 +198,7 @@ def gate_route_table(model: Model, subnet: Resource) -> tuple[Gate, Resource | N
         )
 
     return (
-        Gate("Route table", True, f"Governed by {route_table.address}", subject=route_table.address),
+        Gate("Route table", True, f"Governed by {table_name(route_table)}", subject=table_subject(route_table)),
         route_table,
     )
 
@@ -175,22 +214,25 @@ def gate_default_route(model: Model, route_table: Resource) -> tuple[Gate, dict[
     default_route = next((r for r in routes if r.get("cidr_block") == INTERNET), None)
 
     if default_route is None:
+        how = "a route {} block or an aws_route"
+        if has_no_block(route_table):
+            how = f"an aws_route with route_table_id = {route_table.address}"
         return (
             Gate(
                 "Default route",
                 False,
                 "No 0.0.0.0/0 route",
                 fix=(
-                    f'Add a 0.0.0.0/0 route to {route_table.address} (a route {{}} block or an aws_route) '
+                    f"Add a 0.0.0.0/0 route to {table_name(route_table)} ({how}) "
                     f"pointing at an internet gateway or NAT gateway."
                 ),
-                subject=route_table.address,
+                subject=table_subject(route_table),
             ),
             None,
         )
 
     return (
-        Gate("Default route", True, f"{route_table.address} routes {INTERNET}", subject=route_table.address),
+        Gate("Default route", True, f"{table_name(route_table)} routes {INTERNET}", subject=table_subject(route_table)),
         default_route,
     )
 
@@ -238,7 +280,7 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
         if stopped is not None:
             return stopped, None
         return (
-            Gate("Gateway", True, f"Routes to {target}, an internet gateway (two-way)", subject=route_table.address),
+            Gate("Gateway", True, f"Routes to {target}, an internet gateway (two-way)", subject=table_subject(route_table)),
             "two-way",
         )
 
@@ -255,20 +297,20 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
                         f'Use connectivity_type = "public" on {target}, or route '
                         f"through an internet gateway instead."
                     ),
-                    subject=route_table.address,
+                    subject=table_subject(route_table),
                 ),
                 None,
             )
         return (
-            Gate("Gateway", True, f"Routes to {target}, a NAT gateway (outbound only)", subject=route_table.address),
+            Gate("Gateway", True, f"Routes to {target}, a NAT gateway (outbound only)", subject=table_subject(route_table)),
             "outbound-only",
         )
 
-    fix = f"Point the 0.0.0.0/0 route on {route_table.address} at an aws_internet_gateway or aws_nat_gateway."
+    fix = f"Point the 0.0.0.0/0 route on {table_name(route_table)} at an aws_internet_gateway or aws_nat_gateway."
     if default and is_type(default.get("nat_gateway_id") or "", "aws_internet_gateway"):
         fix = (
             f"An internet gateway goes in gateway_id, not nat_gateway_id. Change it in "
-            f"the 0.0.0.0/0 route on {route_table.address}."
+            f"the 0.0.0.0/0 route on {table_name(route_table)}."
         )
     return (
         Gate(
@@ -276,7 +318,7 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
             False,
             f"The 0.0.0.0/0 route doesn't point at a usable gateway ({shown or 'nothing'})",
             fix=fix,
-            subject=route_table.address,
+            subject=table_subject(route_table),
         ),
         None,
     )
@@ -291,9 +333,9 @@ def _gateway_vpc_gate(model: Model, route_table: Resource, gateway: str) -> Gate
         return Gate(
             "Gateway",
             False,
-            f"Can't tell which VPC {route_table.address} is in: its vpc_id doesn't name one",
+            f"Can't tell which VPC {table_name(route_table)} is in: its vpc_id doesn't name one",
             fix=f"Set vpc_id on {route_table.address} to its VPC, like aws_vpc.main.id.",
-            subject=route_table.address,
+            subject=table_subject(route_table),
         )
     attached = attached_vpcs(model, gateway)
     if vpc in attached:
@@ -302,7 +344,7 @@ def _gateway_vpc_gate(model: Model, route_table: Resource, gateway: str) -> Gate
     return Gate(
         "Gateway",
         False,
-        f"{where}, but {route_table.address} is in {vpc}. An internet gateway only works for its own VPC",
+        f"{where}, but {table_name(route_table)} is in {vpc}. An internet gateway only works for its own VPC",
         fix=f"Attach {gateway} to {vpc} with its vpc_id, or route to an internet gateway that's already attached there.",
         subject=gateway,
     )
@@ -357,7 +399,7 @@ def check_gateway_vpcs(model: Model, unsettled: Collection[tuple[str, str]] | No
             )
 
     links = model.of_type("aws_internet_gateway_attachment")
-    for table in model.of_type("aws_route_table"):
+    for table in (t for type_ in ROUTE_TABLES for t in model.of_type(type_)):
         gateway = default_route_target(model, table)
         if gateway is None or not is_type(gateway, "aws_internet_gateway"):
             continue
@@ -382,7 +424,7 @@ def _refuse_typed_ids(model: Model, table: Resource, gateway: str, links: list[R
     attached = attached_vpcs(model, gateway)
     if vpc and attached and (model.get(vpc) is None) != (model.get(attached[0]) is None):
         raise PlanRefused(
-            f"CloudVane can't tell whether {gateway} and {table.address} are in the same VPC: one says {attached[0]} "
+            f"CloudVane can't tell whether {gateway} and {table_name(table)} are in the same VPC: one says {attached[0]} "
             f"and the other says {vpc}. Write both the same way, like aws_vpc.main.id.",
             gateway,
         )
@@ -744,7 +786,7 @@ def gate_nat_subnet_route(model: Model, nat: Resource) -> Gate:
             target = default_route_target(model, route_table)
             inner = Gate("Gateway", False, f"its 0.0.0.0/0 route goes to {target}, a NAT gateway, not an internet gateway")
     if not inner.passed:
-        subject = route_table.address if route_table is not None else subnet.address
+        subject = table_subject(route_table) if route_table is not None else subnet.address
         if inner.subject and is_type(inner.subject, "aws_internet_gateway"):
             subject, fix = inner.subject, inner.fix  # the route is right; its gateway isn't
         return Gate(
@@ -758,7 +800,7 @@ def gate_nat_subnet_route(model: Model, nat: Resource) -> Gate:
         name,
         True,
         f"{nat.address}'s subnet {subnet.address} routes 0.0.0.0/0 to an internet gateway",
-        subject=route_table.address,
+        subject=table_subject(route_table),
     )
 
 

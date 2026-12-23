@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any, Callable
 
 from . import gates, reach
-from .model import Model, split_address
+from .model import ROUTE_TABLES, Model, split_address
 from .scene import INTERNET
 
 
@@ -31,13 +31,13 @@ def _check(model: Model, goal: dict) -> dict[str, Any]:
         return _trip(model, goal)
     if kind == "has_gateway":
         return _in_vpc(
-            model, goal["vpc"], "aws_internet_gateway", "an internet gateway",
+            model, goal["vpc"], ("aws_internet_gateway",), "an internet gateway",
             lambda gateways: bool(gateways or _gateways(model, goal["vpc"])),
         )
     if kind == "has_route":
         gateways = _gateways(model, goal["vpc"])
         return _in_vpc(
-            model, goal["vpc"], "aws_route_table", "a route table",
+            model, goal["vpc"], ROUTE_TABLES, "a route table",
             lambda tables: any(_leads_out(model, t, gateways) for t in tables),
             "There's a route table, but none of its routes sends 0.0.0.0/0 to this VPC's internet gateway.",
         )
@@ -48,16 +48,16 @@ def _result(met: bool, note: str | None = None) -> dict[str, Any]:
     return {"met": met, "note": note}
 
 
-def _in_vpc(model: Model, vpc: str, type_: str, name: str, met: Callable[[list], bool], unmet: str | None = None) -> dict[str, Any]:
+def _in_vpc(model: Model, vpc: str, types: tuple[str, ...], name: str, met: Callable[[list], bool], unmet: str | None = None) -> dict[str, Any]:
     """Is there such a resource in the VPC? A near miss says what's wrong."""
     if model.get(vpc) is None:
         return _result(False, f"There's no VPC called {split_address(vpc)[2]} any more.")
-    found = model.referrers(vpc, of_type=type_, via="vpc_id")
+    found = [r for t in types for r in model.referrers(vpc, of_type=t, via="vpc_id")]
     if met(found):
         return _result(True)
     if found:
         return _result(False, unmet)
-    elsewhere = bool(model.of_type(type_))
+    elsewhere = any(model.of_type(t) for t in types)
     return _result(False, f"There's {name}, but its vpc_id doesn't point to this VPC." if elsewhere else None)
 
 
