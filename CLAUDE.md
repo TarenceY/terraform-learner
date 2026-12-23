@@ -53,6 +53,24 @@ the finish line.
 
 ## How chats work together
 
+**Starting, naming and ending chats** (so the sidebar stays short):
+
+- **Name the chat after its issue:** `24 · What changed`. The owner's one
+  planning chat is `00 · Planning`: priorities, tickets and questions go
+  there, and it builds nothing.
+- **At most three chats open:** `00 · Planning`, one Lane A, one Lane B.
+- **Stay in one chat from design to merge.** Don't open another for the
+  plan, the build or the fixes. If it gets long, use `/compact`.
+- **Don't start another chat yourself** unless the owner asks. That's what
+  makes nested chats. Put follow-up work in a GitHub issue instead.
+- **Pick local or cloud at the start.** If a chat does move, push its
+  branch first, then archive the old copy so there aren't two.
+- **End it when its pull request merges.** Check that nothing is unpushed,
+  put anything left over in an issue, then tell the owner it's ready to
+  archive.
+
+**While you work:**
+
 - **One chat, one issue, one branch.** Name the branch after the issue
   (`24-what-changed`). Open a pull request with `Closes #24` in its
   description. Claude never merges; the owner does.
