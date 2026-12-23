@@ -50,6 +50,13 @@ export function renderConnections(
   const active = document.activeElement;
   const focusedTrip = active instanceof HTMLElement && el.contains(active) ? (active.dataset.trip ?? null) : null;
   el.replaceChildren();
+  // Every connection starts or ends at a server: without one there are none to list.
+  if (scene.buildings.length === 0) {
+    const bare = node("div", "connections-head");
+    bare.append(node("h3", undefined, "Connections"));
+    el.append(bare, node("p", "connections-none", "No servers yet, so there are no connections to check. Add an EC2 instance (building) to a subnet to see where its traffic goes."));
+    return;
+  }
   const all = connectionRows(scene);
   const rows = filter ? all.filter((r) => filter.ids.includes(r.id)) : all;
   const blocked = all.filter((r) => !r.arrives).length;

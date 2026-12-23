@@ -304,3 +304,14 @@ test("the panel's code block names the file and shows that file's lines", () => 
   assert.match(pre.textContent, /two/);
   assert.match(pre.textContent, /three/);
 });
+
+test("no servers: the panel says there are no connections yet, unless a fence is picked", () => {
+  const bare = load("two-az");
+  const el = document.createElement("div");
+  renderPanel(el, null, bare, {});
+  assert.equal(el.querySelector("h2").textContent, "No connections yet");
+  assert.equal(el.querySelector("p").textContent, "They show up here once your network has a server. Until then, hover over the map to see what each part is.");
+  renderPanel(el, null, bare, {}, gateDetails(bare, { kind: "fence", districtId: "aws_subnet.public[0]" }));
+  assert.equal(el.querySelector("h2").textContent, "Default network ACL");
+  assert.doesNotMatch(el.textContent, /No connections yet/);
+});

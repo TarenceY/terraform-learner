@@ -32,30 +32,30 @@
 
 **Interfaces:** Produces `two-az.scene.json`, the scene of `tests/corpus/ai-two-az/main.tf`.
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `ai-two-az`: one city with gate `aws_internet_gateway.igw`; districts `aws_subnet.public[0]` and `[1]`, both `public`; `buildings == cars == []`; equal to the saved fixture.
   - A VPC alone: `ok`, one city, no districts.
   - A subnet with `vpc_id = "vpc-123"`: `ok`, district in city `(no VPC)`.
   - Extra probe from `aws_instance.gone`, network only: `ok`, no cars.
   - Trip goal for `aws_instance.gone`, network only: `met` is false, `note` is set.
   - `empty` for a lone `aws_security_group`, a lone `aws_s3_bucket` and blank text. Point the three existing `empty` tests at a security group.
-- [ ] **Step 2:** Run `pytest tests/test_web.py`. The new `ok` tests fail with `empty`.
-- [ ] **Step 3:** In `run`, return `empty` only if the model has none of `aws_vpc`, `aws_subnet`, `aws_instance`. Fix the module docstring. Save the fixture.
-- [ ] **Step 4:** Whole Python suite passes.
-- [ ] **Step 5:** Commit `Engine: draw a network that has no servers yet`.
+- [x] **Step 2:** Run `pytest tests/test_web.py`. The new `ok` tests fail with `empty`.
+- [x] **Step 3:** In `run`, return `empty` only if the model has none of `aws_vpc`, `aws_subnet`, `aws_instance`. Fix the module docstring. Save the fixture.
+- [x] **Step 4:** Whole Python suite passes.
+- [x] **Step 5:** Commit `Engine: draw a network that has no servers yet`.
 
 ### Task 2: The page says there are no servers
 
-**Files:** Modify `web/src/connections.ts`, `web/src/panel.ts`, `web/src/main.ts`, `web/style.css`, `README.md`. Test `web/test/connections.test.mjs`, `panel.test.mjs`, `view.test.mjs`, `layout.test.mjs`, `copy.test.mjs`.
+**Files:** Modify `web/src/connections.ts`, `web/src/panel.ts`, `web/src/main.ts`, `web/style.css`, `README.md`. Test `web/test/connections.test.mjs`, `panel.test.mjs`, `view.test.mjs`, `copy.test.mjs`, new `noServers.test.mjs`.
 
 **Interfaces:** Consumes `two-az.scene.json`. `renderConnections` and `renderPanel` keep their signatures.
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `renderConnections` with two-az: the spec's sentence, no `table`, no `.count`.
   - `renderPanel(el, null, two-az, {})`: heading "No connections yet". With fence details: the fence's title instead. With `scene` null: still "Pick a connection".
-- [ ] **Step 2:** Run them; they fail on the old words.
-- [ ] **Step 3:** Implement both. In `main.ts`, hide `details.add` when the drawn scene has no buildings, and fix the comment on the `empty` branch.
-- [ ] **Step 4: Pin what already works.** `reconcile` against two-az clears selection, server filter, turnstile and room. Both views draw two-az (two subnets, one gate) and a VPC alone with finite coordinates. Add two-az to the copy test's fixtures.
-- [ ] **Step 5:** README: one sentence under the connections part.
-- [ ] **Step 6:** `npm test` passes. Check in a browser: two-az, three-tier, a VPC alone, a lone bucket, and deleting then restoring the last server.
-- [ ] **Step 7:** Commit `Page: say there are no servers yet instead of an empty table`.
+- [x] **Step 2:** Run them; they fail on the old words.
+- [x] **Step 3:** Implement both. In `main.ts`, hide `details.add` when the drawn scene has no buildings, and fix the comment on the `empty` branch.
+- [x] **Step 4: Pin what already works.** `reconcile` against two-az clears selection, server filter, turnstile and room. Both views draw two-az (two subnets, one gate) and a VPC alone with finite coordinates. Add two-az to the copy test's map-label check.
+- [x] **Step 5:** README: one sentence under the connections part.
+- [x] **Step 6:** `npm test` passes. Check in a browser: two-az, three-tier, a VPC alone, a lone bucket, and deleting then restoring the last server.
+- [x] **Step 7:** Commit `Page: say there are no servers yet instead of an empty table`.

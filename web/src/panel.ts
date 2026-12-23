@@ -211,6 +211,10 @@ export function renderPanel(el: HTMLElement, car: Car | null, scene: Scene | nul
     renderGate(el, gate, sources);
     return;
   }
+  if (scene && scene.buildings.length === 0) {
+    el.append(node("h2", "No connections yet"), node("p", "They show up here once your network has a server. Until then, hover over the map to see what each part is.", "muted"));
+    return;
+  }
   if (!car || !scene) {
     el.append(node("h2", "Pick a connection"), node("p", "Click a row in the table, or a red ✕ on the map.", "muted"));
     return;

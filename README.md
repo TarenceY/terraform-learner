@@ -125,7 +125,8 @@ right.
   Enter, to select it. Escape deselects. **Add a connection** below the table
   lets you try any pair of servers and a port. After an edit, a **What
   changed** line above the table says how many connections now arrive or are
-  now blocked, and their rows light up briefly.
+  now blocked, and their rows light up briefly. A network with no servers
+  still draws on the map; a note here says to add one to see connections.
 - **The panel** shows the selected connection: the verdict, then the checks
   the engine runs, in order: subnet (neighbourhood), route table (road
   signs), 0.0.0.0/0 route (road out of town), internet gateway (town gate),

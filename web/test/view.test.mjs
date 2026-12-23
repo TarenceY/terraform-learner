@@ -221,3 +221,10 @@ test("filter titles use the AWS term, not the analogy word", () => {
   const t = filterTrips({ kind: "stop", carIds: ids }, scene);
   assert.equal(t.title, "Connections stopped here");
 });
+
+test("the last server deleted: everything that pointed at it lets go", () => {
+  const bare = JSON.parse(readFileSync(join(here, "two-az.scene.json"), "utf8"));
+  const looking = { selected: first, filter: { kind: "building", buildingId: web }, inspect: dbGate, room: web, leftRoomFor: first };
+  assert.deepEqual(reconcile(looking, bare), blank);
+  assert.equal(reconcile({ ...blank, filter: { kind: "stop", carIds: [first] } }, bare).filter, null);
+});

@@ -115,3 +115,13 @@ test("only the rows that just flipped are highlighted", () => {
   assert.deepEqual([...el.querySelectorAll("tr.flipped button")].map((b) => b.dataset.trip), [id]);
   assert.equal(draw().querySelectorAll("tr.flipped").length, 0);
 });
+
+test("no servers: a note instead of the counts and an empty table", () => {
+  const bare = JSON.parse(readFileSync(join(here, "two-az.scene.json"), "utf8"));
+  const el = document.createElement("div");
+  renderConnections(el, bare, {}, null, null, noop, noop, noop);
+  assert.equal(el.querySelector("h3").textContent, "Connections");
+  assert.equal(el.querySelector("p").textContent, "No servers yet, so there are no connections to check. Add an EC2 instance (building) to a subnet to see where its traffic goes.");
+  assert.equal(el.querySelector("table"), null);
+  assert.equal(el.querySelector(".count"), null);
+});

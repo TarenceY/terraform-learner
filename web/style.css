@@ -461,6 +461,7 @@ svg.train-running .route .stop-mark { visibility: hidden; }
 .count.ok { background: #10281B; color: var(--arrived); }
 .count.blocked { background: #2B1519; color: var(--stopped); }
 
+.connections-none { margin: 0; font-size: .85rem; line-height: 1.45; color: var(--text); }
 .connections-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
 .connections-table th { text-align: left; font-size: .7rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); padding: 2px 8px 4px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); }
 .connections-table td { padding: 2px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }

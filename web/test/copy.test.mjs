@@ -164,7 +164,7 @@ test("home.html, page.html and the built Home never say \"tfsandbox\"", () => {
 // too: a subnet's kind, the gateway and the local road start with a capital.
 const MAP_LOWER = /^(?:no )?(?:public subnet|private subnet|internet gateway|local route)\b/;
 const opts = { onBuildingClick() {}, onStopClick() {}, onInspect() {}, highlight: null, route: null };
-for (const name of FIXTURES) {
+for (const name of [...FIXTURES, "two-az"]) {
   test(`${name}: every map label in both views starts as house style says`, () => {
     useDom();
     const scene = JSON.parse(readFileSync(join(here, `${name}.scene.json`), "utf8"));
