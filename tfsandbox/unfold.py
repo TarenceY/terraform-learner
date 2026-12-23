@@ -530,7 +530,7 @@ def _read_instance(
                 for copy_address, copy_name, scope in copies:
                     try:
                         values, refs = _convert_resource(
-                            body, copy_address, where, lambda raw, _s=scope: evaluate(raw, _s)
+                            type_, body, copy_address, where, lambda raw, _s=scope: evaluate(raw, _s)
                         )
                     except HclError as e:
                         raise _locate(e, where) from None

@@ -154,6 +154,10 @@ python -m http.server 8000 -d dist
 
 - **A new Python module needs adding to `PY_MODULES` in `web/build.mjs`.**
   Otherwise it never reaches the browser.
+- **`tfsandbox/settings.py` is generated.** It lists every setting the AWS
+  provider takes, so a misspelt one can be refused. If a real setting is
+  refused, or you start drawing a new resource type, refresh it with
+  `tools/aws_settings.py`. Don't edit it by hand.
 - **The first page load takes several seconds,** while Pyodide and the HCL
   parser download. Don't mistake that for a hang.
 - **Real Terraform is slow on the owner's PC.** One `plan` takes about 18
