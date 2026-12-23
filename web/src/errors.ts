@@ -9,6 +9,13 @@ export function errorPlace(error: EngineError): string {
   return "";
 }
 
+// Whether the last good map stays up under this error. It does for a slip or
+// something unsupported. "empty" was read fine and has no network in it, so an
+// old map above its message would be wrong.
+export function keepsMap(error: EngineError): boolean {
+  return error.kind !== "empty";
+}
+
 // `hasScene` adds the note that the last working map is still on show.
 export function errorMessage(error: EngineError, hasScene: boolean): string {
   switch (error.kind) {
