@@ -180,7 +180,8 @@ another one yet.
 
 ### What it understands
 
-`aws_vpc`, `aws_subnet`, `aws_internet_gateway`, `aws_nat_gateway`,
+`aws_vpc`, `aws_subnet`, `aws_internet_gateway`,
+`aws_internet_gateway_attachment`, `aws_nat_gateway`,
 `aws_eip`, `aws_eip_association`, `aws_route_table`, `aws_route` and `aws_route_table_association`,
 `aws_security_group` with `aws_security_group_rule` and
 `aws_vpc_security_group_ingress_rule` / `_egress_rule`, `aws_network_acl`
@@ -197,7 +198,10 @@ it sets `associate_public_ip_address` itself, because the template may decide
 and CloudVane can't read it.
 
 Only the gateway that the `0.0.0.0/0` route names counts. An internet gateway
-goes in `gateway_id`: in `nat_gateway_id` it's blocked.
+goes in `gateway_id`: in `nat_gateway_id` it's blocked. It also has to be
+attached to the route table's own VPC, by its `vpc_id` or by an
+`aws_internet_gateway_attachment`: a gateway attached to another VPC, or to none,
+is blocked. If the code doesn't settle which VPC that is, it's refused.
 
 It reads local modules (`source = "./..."`), variables (a value from
 `terraform.tfvars` first, then the `module` block, then the default),

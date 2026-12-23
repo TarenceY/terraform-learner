@@ -32,7 +32,7 @@ from .hcl import (
     screen_resource,
     unsupported,
 )
-from .gates import elastic_ips
+from .gates import check_gateway_vpcs, elastic_ips
 from .model import Model, PlanRefused, Resource
 from .routes import RouteError, fold_routes
 from .project import ModuleSource, Project, read_project, resolve_source
@@ -416,6 +416,7 @@ def model_from_files(files: dict[str, str]) -> HclResult:
     try:
         model = fold_routes(Model(resources))
         elastic_ips(model)  # refuses an address given out twice
+        check_gateway_vpcs(model)
     except (RouteError, PlanRefused) as e:
         where = wheres[e.address]
         raise unsupported(e.message, where, e.address) from None

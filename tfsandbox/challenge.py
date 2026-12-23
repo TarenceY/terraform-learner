@@ -30,7 +30,10 @@ def _check(model: Model, goal: dict) -> dict[str, Any]:
     if kind == "trip":
         return _trip(model, goal)
     if kind == "has_gateway":
-        return _in_vpc(model, goal["vpc"], "aws_internet_gateway", "an internet gateway", lambda gateways: bool(gateways))
+        return _in_vpc(
+            model, goal["vpc"], "aws_internet_gateway", "an internet gateway",
+            lambda gateways: bool(gateways or _gateways(model, goal["vpc"])),
+        )
     if kind == "has_route":
         gateways = _gateways(model, goal["vpc"])
         return _in_vpc(
@@ -72,7 +75,7 @@ def _trip(model: Model, goal: dict) -> dict[str, Any]:
 
 
 def _gateways(model: Model, vpc: str) -> set[str]:
-    return {r.address for r in model.referrers(vpc, of_type="aws_internet_gateway", via="vpc_id")}
+    return {g.address for g in model.of_type("aws_internet_gateway") if vpc in gates.attached_vpcs(model, g.address)}
 
 
 def _leads_out(model: Model, table, gateways: set[str]) -> bool:

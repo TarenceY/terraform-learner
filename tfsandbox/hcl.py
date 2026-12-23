@@ -37,6 +37,7 @@ SUPPORTED_TYPES = frozenset({
     "aws_vpc",
     "aws_subnet",
     "aws_internet_gateway",
+    "aws_internet_gateway_attachment",
     "aws_nat_gateway",
     "aws_eip",
     "aws_eip_association",
