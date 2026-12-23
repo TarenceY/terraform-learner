@@ -2,6 +2,7 @@
 
 import json
 import re
+from pathlib import Path
 
 import pytest
 from _build import FOR_EACH_TF, NET_AND_WEB, TWO_WEBS, example_files, example_tf
@@ -28,8 +29,50 @@ def test_run_unsupported():
     assert e["kind"] == "unsupported" and e["address"] == "aws_instance.y"
 
 
-def test_run_empty():
-    assert json.loads(run_text('resource "aws_vpc" "v" { cidr_block = "10.0.0.0/16" }'))["error"]["kind"] == "empty"
+NOTHING_TO_DRAW = 'resource "aws_security_group" "s" {\n  name = "s"\n}\n'
+ONLY_A_VPC = 'resource "aws_vpc" "v" {\n  cidr_block = "10.0.0.0/16"\n}\n'
+
+
+@pytest.mark.parametrize("text", [NOTHING_TO_DRAW, 'resource "aws_s3_bucket" "b" {\n  bucket = "b"\n}\n', ""])
+def test_run_empty(text):
+    assert json.loads(run_text(text))["error"]["kind"] == "empty"
+
+
+def test_a_network_with_no_servers_is_drawn():
+    # The web tests draw this saved scene; it must stay what the engine makes of the snippet.
+    root = Path(__file__).parent.parent
+    out = json.loads(run_text((root / "tests" / "corpus" / "ai-two-az" / "main.tf").read_text()))
+    assert out["ok"]
+    scene = out["scene"]
+    assert [c["gate"] for c in scene["cities"]] == ["aws_internet_gateway.igw"]
+    assert [(d["id"], d["public"]) for d in scene["districts"]] == [("aws_subnet.public[0]", True), ("aws_subnet.public[1]", True)]
+    assert scene["buildings"] == scene["cars"] == []
+    assert scene == json.loads((root / "web" / "test" / "two-az.scene.json").read_text())
+
+
+def test_a_vpc_on_its_own_is_drawn():
+    scene = json.loads(run_text(ONLY_A_VPC))["scene"]
+    assert [c["id"] for c in scene["cities"]] == ["aws_vpc.v"] and scene["districts"] == []
+
+
+def test_a_subnet_on_its_own_is_drawn_under_no_vpc():
+    text = 'resource "aws_subnet" "s" {\n  vpc_id     = "vpc-123"\n  cidr_block = "10.0.1.0/24"\n}\n'
+    scene = json.loads(run_text(text))["scene"]
+    assert [(d["id"], d["city"]) for d in scene["districts"]] == [("aws_subnet.s", "(no VPC)")]
+    assert [c["id"] for c in scene["cities"]] == ["(no VPC)"]
+
+
+def test_a_probe_for_the_last_deleted_server_is_skipped():
+    probe = json.dumps([{"source": "aws_instance.gone", "destination": "internet", "port": 443}])
+    out = json.loads(run_text(ONLY_A_VPC, probe))
+    assert out["ok"] and out["scene"]["cars"] == []
+
+
+@pytest.mark.parametrize("want", ["arrives", "blocked"])
+def test_a_goal_for_the_last_deleted_server_is_unmet_and_says_so(want):
+    goal = {"kind": "trip", "source": "aws_instance.gone", "destination": "internet", "port": 443, "want": want}
+    out = json.loads(run(json.dumps({"main.tf": ONLY_A_VPC}), "[]", json.dumps([goal])))
+    assert [g["met"] for g in out["goals"]] == [False] and out["goals"][0]["note"]
 
 
 def test_run_never_raises():
@@ -43,7 +86,7 @@ def test_run_extra_probes():
 
 
 def test_run_messages_use_no_city_words():
-    out = json.loads(run_text('resource "aws_vpc" "main" {\n  cidr_block = "10.0.0.0/16"\n}\n'))
+    out = json.loads(run_text(NOTHING_TO_DRAW))
     assert out["error"]["kind"] == "empty"
     city = re.compile(r"\b(doors?|guards?|roads?|cars?|districts?|city|cities|buildings?|streets?|bridges?)\b", re.I)
     assert not city.search(out["error"]["message"]), out["error"]["message"]
@@ -52,8 +95,6 @@ def test_run_messages_use_no_city_words():
 def test_three_tier_fixture_matches_engine():
     # The web tests and the home page's picture draw this saved scene; it must
     # stay what the engine makes of examples/three-tier/main.tf.
-    from pathlib import Path
-
     fixture = Path(__file__).parent.parent / "web" / "test" / "three-tier.scene.json"
     assert json.loads(run_text(three_tier_text))["scene"] == json.loads(fixture.read_text())
 
@@ -65,7 +106,7 @@ def test_error_carries_file():
 
 
 def test_error_file_is_null_for_empty():
-    assert json.loads(run_text('resource "aws_vpc" "v" { cidr_block = "10.0.0.0/16" }'))["error"]["file"] is None
+    assert json.loads(run_text(NOTHING_TO_DRAW))["error"]["file"] is None
 
 
 def test_run_rejects_non_object_files():

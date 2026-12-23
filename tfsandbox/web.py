@@ -11,7 +11,7 @@ to handle:
     {"ok": false, "error": {"kind", "message", "line", "address", "file"}}
 
 `kind` is "parse" or "unsupported" (from the HCL adapter), "empty" (no
-instances to draw) or "internal" (anything else).
+VPC, subnet or server to draw) or "internal" (anything else).
 """
 
 from __future__ import annotations
@@ -22,6 +22,11 @@ from .challenge import check_goals, goal_probes
 from .hcl import HclError
 from .unfold import model_from_files
 from .scene import build_scene
+
+
+# Any one of these is enough for a map. With no servers there are no
+# connections, and the page says so.
+_DRAWN = ("aws_vpc", "aws_subnet", "aws_instance")
 
 
 def _error(
@@ -41,8 +46,8 @@ def run(files_json: str, extra_probes_json: str = "[]", goals_json: str = "[]") 
         if not isinstance(files, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in files.items()):
             raise ValueError("files must be a JSON object of path to text")
         result = model_from_files(files)
-        if not result.model.of_type("aws_instance"):
-            return _error("empty", "No servers yet. Add an aws_instance to see its connections.")
+        if not any(result.model.of_type(t) for t in _DRAWN):
+            return _error("empty", "Nothing to draw yet. Add a VPC (town) to start your map.")
         goals = json.loads(goals_json or "[]")
         out = {"ok": True, "scene": build_scene(result, goal_probes(goals) + extra_probes)}
         if goals:

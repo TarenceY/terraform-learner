@@ -57,6 +57,7 @@ const connectionsBody = ((): HTMLElement => {
 const changes = byId<HTMLElement>("changes");
 const status = byId<HTMLDivElement>("status");
 const form = byId<HTMLFormElement>("custom");
+const addConnection = form.closest("details") as HTMLElement; // "Add a connection", which the form sits in
 const customSource = byId<HTMLSelectElement>("custom-source");
 const customDest = byId<HTMLSelectElement>("custom-destination");
 const customPort = byId<HTMLInputElement>("custom-port");
@@ -270,6 +271,7 @@ function projectEdited(): void {
 
 function drawAll(): void {
   stage.showReplay(view.selected !== null);
+  addConnection.hidden = scene !== null && scene.buildings.length === 0; // no server to start from
   if (!scene) {
     stage.clear();
     connectionsBody.replaceChildren();
@@ -379,7 +381,7 @@ function runNow(): void {
   } else {
     if (!scene) showFlips([]);
     setBanner(errorMessage(result.error, scene !== null));
-    // An import's skipped count still belongs on screen when the folder has no servers yet.
+    // An import's skipped count still belongs on screen when the folder has nothing to draw yet.
     notes.textContent = importNote ?? "";
     notes.hidden = !importNote;
   }
