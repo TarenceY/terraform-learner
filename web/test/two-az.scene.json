@@ -1,0 +1,44 @@
+{
+ "cities": [
+  {
+   "id": "aws_vpc.main",
+   "label": "main-vpc",
+   "cidr": "10.0.0.0/16",
+   "gate": "aws_internet_gateway.igw"
+  }
+ ],
+ "districts": [
+  {
+   "id": "aws_subnet.public[0]",
+   "city": "aws_vpc.main",
+   "label": "public-1",
+   "cidr": "10.0.1.0/24",
+   "public": true,
+   "guard": null,
+   "exit": {
+    "kind": "two-way",
+    "via": "aws_internet_gateway.igw",
+    "route_table": "aws_route_table.public"
+   }
+  },
+  {
+   "id": "aws_subnet.public[1]",
+   "city": "aws_vpc.main",
+   "label": "public-2",
+   "cidr": "10.0.2.0/24",
+   "public": true,
+   "guard": null,
+   "exit": {
+    "kind": "two-way",
+    "via": "aws_internet_gateway.igw",
+    "route_table": "aws_route_table.public"
+   }
+  }
+ ],
+ "buildings": [],
+ "gateways": [],
+ "guard_rules": [],
+ "cars": [],
+ "ignored": [],
+ "truncated": null
+}
