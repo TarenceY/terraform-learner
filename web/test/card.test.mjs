@@ -75,6 +75,10 @@ test("a subnet's card: CIDR, route table and its road out", () => {
   assert.equal(row(subnetCard(district(guarded, "aws_subnet.db")), "Road out"), "None");
   const unassociated = { ...district(guarded, "aws_subnet.db"), exit: { kind: null, via: null, route_table: null } };
   assert.equal(row(subnetCard(unassociated), "Route table (road signs)"), "The VPC's main route table");
+  // The main route table can lead out too, without a block of its own to name.
+  const onMain = subnetCard({ ...district(guarded, "aws_subnet.db"), public: true, exit: { kind: "two-way", via: "aws_internet_gateway.main", route_table: null } });
+  assert.equal(row(onMain, "Route table (road signs)"), "The VPC's main route table");
+  assert.equal(row(onMain, "Road out"), "Two-way, through the internet gateway");
 });
 
 test("the VPC, gateway, NAT gateway and internet cards lead with the AWS term", () => {
