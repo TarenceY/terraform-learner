@@ -24,6 +24,7 @@ Two accepted week-1 simplifications, recorded here rather than hidden:
 from __future__ import annotations
 
 import ipaddress
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -233,6 +234,9 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
     shown = target or (_written_target(default) if default else None)
 
     if target and is_type(target, "aws_internet_gateway"):
+        stopped = _gateway_vpc_gate(model, route_table, target)
+        if stopped is not None:
+            return stopped, None
         return (
             Gate("Gateway", True, f"Routes to {target}, an internet gateway (two-way)", subject=route_table.address),
             "two-way",
@@ -276,6 +280,120 @@ def gate_gateway(model: Model, route_table: Resource) -> tuple[Gate, str | None]
         ),
         None,
     )
+
+
+def _gateway_vpc_gate(model: Model, route_table: Resource, gateway: str) -> Gate | None:
+    """AWS attaches an internet gateway to one VPC, and it only carries that
+    VPC's traffic. None when that's the route table's VPC, otherwise the
+    failing Gate."""
+    vpc = _names(model, route_table, "vpc_id")
+    if vpc is None:
+        return Gate(
+            "Gateway",
+            False,
+            f"Can't tell which VPC {route_table.address} is in: its vpc_id doesn't name one",
+            fix=f"Set vpc_id on {route_table.address} to its VPC, like aws_vpc.main.id.",
+            subject=route_table.address,
+        )
+    attached = attached_vpcs(model, gateway)
+    if vpc in attached:
+        return None
+    where = f"{gateway} is attached to {attached[0]}" if attached else f"{gateway} isn't attached to any VPC"
+    return Gate(
+        "Gateway",
+        False,
+        f"{where}, but {route_table.address} is in {vpc}. An internet gateway only works for its own VPC",
+        fix=f"Attach {gateway} to {vpc} with its vpc_id, or route to an internet gateway that's already attached there.",
+        subject=gateway,
+    )
+
+
+_ID_PREFIX = {"vpc_id": "vpc-", "internet_gateway_id": "igw-"}
+
+
+def attached_vpcs(model: Model, gateway: str) -> list[str]:
+    """The VPC an internet gateway is attached to, by its own vpc_id or by an
+    aws_internet_gateway_attachment; empty when there's none. Never more than
+    one once `check_gateway_vpcs` has passed the model."""
+    resource = model.get(gateway)
+    if resource is None:
+        return []
+    links = [a for a in model.of_type("aws_internet_gateway_attachment")
+             if _names(model, a, "internet_gateway_id") == gateway]
+    found = [_names(model, r, "vpc_id") for r in (resource, *links)]
+    return list(dict.fromkeys(v for v in found if v is not None))
+
+
+def _names(model: Model, resource: Resource, attr: str) -> str | None:
+    """What a vpc_id or internet_gateway_id points at: a resource's address, or
+    an id that belongs to nothing in the config. None when it's not set, or is
+    text that can't be an id, like a reference in quotes. A plan gives the real
+    id of a resource that already exists, so that id is turned back into its
+    address."""
+    value = resource.values.get(attr)
+    if not isinstance(value, str) or not value:
+        return model.ref(resource.address, attr)
+    if model.get(value) is not None:
+        return value if resource.refs.get(attr) else None
+    if not value.startswith(_ID_PREFIX[attr]):
+        return None
+    return next((r.address for r in model.resources.values() if r.values.get("id") == value), value)
+
+
+def check_gateway_vpcs(model: Model, unsettled: Collection[tuple[str, str]] | None = None) -> None:
+    """Raise PlanRefused when the config doesn't settle which VPC an internet
+    gateway works for.
+
+    `unsettled` (plan path): each (address, attribute) whose value the plan
+    leaves open. None (HCL path): the text is all there is, so a typed id might
+    be the id of a resource in the config."""
+    for gateway in model.of_type("aws_internet_gateway"):
+        vpcs = attached_vpcs(model, gateway.address)
+        if len(vpcs) > 1:
+            raise PlanRefused(
+                f"{gateway.address} is attached to both {vpcs[0]} and {vpcs[1]}, but an internet gateway "
+                "can only be attached to one VPC at a time.",
+                gateway.address,
+            )
+
+    links = model.of_type("aws_internet_gateway_attachment")
+    for table in model.of_type("aws_route_table"):
+        gateway = default_route_target(model, table)
+        if gateway is None or not is_type(gateway, "aws_internet_gateway"):
+            continue
+        open_ = [(table.address, "vpc_id"), (gateway, "vpc_id")]
+        for link in links:
+            open_.append((link.address, "internet_gateway_id"))
+            if _names(model, link, "internet_gateway_id") == gateway:
+                open_.append((link.address, "vpc_id"))
+        for address, attr in open_:
+            if (address, attr) in (unsettled or ()):
+                raise PlanRefused(
+                    f'The plan doesn\'t say what "{attr}" on {address} is, so CloudVane can\'t tell which VPC '
+                    f"{gateway} works for. Name the resource directly.",
+                    address,
+                )
+        if unsettled is None:
+            _refuse_typed_ids(model, table, gateway, links)
+
+
+def _refuse_typed_ids(model: Model, table: Resource, gateway: str, links: list[Resource]) -> None:
+    vpc = _names(model, table, "vpc_id")
+    attached = attached_vpcs(model, gateway)
+    if vpc and attached and (model.get(vpc) is None) != (model.get(attached[0]) is None):
+        raise PlanRefused(
+            f"CloudVane can't tell whether {gateway} and {table.address} are in the same VPC: one says {attached[0]} "
+            f"and the other says {vpc}. Write both the same way, like aws_vpc.main.id.",
+            gateway,
+        )
+    for link in links:
+        target = _names(model, link, "internet_gateway_id")
+        if not attached and target and model.get(target) is None:
+            raise PlanRefused(
+                f"CloudVane can't tell whether {link.address} attaches {gateway}: its internet_gateway_id is "
+                f"{target}. Write {gateway}.id if it does.",
+                link.address,
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -627,6 +745,8 @@ def gate_nat_subnet_route(model: Model, nat: Resource) -> Gate:
             inner = Gate("Gateway", False, f"its 0.0.0.0/0 route goes to {target}, a NAT gateway, not an internet gateway")
     if not inner.passed:
         subject = route_table.address if route_table is not None else subnet.address
+        if inner.subject and is_type(inner.subject, "aws_internet_gateway"):
+            subject, fix = inner.subject, inner.fix  # the route is right; its gateway isn't
         return Gate(
             name,
             False,

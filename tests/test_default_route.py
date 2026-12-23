@@ -58,11 +58,14 @@ def test_an_internet_gateway_in_nat_gateway_id_is_named_in_the_fix():
 # ---- the command line: a plan lists a table's gateways without saying which route uses which ----
 
 
+VPC = {"vpc_id": {"references": ["aws_vpc.v.id", "aws_vpc.v"]}}
+
+
 def plan(routes, refs, ids=None):
     """`routes` as planned values: a key left out is a value not known yet."""
     ids = ids or {}
-    rows = [("aws_route_table.rt", {"route": routes}, {"route": {"references": [x for r in refs for x in (f"{r}.id", r)]}})]
-    rows += [(a, {"id": ids[a]} if a in ids else {}, {}) for a in (IGW, NAT, "aws_nat_gateway.other")]
+    rows = [("aws_route_table.rt", {"route": routes}, {**VPC, "route": {"references": [x for r in refs for x in (f"{r}.id", r)]}})]
+    rows += [(a, {"id": ids[a]} if a in ids else {}, VPC if a == IGW else {}) for a in (IGW, NAT, "aws_nat_gateway.other")]
     split = [(a, *a.split("."), v, e) for a, v, e in rows]
     return {
         "planned_values": {"root_module": {"resources": [

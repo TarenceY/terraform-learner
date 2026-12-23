@@ -102,7 +102,8 @@ _EXPLANATIONS: dict[str, tuple[str, str]] = {
     ),
     "Gateway": (
         "The 0.0.0.0/0 route doesn't reach a working internet gateway or public NAT "
-        "gateway: it points at neither.",
+        "gateway: it points at neither, or at an internet gateway that isn't attached "
+        "to this VPC.",
         "An internet gateway is drawn as the town gate because it is the one opening "
         "in the town's wall. The road out of town has to end at a working gate, and "
         "this one doesn't.",
@@ -265,7 +266,7 @@ def _label(resource: Resource, clash: set[str] | None = None) -> str:
 
 
 def _city(model: Model, vpc: Resource) -> dict[str, Any]:
-    igws = model.referrers(vpc.address, of_type="aws_internet_gateway", via="vpc_id")
+    igws = [g for g in model.of_type("aws_internet_gateway") if vpc.address in gates.attached_vpcs(model, g.address)]
     return {
         "id": vpc.address,
         "label": _label(vpc),

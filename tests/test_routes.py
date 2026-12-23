@@ -231,9 +231,10 @@ def _plan(route_values, route_exprs, table_values=None, table_exprs=None):
         return ({"address": addr, "type": type_, "name": addr.split(".")[1], "values": values},
                 {"address": addr, "type": type_, "name": addr.split(".")[1], "expressions": exprs})
 
+    vpc = {"vpc_id": {"references": ["aws_vpc.main.id", "aws_vpc.main"]}}
     rows = [
-        res("aws_route_table.rt", "aws_route_table", table_values or {}, table_exprs or {}),
-        res("aws_internet_gateway.igw", "aws_internet_gateway", {}, {}),
+        res("aws_route_table.rt", "aws_route_table", table_values or {}, {**vpc, **(table_exprs or {})}),
+        res("aws_internet_gateway.igw", "aws_internet_gateway", {}, vpc),
         res("aws_nat_gateway.nat", "aws_nat_gateway", {}, {}),
     ]
     for name, (cidr, ref_attr, target) in route_exprs.items():

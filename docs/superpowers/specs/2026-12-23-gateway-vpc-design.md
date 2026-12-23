@@ -33,6 +33,10 @@ Refused while the config is read, naming the resource and line:
     settle: one that goes through a local or a variable, or could be either of
     two resources, and isn't known yet.
 
+Text that can't be an id, like a reference in quotes (`"aws_vpc.town.id"`), names
+no VPC, so it blocks the trip rather than being refused. Beginners write this, and
+the lesson has a hint for it.
+
 Two equal typed ids are the same VPC; two different ones aren't. A plan gives the
 real id of a VPC that already exists, so there a typed id can be compared.
 

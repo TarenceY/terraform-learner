@@ -211,9 +211,9 @@ def test_gateway_seen_through_a_module_name():
         {
             "module.net.aws_route_table.rt": (
                 {"route": [{"cidr_block": "0.0.0.0/0", "gateway_id": "module.net.aws_internet_gateway.igw"}]},
-                {"route": ["module.net.aws_internet_gateway.igw"]},
+                {"vpc_id": ["aws_vpc.v"], "route": ["module.net.aws_internet_gateway.igw"]},
             ),
-            "module.net.aws_internet_gateway.igw": ({}, {}),
+            "module.net.aws_internet_gateway.igw": ({}, {"vpc_id": ["aws_vpc.v"]}),
         }
     )
     gate, kind = gates.gate_gateway(m, m.get("module.net.aws_route_table.rt"))
@@ -224,14 +224,14 @@ def test_gateway_gate_reads_default_routes_own_target():
     from _build import model_of
 
     model = model_of({
-        "aws_internet_gateway.igw": ({}, {}),
+        "aws_internet_gateway.igw": ({}, {"vpc_id": ["aws_vpc.v"]}),
         "aws_nat_gateway.nat": ({}, {}),
         "aws_route_table.rt": (
             {"route": [
                 {"cidr_block": "10.1.0.0/16", "nat_gateway_id": "aws_nat_gateway.nat"},
                 {"cidr_block": "0.0.0.0/0", "gateway_id": "aws_internet_gateway.igw"},
             ]},
-            {"route": ["aws_nat_gateway.nat", "aws_internet_gateway.igw"]},
+            {"vpc_id": ["aws_vpc.v"], "route": ["aws_nat_gateway.nat", "aws_internet_gateway.igw"]},
         ),
     })
     gate, kind = gates.gate_gateway(model, model.get("aws_route_table.rt"))

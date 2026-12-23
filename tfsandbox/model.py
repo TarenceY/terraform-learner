@@ -227,6 +227,20 @@ def _read_address_setting(address: str, type_: str, values: dict[str, Any], writ
     return values
 
 
+# What decides which VPC an internet gateway works for, and what each names.
+_GATEWAY_LINKS = {
+    "aws_route_table": {"vpc_id": "aws_vpc"},
+    "aws_internet_gateway": {"vpc_id": "aws_vpc"},
+    "aws_internet_gateway_attachment": {"vpc_id": "aws_vpc", "internet_gateway_id": "aws_internet_gateway"},
+}
+
+
+def _names_one(found: list[str], type_: str) -> bool:
+    """Is an expression's whole content the id of one resource of `type_`?"""
+    names = {f.removesuffix(".id") for f in found}
+    return len(names) == 1 and is_type(names.pop(), type_)
+
+
 def _primary_interface_owner(found: list[str]) -> list[str]:
     """The instances whose primary network interface an expression mentions."""
     suffix = ".primary_network_interface_id"
@@ -251,6 +265,7 @@ def from_plan_dict(plan: dict[str, Any]) -> Model:
 
     refs_by_address: dict[str, dict[str, list[str]]] = {}
     inline_tables: dict[str, list[str]] = {}  # route tables with route blocks -> all they mention
+    unsettled: set[tuple[str, str]] = set()  # (address, attribute) the plan leaves open
     configuration = plan.get("configuration", {}).get("root_module", {})
     for r in configuration.get("resources", []):
         address = r["address"]
@@ -267,6 +282,9 @@ def from_plan_dict(plan: dict[str, Any]) -> Model:
                 cleaned = _primary_interface_owner(found)
             if cleaned:
                 attr_refs[attr] = cleaned
+            wanted = _GATEWAY_LINKS.get(r["type"], {}).get(attr)
+            if wanted and found and not values_by_address.get(address, {}).get(attr) and not _names_one(found, wanted):
+                unsettled.add((address, attr))
             if r["type"] == "aws_route_table" and attr == "route":
                 inline_tables[address] = cleaned + [a for a in found if a.startswith(("local.", "module.", "data."))]
         refs_by_address[address] = attr_refs
@@ -284,11 +302,12 @@ def from_plan_dict(plan: dict[str, Any]) -> Model:
         )
         for address, (type_, name) in type_and_name.items()
     }
-    from .gates import elastic_ips  # these import this module
+    from .gates import check_gateway_vpcs, elastic_ips  # these import this module
     from .routes import fold_routes, name_inline_targets
 
     model = name_inline_targets(fold_routes(Model(resources), inline_tables), inline_tables)
     elastic_ips(model)  # refuses an address given out twice
+    check_gateway_vpcs(model, unsettled)
     return model
 
 
