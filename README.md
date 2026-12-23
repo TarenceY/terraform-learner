@@ -232,6 +232,8 @@ resource that isn't drawn (an S3 bucket) is still fine to reference.
 A block in the wrong place is refused too, naming it, the file and the line:
 a `resource` (or another top-level block with a name) inside another block,
 and a top-level block Terraform doesn't have, such as a bare `ingress { }`.
+So is a block that a drawn resource doesn't have, such as a misspelt
+`ingres { }`, or a network rule in a resource that doesn't take one.
 
 ## The terminal CLI
 
