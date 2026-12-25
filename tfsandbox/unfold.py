@@ -14,6 +14,7 @@ from collections import Counter
 from functools import lru_cache
 from typing import Any
 
+from .convert import apply_type, read_type
 from .expr import DataSource, Mistake, Ref, Undeclared, Unsupported, _as_whole, evaluate, show
 from .hcl import (
     COSMETIC_ATTRS,
@@ -21,6 +22,7 @@ from .hcl import (
     HclError,
     HclResult,
     MissingVar,
+    NullVar,
     Where,
     _convert_resource,
     _unquote,
@@ -64,7 +66,7 @@ class _EmptyScope:
         raise Unsupported(f"{type_}.{name}")
 
     def count_index(self) -> int:
-        raise Mistake("count.index outside a resource with count")
+        raise Mistake("count.index outside a resource with count", fatal=True)
 
 
 _EMPTY = _EmptyScope()
@@ -78,6 +80,8 @@ class _CopyScope:
         self._inst = inst
         self._index = index
         self.var = inst.var
+        self.var_or_null = inst.var_or_null
+        self.var_kind = inst.var_kind
         self.local = inst.local
         self.module_output = inst.module_output
         self.resource = inst.resource
@@ -121,27 +125,6 @@ def _duplicate(what: str, first: tuple[str, int | None], second: tuple[str, int 
         "unsupported", f"{what} is declared twice ({place(first)}, {place(second)}).",
         line=second[1], file=second[0], module=dir_,
     )
-
-
-def _coerce(value: Any, declared: Any) -> Any:
-    """Convert a plain value to a variable's declared string/number/bool type."""
-    if not isinstance(declared, str):
-        return value
-    if declared == "number" and isinstance(value, str):
-        try:
-            return int(value)
-        except ValueError:
-            try:
-                return float(value)
-            except ValueError:
-                return value
-    if declared == "string" and isinstance(value, (int, float)) and not isinstance(value, bool):
-        return str(value)
-    if declared == "string" and isinstance(value, bool):
-        return "true" if value else "false"
-    if declared == "bool" and value in ("true", "false"):
-        return value == "true"
-    return value
 
 
 class _Instance:
@@ -235,19 +218,30 @@ class _Instance:
         raise DataSource(f"data.{type_}.{name}")
 
     def var(self, name: str) -> Any:
+        """A null is no value: cosmetic attributes drop it, others refuse."""
+        value = self.var_or_null(name)
+        if value is None:
+            raise NullVar(self._no_value(name))
+        return value
+
+    def var_or_null(self, name: str) -> Any:
         return self._once(("var", name), lambda: self._var(name))
+
+    def var_kind(self, name: str) -> str | None:
+        type_ = read_type(self.variables[name].get("type"))
+        return type_ if isinstance(type_, str) else None
 
     def local(self, name: str) -> Any:
         if name not in self.locals:
-            raise Unsupported(f"local.{name}, which isn't defined in {_display(self.dir)}")
+            raise Unsupported(f"local.{name}, which isn't defined in {_display(self.dir)}", fatal=True)
         return self._once(("local", name), lambda: evaluate(self.locals[name], self))
 
     def module_output(self, module: str, name: str) -> Any:
         child = self.children.get(module)
         if child is None:
-            raise Unsupported(f"module.{module}, which isn't called in {_display(self.dir)}")
+            raise Unsupported(f"module.{module}, which isn't called in {_display(self.dir)}", fatal=True)
         if name not in child.outputs:
-            raise Unsupported(f"module.{module}.{name}, which isn't an output of that module")
+            raise Unsupported(f"module.{module}.{name}, which isn't an output of that module", fatal=True)
         return child._once(("output", name), lambda: evaluate(child.outputs[name], child))
 
     def resource(self, type_: str, name: str) -> str | None:
@@ -279,7 +273,7 @@ class _Instance:
         return _display(self.dir)
 
     def count_index(self) -> int:
-        raise Mistake("count.index outside a resource with count")
+        raise Mistake("count.index outside a resource with count", fatal=True)
 
     def _count(self, type_: str, name: str, body: dict, where: Where) -> int:
         address = f"{self.prefix}{type_}.{name}"
@@ -333,34 +327,30 @@ class _Instance:
         return value
 
     def _var(self, name: str) -> Any:
+        """The variable's value in its declared type, or None for a null."""
         decl = self.variables.get(name)
         if decl is None:
-            raise Unsupported(f"var.{name}, which isn't declared in {_display(self.dir)}")
-        declared_type = decl.get("type")
+            raise Unsupported(f"var.{name}, which isn't declared in {_display(self.dir)}", fatal=True)
         if self.caller is None:
-            how = "terraform.tfvars"
-            if name in self.tfvars:
-                return self._not_null(name, _coerce(self.tfvars[name], declared_type), how)
+            given = name in self.tfvars
         else:
-            how = f"the module block in {self.call_file}"
-            if name in self.call_body and name not in _MODULE_ARGS_IGNORED:
-                value = _coerce(evaluate(self.call_body[name], self.caller), declared_type)
-                return self._not_null(name, value, how)
-        if "default" in decl:
-            return self._not_null(name, _coerce(evaluate(decl["default"], self), declared_type), how)
-        raise self._missing(name, how)
+            given = name in self.call_body and name not in _MODULE_ARGS_IGNORED
+        if not given and "default" not in decl:
+            raise MissingVar(self._no_value(name))
+        value = None
+        if given:
+            value = self.tfvars[name] if self.caller is None else evaluate(
+                self.call_body[name], self.caller, nullable=True)
+        if not given or (value is None and decl.get("nullable") is False and "default" in decl):
+            value = evaluate(decl["default"], self)
+        return apply_type(value, read_type(decl.get("type")), f"var.{name}")
 
-    def _missing(self, name: str, how: str) -> MissingVar:
-        return MissingVar(
+    def _no_value(self, name: str) -> str:
+        how = "terraform.tfvars" if self.caller is None else f"the module block in {self.call_file}"
+        return (
             f"`var.{name}` in {_display(self.dir)} has no value. "
             f"Give it a default, or set it in {how}."
         )
-
-    def _not_null(self, name: str, value: Any, how: str) -> Any:
-        """A null is no value: cosmetic attributes drop it, others refuse."""
-        if value is None:
-            raise self._missing(name, how)
-        return value
 
 
 def _locate(e: HclError, where: Where) -> HclError:

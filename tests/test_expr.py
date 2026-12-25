@@ -89,15 +89,15 @@ def test_ref_where_a_literal_is_needed_refuses():
 
 
 @pytest.mark.parametrize("expr,what", [
-    ("${var.a ? 1 : 2}", "a conditional (? :)"),
-    ('${var.env == "prod" ? 1 : 0}', "a conditional (? :)"),
-    ("${(var.a ? 1 : 2)}", "a conditional (? :)"), ("${upper(var.env)}", "the function upper()"),
+    ("${var.a ? 1 : 2}", "the condition isn't true or false (1)"),
+    ('${upper(var.env) == "DEV" ? 1 : 0}', "the function upper()"),
+    ("${upper(var.env)}", "the function upper()"),
     ("${[for x in var.l : x]}", "a for expression"), ("${var.nov}", "a variable (nov) with no value"),
     ("${data.aws_ami.x}", "a data source (data.aws_ami.x)"),
     ("${data.aws_ami}", "a data source"),
     ("${data.aws_ami.x.ids[*].id}", "a splat expression ([*])"),
     ("${aws_vpc.main[0].id}", "aws_vpc.main[…], but aws_vpc.main has no count"),
-    ("${var.l[*].id}", "a splat expression ([*])"), ("${var.a < 1}", "an operator (<)"),
+    ("${var.l[*].id}", "a splat expression ([*])"), ("${var.a ? 1}", "the expression var.a ? 1"),
     ('"%{ if true }a%{ endif }"', "a template directive (%{ })")])
 def test_refusals_name_the_construct(expr, what):
     with pytest.raises(Unsupported) as e:
@@ -133,8 +133,7 @@ def test_int_arithmetic_stays_int_in_template():
     ('${"10" + 1}', "an operator (+) on something that isn't a number"),
     ("${true + 1}", "an operator (+) on something that isn't a number"),
     ("${1 / 0}", "division by zero"), ("${5.5 % 0}", "division by zero"),
-    ("${var.a == 1}", "an operator (==)"), ("${var.a ? 1 : 2}", "a conditional (? :)"),
-    ("${!var.b}", "an operator (!)"),
+    ("${1 + * 2}", "an operator (*)"),
 ])
 def test_arithmetic_refusals(src, what):
     with pytest.raises(Unsupported) as e:
