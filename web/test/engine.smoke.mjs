@@ -55,6 +55,24 @@ test("trapped stops at NACL", () => {
   assert.equal(car.blocked.gate, "NACL");
 });
 
+test("a conditional decides how many copies there are", () => {
+  const r = JSON.parse(run(`variable "env" {
+  type    = string
+  default = "prod"
+}
+resource "aws_vpc" "v" {
+  cidr_block = var.env == "prod" ? "10.0.0.0/16" : "10.1.0.0/16"
+}
+resource "aws_subnet" "s" {
+  count      = var.env == "prod" ? 2 : 1
+  vpc_id     = aws_vpc.v.id
+  cidr_block = "10.0.\${count.index}.0/24"
+}
+`));
+  assert.equal(r.ok, true, JSON.stringify(r.error));
+  assert.equal(r.scene.districts.length, 2);
+});
+
 test("warm run is fast", () => {
   const t = performance.now();
   run(threeTier);

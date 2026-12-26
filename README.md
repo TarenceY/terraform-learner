@@ -79,12 +79,14 @@ right.
   `lookup`, `merge`, `tostring`, `length` and `slice` are followed.
   `count` on resources (0 to 20 copies, each its own resource `name[0]`,
   `name[1]`), `count.index`, `[n]`, `[*]` and number arithmetic
-  (`+ - * / %` with brackets) are read too. `data` blocks are read but
+  (`+ - * / %` with brackets) are read too, and so are conditionals
+  (`a ? b : c`) with `== != < > <= >= && || !`, when the condition can be
+  worked out from the code. `data` blocks are read but
   never looked up: a `data.` value is fine in names, tags, `ami`,
   `instance_type`, `availability_zone` and similar, and is refused anywhere
   it would change how traffic flows. Registry and git modules,
-  `for_each`, `dynamic`, conditionals (`a ? b : c`), comparison operators
-  and any other function are refused, naming the construct, file and line.
+  `for_each`, `dynamic`, any other function, and a condition that can't be
+  worked out are refused, naming the construct, file and line.
   A reference to a resource that isn't declared (a typo such as
   `aws_subnet.nope.id`) is refused too, naming it, the file and the line,
   wherever the map reads the reference: attributes of drawn resources,
@@ -219,15 +221,24 @@ It reads local modules (`source = "./..."`), variables (a value from
 (0 to 20 copies, each its own resource `name[0]`, `name[1]`), along with
 `count.index`, `[n]`, `[*]` and number arithmetic (`+ - * / %` with
 brackets). The command line refuses `count` for now; the browser page reads
-it. `data` blocks are read but never looked up: a `data.`
+it.
+
+Conditionals (`a ? b : c`) are read anywhere, with `== != < > <= >=` and
+`&& || !`, when the condition can be worked out from the code. They follow
+Terraform's own rules: `1 == "1"` is false, and both results are turned into
+one type. So a variable's `type` is applied all the way down, and a value that
+doesn't fit it is refused. A condition is refused, by name, when it depends on
+a `data` value or another resource's setting, compares lists or objects, or
+compares fractions too close to call.
+
+`data` blocks are read but never looked up: a `data.`
 value is fine in names, tags, `ami`, `instance_type`, `availability_zone` and
 similar, and is refused anywhere it would change how traffic flows.
 
 It refuses, with a "not supported yet" message naming the construct, the
 file, the line and the module, anything it can't read truthfully: registry
 and git modules, `for_each`, `dynamic` blocks, `count` on a module,
-conditionals (`a ? b : c`), comparison operators, functions other than those
-listed, and resource
+functions other than those listed, and resource
 types that change routing or filtering but aren't modelled (for example
 `aws_default_network_acl` and VPC peering). Other resource types
 (an S3 bucket, say) are listed as not drawn and otherwise ignored.

@@ -7,9 +7,10 @@ value points at another resource.
 
 It understands a deliberate subset: literals, strings with templates, lists
 and objects, traversals (``var.x``, ``local.x``, ``module.m.o`` and
-``<type>.<name>[.<attr>]``, with `[index]` on values), number arithmetic and
-seven functions. Everything else raises
-`Unsupported` naming the construct, rather than guessing.
+``<type>.<name>[.<attr>]``, with `[index]` on values), number arithmetic,
+comparisons, logic, conditionals and seven functions. Everything else raises
+`Unsupported` naming the construct, rather than guessing. Terraform's type
+rules are in convert.py.
 """
 
 from __future__ import annotations
@@ -22,11 +23,17 @@ from typing import Any, Protocol
 
 
 class Unsupported(Exception):
-    """An expression this evaluator refuses; `.what` names the construct."""
+    """An expression this evaluator refuses; `.what` names the construct.
 
-    def __init__(self, what: str):
+    `.fatal` says that Terraform stops on it wherever it is written, even in
+    the branch of a conditional that isn't chosen: an undeclared name, say."""
+
+    fatal = False
+
+    def __init__(self, what: str, fatal: bool = False):
         super().__init__(what)
         self.what = what
+        self.fatal = fatal or self.fatal
 
 
 class DataSource(Unsupported):
@@ -42,6 +49,8 @@ class Undeclared(Unsupported):
     """A reference to something that isn't declared. `.what` is the rest of
     the sentence ("data.x.y, which isn't declared in ..."). Cosmetic
     attributes must not swallow it."""
+
+    fatal = True
 
 
 class Mistake(Unsupported):
@@ -95,6 +104,8 @@ class Scope(Protocol):
     def count_of(self, type_: str, name: str) -> int | None: ...
     # Optional: `declared(type_, name)` and `module_display()`, used to tell a
     # resource that isn't declared from one that has no count.
+    # Also optional: `var_or_null(name)`, a variable whose null may be read, and
+    # `var_kind(name)`: "string", "number", "bool", "any" or None (another type).
     def count_index(self) -> int: ...
 
 
@@ -107,7 +118,10 @@ _TOKEN = re.compile(r"""
 
 _MAX_DEPTH = 64
 
-_OPERATORS = {"+", "-", "*", "/", "%", "==", "!=", "<", ">", "<=", ">=", "&&", "||", "!"}
+# How tightly each operator binds, as in HCL.
+_BINDS = {"||": 1, "&&": 2, "==": 3, "!=": 3, "<": 4, ">": 4, "<=": 4, ">=": 4,
+          "+": 5, "-": 5, "*": 6, "/": 6, "%": 6}
+_OPERATORS = {*_BINDS, "!"}
 _IDENTITY_ATTRS = frozenset({"id", "arn"})
 _FUNCTIONS = {"cidrsubnet", "concat", "length", "lookup", "merge", "slice", "tostring"}
 
@@ -196,25 +210,12 @@ class _Parser:
         self.i += 1
 
     def parse(self):
-        try:
-            node = self.expr()
-            kind, value = self.peek()
-            if kind is not None:
-                self.refuse_after(value)
-        except Unsupported as e:
-            # A conditional is often met first as an operator (`==`) or a
-            # parenthesis; name it for what it is.
-            if (e.what.startswith(("an operator", "a parenthesised"))
-                    and ("op", "?") in self.toks):
-                raise Unsupported("a conditional (? :)") from None
-            raise
+        node = self.expr()
+        if self.peek()[0] is not None:
+            self.refuse()
         return node
 
-    def refuse_after(self, value: str):
-        if value == "?":
-            raise Unsupported("a conditional (? :)")
-        if value in _OPERATORS:
-            raise Unsupported(f"an operator ({value})")
+    def refuse(self):
         raise Unsupported(f"the expression {self.text}")
 
     def expr(self):
@@ -222,37 +223,35 @@ class _Parser:
         if self.depth > _MAX_DEPTH:
             raise Unsupported("an expression nested too deeply")
         try:
-            return self._expr()
+            node = self.binary(1)
+            if not self.is_op("?"):
+                return node
+            self.i += 1
+            yes = self.expr()
+            self.expect(":")
+            return ("cond", node, yes, self.expr())
         finally:
             self.depth -= 1
 
-    def _expr(self):
-        node = self.term()
-        while self.peek()[0] == "op" and self.peek()[1] in ("+", "-"):
-            op = self.take()[1]
-            node = ("bin", op, node, self.term())
-        kind, value = self.peek()
-        if kind == "op" and (value == "?" or value in _OPERATORS):
-            self.refuse_after(value)
-        return node
-
-    def term(self):
+    def binary(self, least: int):
+        """Operators that bind at least as tightly as `least`."""
         node = self.unary()
-        while self.peek()[0] == "op" and self.peek()[1] in ("*", "/", "%"):
+        while self.peek()[0] == "op" and _BINDS.get(self.peek()[1], 0) >= least:
             op = self.take()[1]
-            node = ("bin", op, node, self.unary())
+            node = ("bin", op, node, self.binary(_BINDS[op] + 1))
         return node
 
     def unary(self):
-        if self.is_op("-"):
-            self.i += 1
-            return ("neg", self.unary())
+        for op, kind in (("-", "neg"), ("!", "not")):
+            if self.is_op(op):
+                self.i += 1
+                return (kind, self.unary())
         return self.primary()
 
     def primary(self):
         kind, value = self.take()
         if kind == "num":
-            return ("lit", float(value) if re.search(r"[.eE]", value) else int(value))
+            return ("lit", _whole(float(value)) if re.search(r"[.eE]", value) else int(value))
         if kind == "str":
             return _template(value)
         if kind == "op":
@@ -262,21 +261,13 @@ class _Parser:
                 return self.object_()
             if value == "(":
                 node = self.expr()
-                self.expect_close(")")
+                self.expect(")")
                 return node
             if value in _OPERATORS:
                 raise Unsupported(f"an operator ({value})")
         if kind == "ident":
             return self.ident(value)
         raise Unsupported(f"the expression {self.text}")
-
-    def expect_close(self, value: str) -> None:
-        if not self.is_op(value):
-            kind, got = self.peek()
-            if kind is not None:
-                self.refuse_after(got)
-            raise Unsupported(f"the expression {self.text}")
-        self.i += 1
 
     def list_(self):
         if self.peek() == ("ident", "for"):
@@ -287,7 +278,7 @@ class _Parser:
             if self.is_op(","):
                 self.i += 1
             elif not self.is_op("]"):
-                self.refuse_after(self.peek()[1])
+                self.refuse()
         self.expect("]")
         return ("list", items)
 
@@ -323,7 +314,7 @@ class _Parser:
                 if self.is_op(","):
                     self.i += 1
                 elif not self.is_op(")"):
-                    self.refuse_after(self.peek()[1])
+                    self.refuse()
             self.expect(")")
             if (name == "length" and len(args) == 1 and args[0][0] == "res"
                     and not args[0][3]):
@@ -373,7 +364,7 @@ class _Parser:
                 elif need is not None and len(parts) >= need:
                     self.i += 1
                     steps.append(("idx", self.expr()))
-                    self.expect_close("]")
+                    self.expect("]")
                 else:
                     raise Unsupported("an index expression ([ ])")
             else:
@@ -483,8 +474,19 @@ def _eval(node, scope: Scope):
         if not _is_number(value):
             raise Unsupported("an operator (-) on something that isn't a number")
         return -value
+    if kind == "not":
+        return not _truth(_eval(node[1], scope), "the value after !")
     if kind == "bin":
-        return _arith(node[1], _eval(node[2], scope), _eval(node[3], scope))
+        op = node[1]
+        if op in ("&&", "||"):
+            return _logic(op, node[2], node[3], scope)
+        if op in ("==", "!="):
+            same = _same(op, _eval_nullable(node[2], scope), _eval_nullable(node[3], scope))
+            return same if op == "==" else not same
+        a, b = _eval(node[2], scope), _eval(node[3], scope)
+        return _order(op, a, b) if op in _ORDER else _arith(op, a, b)
+    if kind == "cond":
+        return _conditional(node, scope)
     if kind == "tmpl":
         parts = node[1]
         if len(parts) == 1:
@@ -496,14 +498,14 @@ def _eval(node, scope: Scope):
     if kind == "obj":
         return {k: _eval(n, scope) for k, n in node[1]}
     if kind == "var":
-        value = scope.var(node[1])
+        value = _elsewhere(lambda: scope.var(node[1]))
         if value is MISSING:
-            raise Unsupported(f"a variable ({node[1]}) with no value")
+            raise Unsupported(f"a variable ({node[1]}) with no value", fatal=True)
         return _walk(value, node[2], f"var.{node[1]}", scope)
     if kind == "local":
-        return _walk(scope.local(node[1]), node[2], f"local.{node[1]}", scope)
+        return _walk(_elsewhere(lambda: scope.local(node[1])), node[2], f"local.{node[1]}", scope)
     if kind == "module":
-        return _walk(scope.module_output(node[1], node[2]), node[3],
+        return _walk(_elsewhere(lambda: scope.module_output(node[1], node[2])), node[3],
                      f"module.{node[1]}.{node[2]}", scope)
     if kind == "count_index":
         return scope.count_index()
@@ -517,6 +519,151 @@ def _eval(node, scope: Scope):
     if kind == "call":
         return _call(node[1], [_eval(a, scope) for a in node[2]])
     raise Unsupported("an expression")
+
+
+def _whole(value: float) -> int | float:
+    from .convert import whole   # convert imports this module
+
+    return whole(value)
+
+
+def _elsewhere(read):
+    """A value that is worked out somewhere else (a local, say). Terraform
+    works those out whether or not they're used, so a mistake there counts."""
+    try:
+        return read()
+    except Mistake as e:
+        e.fatal = True
+        raise
+
+
+def _eval_nullable(node, scope: Scope):
+    """`_eval`, for the places where a null variable is fine as it is."""
+    read = getattr(scope, "var_or_null", None)
+    if node[0] == "var" and not node[2] and read is not None:
+        return _elsewhere(lambda: read(node[1]))
+    return _eval(node, scope)
+
+
+def _name(ref: Ref) -> str:
+    return f"{ref.address}.{ref.attr or 'id'}"
+
+
+def _truth(value: Any, what: str) -> bool:
+    if isinstance(value, Ref):
+        raise Unsupported(f"a condition on {_name(value)}")
+    if value in ("true", "false"):
+        return value == "true"
+    if not isinstance(value, bool):
+        raise Mistake(f"{what} isn't true or false ({show(value)})")
+    return value
+
+
+def _skipped(node, scope: Scope) -> tuple[Any, Unsupported | None]:
+    """The value of a part whose result isn't used, or why it has none.
+    What Terraform refuses even there is raised."""
+    try:
+        return _eval_nullable(node, scope), None
+    except Unsupported as e:
+        if e.fatal:
+            raise
+        return None, e
+
+
+def _logic(op: str, left, right, scope: Scope) -> bool:
+    side = f"one side of {op}"
+    first = _truth(_eval(left, scope), side)
+    if first == (op == "&&"):
+        return _truth(_eval(right, scope), side)
+    value, failed = _skipped(right, scope)
+    if failed is None and not isinstance(value, Ref):
+        _truth(value, side)
+    return first
+
+
+def _conditional(node, scope: Scope) -> Any:
+    from .convert import kind_of, unify
+
+    _, condition, yes, no = node
+    chosen, other = (yes, no) if _truth(_eval(condition, scope), "the condition") else (no, yes)
+    unused, failed = _skipped(other, scope)
+    value = _eval_nullable(chosen, scope)
+    if value is None:
+        return None
+    if unused is not None and "unknown" not in (kind_of(value), kind_of(unused)):
+        return unify([value, unused])[0][0]
+    # The other branch's type isn't plain to see.
+    if _keeps_its_type(value):
+        return value
+    if failed is not None:
+        if isinstance(failed, Mistake) and other[0] in ("var", "local", "module", "res"):
+            return value   # an index or a key that isn't there has no type
+        raise failed
+    if unused is not None:
+        raise Unsupported(f"a conditional (? :) between a value and {_name(unused)}")
+    kind = _null_kind(other, scope)
+    if kind is None:
+        raise Unsupported("a conditional (? :) whose other result is a null of a type it cannot tell")
+    return unify([value], set() if kind == "any" else {kind})[0][0]
+
+
+def _keeps_its_type(value: Any) -> bool:
+    """Whether `value` stays as it is whatever the other branch's type: text
+    does, but a number next to text becomes text."""
+    if isinstance(value, list):
+        return all(_keeps_its_type(v) for v in value)
+    if isinstance(value, dict):
+        return all(_keeps_its_type(v) for v in value.values())
+    return value is None or isinstance(value, (str, Ref))
+
+
+def _null_kind(node, scope: Scope) -> str | None:
+    """The type of a part that came out null: "any" when it has none."""
+    if node[0] == "lit":
+        return "any"
+    if node[0] == "var" and not node[2] and hasattr(scope, "var_kind"):
+        return scope.var_kind(node[1])
+    return None
+
+
+def _same(op: str, a: Any, b: Any) -> bool:
+    """`==`: the same type and the same value."""
+    for value in (a, b):
+        if isinstance(value, Ref):
+            raise Unsupported(f"a comparison ({op}) with {_name(value)}")
+    if a is None or b is None:
+        return a is b
+    if isinstance(a, (list, dict)) or isinstance(b, (list, dict)):
+        raise Unsupported(f"a comparison ({op}) of lists or objects")
+    if _is_number(a) and _is_number(b):
+        _far_enough(op, a, b)
+        return a == b
+    return type(a) is type(b) and a == b
+
+
+_ORDER = {"<": lambda a, b: a < b, ">": lambda a, b: a > b, "<=": lambda a, b: a <= b, ">=": lambda a, b: a >= b}
+
+
+def _order(op: str, a: Any, b: Any) -> bool:
+    from .convert import read_number
+
+    numbers = []
+    for value in (a, b):
+        if isinstance(value, Ref):
+            raise Unsupported(f"a comparison ({op}) with {_name(value)}")
+        number = value if _is_number(value) else read_number(value) if isinstance(value, str) else None
+        if number is None:
+            raise Mistake(f"one side of {op} isn't a number ({show(value)})")
+        numbers.append(number)
+    _far_enough(op, *numbers)
+    return _ORDER[op](*numbers)
+
+
+def _far_enough(op: str, a: int | float, b: int | float) -> None:
+    """Terraform keeps far more digits than Python does, so two fractions that
+    come out nearly the same may or may not be equal there."""
+    if (isinstance(a, float) or isinstance(b, float)) and math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12):
+        raise Unsupported(f"a comparison ({op}) of fractions too close to call")
 
 
 def _drawn(type_: str) -> bool:
@@ -543,7 +690,7 @@ def _count_of(type_: str, name: str, scope: Scope) -> int:
         raise Unsupported(f"{type_}.{name}, which CloudVane doesn't draw")
     n = scope.count_of(type_, name)
     if n is None:
-        raise Mistake(f"length() of {type_}.{name}, which has no count")
+        raise Mistake(f"length() of {type_}.{name}, which has no count", fatal=True)
     return n
 
 
@@ -570,7 +717,7 @@ def _resource(type_: str, name: str, steps: list[tuple[str, Any]], scope: Scope)
         if first and first[0] == "splat":
             return [Ref(address, attr)]
         if first and first[0] == "idx":
-            raise Mistake(f"{here}[…], but {here} has no count")
+            raise Mistake(f"{here}[…], but {here} has no count", fatal=True)
         return Ref(address, attr)
     if first and first[0] == "idx":
         k = _as_whole(_eval(first[1], scope), "the index")
@@ -579,7 +726,7 @@ def _resource(type_: str, name: str, steps: list[tuple[str, Any]], scope: Scope)
         return Ref(f"{address}[{k}]", attr)
     if first and first[0] == "splat":
         return [Ref(f"{address}[{i}]", attr) for i in range(n)]
-    raise Mistake(f"{here} has count, so pick a copy: {here}[0], or all of them with {here}[*]")
+    raise Mistake(f"{here} has count, so pick a copy: {here}[0], or all of them with {here}[*]", fatal=True)
 
 
 def _is_number(value: Any) -> bool:
@@ -612,7 +759,7 @@ def _arith(op: str, a: Any, b: Any):
     if b == 0:
         raise Mistake(f"division by zero (the operator {op})")
     if op == "/":
-        return a / b
+        return a // b if isinstance(a, int) and isinstance(b, int) and a % b == 0 else a / b
     if isinstance(a, int) and isinstance(b, int):
         r = abs(a) % abs(b)       # the sign follows the left side, as in Terraform
         return -r if a < 0 else r
@@ -647,6 +794,8 @@ def _walk(value: Any, steps: list[tuple[str, Any]], label: str, scope: Scope):
 
 
 def _call(name: str, args: list[Any]):
+    from .convert import TypedList, TypedMap, as_kind, unify
+
     where = f"{name}()"
     for a in args:
         if isinstance(a, Ref) and name in ("cidrsubnet", "lookup", "tostring"):
@@ -664,13 +813,17 @@ def _call(name: str, args: list[Any]):
         end = _as_whole(args[2], "slice() with an end")
         if not 0 <= start <= end <= len(args[0]):
             raise Unsupported(f"slice() with a range ({start} to {end}) outside a list of {len(args[0])} items")
-        return args[0][start:end]
+        out = args[0][start:end]
+        return TypedList(out, args[0].kind) if isinstance(args[0], TypedList) else out
     if name == "concat":
         out: list[Any] = []
         for a in args:
             if not isinstance(a, list):
                 raise Unsupported("concat() of something that is not a list")
             out.extend(a)
+        if args and all(isinstance(a, TypedList) for a in args):
+            items, kind = unify(out, {a.kind for a in args if a.kind})
+            return TypedList(items, kind)
         return out
     if name == "merge":
         out_map: dict[str, Any] = {}
@@ -678,6 +831,8 @@ def _call(name: str, args: list[Any]):
             if not isinstance(a, dict):
                 raise Unsupported("merge() of something that is not a map")
             out_map.update(a)
+        if args and all(isinstance(a, TypedMap) and a.kind == args[0].kind for a in args):
+            return TypedMap(out_map, args[0].kind)
         return out_map
     if name == "lookup":
         if len(args) not in (2, 3) or not isinstance(args[0], dict) or not isinstance(args[1], str):
@@ -685,7 +840,8 @@ def _call(name: str, args: list[Any]):
         if args[1] in args[0]:
             return args[0][args[1]]
         if len(args) == 3:
-            return args[2]
+            kind = args[0].kind if isinstance(args[0], TypedMap) else None
+            return as_kind(args[2], kind, "the default of lookup()")
         raise Unsupported(f"lookup() of a key ({args[1]}) that is not there")
     if name == "tostring":
         if len(args) != 1:
@@ -725,8 +881,9 @@ def _guarded(run):
         raise Unsupported("an expression nested too deeply") from None
 
 
-def evaluate(raw: Any, scope: Scope) -> Any:
-    """Turn a python-hcl2 value into plain Python, with `Ref`s inside."""
+def evaluate(raw: Any, scope: Scope, nullable: bool = False) -> Any:
+    """Turn a python-hcl2 value into plain Python, with `Ref`s inside. A null
+    variable is refused, unless `nullable` and it is the whole value."""
     if isinstance(raw, dict):
         return {(k[1:-1] if _is_quoted(k) else k): evaluate(v, scope)
                 for k, v in raw.items() if k != "__is_block__"}
@@ -736,6 +893,9 @@ def evaluate(raw: Any, scope: Scope) -> Any:
         if _is_quoted(raw):
             return _guarded(lambda: _eval(_template(raw[1:-1]), scope))
         if raw.startswith("${") and raw.endswith("}"):
-            return _guarded(lambda: _eval(_Parser(raw[2:-1]).parse(), scope))
+            read = _eval_nullable if nullable else _eval
+            return _guarded(lambda: read(_Parser(raw[2:-1]).parse(), scope))
         return raw
+    if isinstance(raw, float):
+        return _whole(raw)
     return raw

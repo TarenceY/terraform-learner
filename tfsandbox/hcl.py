@@ -151,6 +151,14 @@ class HclError(ValueError):
 class MissingVar(Unsupported):
     """A variable with no value. `.what` is the whole plain sentence."""
 
+    fatal = True
+
+
+class NullVar(MissingVar):
+    """A variable set to null, where a value is needed."""
+
+    fatal = False
+
 
 Span = tuple[str, int, int]  # (file, first line, last line), 1-based, inclusive
 
