@@ -21,7 +21,7 @@ import { portColours } from "./colours.js";
 import { loadEngine, type Engine } from "./engine.js";
 import { copyNeedsConfirm, exampleFromHash, hashFor, legacyExampleRedirect, loadProject, saveProject, showStartCard, type Example, type Page } from "./sources.js";
 import { codeOf, edit, go, loadLesson, loadProgress, record, saveProgress, showMe, startAgain, wouldLoseEdits, type Lesson, type Progress } from "./lesson.js";
-import { renderGoals, renderStep } from "./lessonPane.js";
+import { renderGoals, renderStep, showEnd } from "./lessonPane.js";
 import { gateDetails, renderPanel } from "./panel.js";
 import { createStage } from "./stage.js";
 import type { Car, Probe, Project, Scene } from "./types.js";
@@ -400,7 +400,7 @@ function runNow(): void {
     const before = learning.progress;
     keepProgress(record(learning.lesson, before, results));
     renderGoals(byId("lesson"), learning.lesson, learning.progress, results);
-    if (learning.progress !== before) showLessonEnd();
+    if (learning.progress !== before) showEnd(byId("lesson"));
   }
   draw();
 }
@@ -483,12 +483,6 @@ function keepProgress(progress: Progress): void {
   saveProgress(local(), progress);
 }
 
-// A step was just solved: brings what it says into view, if the lesson is too long to show it all.
-function showLessonEnd(): void {
-  const pane = byId("lesson");
-  pane.scrollTop = pane.scrollHeight;
-}
-
 // Puts the lesson's code in the editor and runs it at once.
 function runLessonCode(): void {
   if (!learning) return;
@@ -519,7 +513,7 @@ function openStep(moveFocus: boolean): void {
       if (wouldLoseEdits(lesson, now) && !window.confirm("Replace your code with the answer?")) return;
       keepProgress(showMe(lesson, now));
       runLessonCode();
-      showLessonEnd();
+      showEnd(byId("lesson"));
     },
   });
   if (moveFocus) pane.querySelector("h2")?.focus();

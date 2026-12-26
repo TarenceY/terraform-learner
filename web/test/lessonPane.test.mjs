@@ -2,9 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { useDom } from "./dom.mjs";
+import { declared } from "./css.mjs";
 
 useDom();
-const { renderGoals, renderStep } = await import("../dist/js/lessonPane.js");
+const { renderGoals, renderStep, showEnd } = await import("../dist/js/lessonPane.js");
 const { go, newProgress, record } = await import("../dist/js/lesson.js");
 
 const goal = { kind: "has_gateway", vpc: "aws_vpc.town", text: "The VPC has a gateway" };
@@ -44,24 +45,57 @@ test("a step shows where you are, its title and its words", () => {
 test("a reading step has no goals, hint or Show me, and Next is open", () => {
   const { root, button } = draw(atA);
   assert.equal(root.querySelectorAll(".lesson-goals li").length, 0);
-  assert.equal(root.querySelector("details"), null);
+  assert.equal(root.querySelector(".lesson-hint"), null);
+  assert.equal(button("Hint"), undefined);
   assert.equal(button("Show me"), undefined);
   assert.equal(button("Back").disabled, true);
   assert.equal(button("Next").disabled, false);
 });
 
-test("a hint is closed, with its code kept as written", () => {
-  const { root } = draw(atB);
-  const hint = root.querySelector("details");
-  assert.equal(hint.open, false);
+test("a hint is closed until its button is pressed, with its code kept as written", () => {
+  const { root, button } = draw(atB);
+  const hint = root.querySelector(".lesson-hint");
+  assert.equal(hint.hidden, true);
+  assert.equal(button("Hint").getAttribute("aria-expanded"), "false");
+  assert.equal(button("Hint").getAttribute("aria-controls"), hint.id);
+  button("Hint").click();
+  assert.equal(hint.hidden, false);
+  assert.equal(button("Hint").getAttribute("aria-expanded"), "true");
   assert.equal(hint.querySelector("p").textContent, "Type this:");
   assert.equal(hint.querySelector("pre").textContent, "resource {\n\n  x\n}\n");
-  assert.equal(draw(atC).root.querySelector("details pre"), null);
+  button("Hint").click();
+  assert.equal(hint.hidden, true);
+  assert.equal(button("Hint").getAttribute("aria-expanded"), "false");
+  assert.equal(draw(atC).root.querySelector(".lesson-hint pre"), null);
 });
 
-test("what a solved step says comes last, just above the buttons, so the end of the pane shows it", () => {
+test("opening a hint scrolls the words to it", () => {
+  const { root, button } = draw(atB);
+  const words = root.querySelector(".lesson-words");
+  Object.defineProperty(words, "offsetTop", { value: 100 });
+  Object.defineProperty(root.querySelector(".lesson-hint"), "offsetTop", { value: 340 });
+  button("Hint").click();
+  assert.equal(words.scrollTop, 240);
+});
+
+test("the goals and every button stay put below the words, which scroll on their own", () => {
+  const { root } = draw(atB);
+  assert.deepEqual([...root.children].map((n) => n.className), ["lesson-words", "lesson-foot"]);
+  const foot = root.querySelector(".lesson-foot");
+  assert.ok(foot.contains(root.querySelector(".lesson-goals")));
+  assert.equal(foot.querySelectorAll("button").length, root.querySelectorAll("button").length);
+  assert.equal(declared(".lesson-words", "overflow-y"), "auto");
+  assert.equal(declared(".lesson-words", "min-height"), "0");
+  assert.equal(declared(".lesson-foot", "flex"), "none");
+});
+
+test("what a solved step says comes last in the words, and showEnd scrolls to it", () => {
   const { root } = draw(atC);
-  assert.deepEqual([...root.children].map((n) => n.className).slice(-5), ["lesson-hint", "lesson-goals", "lesson-done", "lesson-after", "lesson-buttons"]);
+  const words = root.querySelector(".lesson-words");
+  assert.deepEqual([...words.children].map((n) => n.className).slice(-3), ["lesson-hint", "lesson-done", "lesson-after"]);
+  Object.defineProperty(words, "scrollHeight", { value: 500 });
+  showEnd(root);
+  assert.equal(words.scrollTop, 500);
 });
 
 test("each goal says in words whether it's met", () => {
@@ -82,11 +116,11 @@ test("meeting the goals opens Next and says so, and leaves an open hint open", (
   const { root, button } = draw(atB);
   assert.equal(button("Next").disabled, true);
   assert.equal(root.querySelector(".lesson-done").textContent, "");
-  root.querySelector("details").open = true;
+  button("Hint").click();
   renderGoals(root, lesson, record(lesson, atB, [yes]), [yes]);
   assert.equal(button("Next").disabled, false);
   assert.equal(root.querySelector(".lesson-done").textContent, "It's there.");
-  assert.equal(root.querySelector("details").open, true);
+  assert.equal(root.querySelector(".lesson-hint").hidden, false);
 });
 
 test("breaking a met goal takes the message away but keeps Next open", () => {

@@ -1,7 +1,8 @@
 // The lesson above the code on Learn: a step's words, its goals and its
 // buttons. renderStep draws a step; renderGoals updates it after each run,
 // touching only what changed, so an open hint stays open and a screen reader
-// hears each change once.
+// hears each change once. The words scroll; the goals and buttons under them
+// don't, so they're always in view.
 
 import { canGoNext, stepLabel, type Lesson, type Progress } from "./lesson.js";
 import type { GoalResult } from "./types.js";
@@ -35,12 +36,26 @@ function button(className: string, text: string, onClick: () => void): HTMLButto
 }
 
 // Words, then (after a blank line) code to type, if there is any.
-function hintBox(hint: string): HTMLDetailsElement {
-  const box = el("details", "lesson-hint");
+function hintBox(hint: string): HTMLDivElement {
+  const box = el("div", "lesson-hint");
+  box.id = "lesson-hint";
+  box.hidden = true;
   const gap = hint.indexOf("\n\n");
-  box.append(el("summary", "", "Hint"), words(gap < 0 ? hint : hint.slice(0, gap)));
+  box.append(words(gap < 0 ? hint : hint.slice(0, gap)));
   if (gap >= 0) box.append(el("pre", "", hint.slice(gap + 2)));
   return box;
+}
+
+// Opens and closes the hint, and scrolls the words so an opened one is in view.
+function hintButton(box: HTMLElement, scroller: HTMLElement): HTMLButtonElement {
+  const b = button("lesson-hint-toggle", "Hint", () => {
+    box.hidden = !box.hidden;
+    b.setAttribute("aria-expanded", String(!box.hidden));
+    if (!box.hidden) scroller.scrollTop = box.offsetTop - scroller.offsetTop;
+  });
+  b.setAttribute("aria-expanded", "false");
+  b.setAttribute("aria-controls", box.id);
+  return b;
 }
 
 export function renderStep(root: HTMLElement, lesson: Lesson, p: Progress, on: PaneHandlers): void {
@@ -62,10 +77,13 @@ export function renderStep(root: HTMLElement, lesson: Lesson, p: Progress, on: P
   const done = el("p", "lesson-done");
   done.setAttribute("role", "status");
 
+  const scroller = el("div", "lesson-words");
   const buttons = el("div", "lesson-buttons");
   const back = button("lesson-back", "← Back", on.back);
   back.disabled = p.step === 0;
   buttons.append(back);
+  const hint = step.hint === undefined ? null : hintBox(step.hint);
+  if (hint) buttons.append(hintButton(hint, scroller));
   if (step.solution !== undefined) buttons.append(button("lesson-show", "Show me", on.showMe));
   buttons.append(button("lesson-again", "Start again", on.startAgain));
 
@@ -80,17 +98,23 @@ export function renderStep(root: HTMLElement, lesson: Lesson, p: Progress, on: P
     }
   }
 
-  root.replaceChildren(
+  scroller.append(
     el("p", "lesson-label", `${lesson.title} · ${stepLabel(lesson, p)}`),
     title,
     text,
-    ...(step.hint === undefined ? [] : [hintBox(step.hint)]),
-    goals,
+    ...(hint ? [hint] : []),
     done,
     after,
-    buttons,
   );
-  root.scrollTop = 0;
+  const foot = el("div", "lesson-foot");
+  foot.append(goals, buttons);
+  root.replaceChildren(scroller, foot);
+}
+
+/** Brings the end of the words into view: what a solved step says. */
+export function showEnd(root: HTMLElement): void {
+  const scroller = root.querySelector(".lesson-words");
+  if (scroller) scroller.scrollTop = scroller.scrollHeight;
 }
 
 function setText(node: Element | null, text: string): void {
